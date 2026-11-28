@@ -84,6 +84,23 @@
 .feel button{border:0;background:color-mix(in srgb,var(--fc) 14%,var(--surface));border-radius:18px;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--fc) 55%,transparent)}
 .last{background:var(--surface);border-radius:14px;padding:8px 12px}
 .ssbar{border:0;border-radius:16px}
+/* v83 */
+.vt-app{font-size:11px;font-weight:700;opacity:.75;margin-top:2px}
+.cst.live{color:var(--ok);font-weight:700}.cst.warn{color:var(--warn);font-weight:700}
+.bn-sum{display:flex;align-items:center;gap:10px}.bn-n{min-width:24px;height:24px;padding:0 7px;border-radius:999px;background:var(--accent);color:#fff;font-weight:800;font-size:12px;display:grid;place-items:center}
+.volc{background:var(--surface);border:1px solid var(--line);border-radius:16px;margin:0 0 12px;overflow:hidden}
+.volc summary{list-style:none;display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer}.volc summary::-webkit-details-marker{display:none}
+.volc summary b{display:block;font-size:14px}.volc summary small{font-size:12px;color:var(--muted)}
+.volc .chev{transition:transform .2s;color:var(--muted);font-size:20px}.volc[open] .chev{transform:rotate(90deg)}
+.vrows{padding:0 14px 12px;display:flex;flex-direction:column;gap:7px}
+.vrow{display:grid;grid-template-columns:86px 1fr 26px;align-items:center;gap:8px;font-size:13px}
+.vb{height:10px;border-radius:9px;background:var(--line);position:relative;overflow:hidden}
+.vz{position:absolute;left:41.6%;width:41.6%;top:0;bottom:0;background:color-mix(in srgb,var(--ok) 28%,transparent)}
+.vf{position:absolute;left:0;top:0;bottom:0;border-radius:9px;background:var(--accent)}.vf.off{background:var(--warn)}
+.vrow b{text-align:right;font-variant-numeric:tabular-nums}.vrow b.off{color:var(--warn)}
+.ex.miss{background:color-mix(in srgb,var(--warn) 12%,var(--surface));border:1.5px dashed var(--warn)}
+.missln{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--warn);margin:2px 0}
+.missln .btn{padding:5px 10px;font-size:12px;background:var(--warn);color:#fff;border:0}
 </style>
 <title>Tempo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -854,6 +871,18 @@ function clientsHero(list){const wd=curWeek(),today=isoD(new Date()),tk=todayKey
     <div><h2>${todayC.length?`${todayC.length} entrena${todayC.length===1?"":"n"} hoy`:"Hoy nadie entrena"}</h2><div class="hsub">${list.length} cliente${list.length===1?"":"s"} activo${list.length===1?"":"s"}</div></div>
     ${chips?`<div class="hchips">${chips}</div>`:""}
     <div class="hrow"><span>Rutinas cumplidas esta semana</span><b>${done}/${plan}</b></div><div class="hbar"><i style="width:${pct}%"></i></div></div>`}
+let BN_OPEN=false;
+/* v83: qué está pasando con cada cliente hoy */
+function clientStatus(c,td){const today=isoD(new Date());const live=W[c.id]&&W[c.id].phase!=="done"?W[c.id]:null;const lv=LIVE[c.id];
+  const base=`${dayCount(c)} días/semana`;
+  if(live||lv){const p=live||lv;const n=live?doneSets(live):0,tot=live?totalSets(live):0;return `<div class="sub cst live">● Entrenando ahora${p.title?` · ${esc(p.title)}`:""}${tot?` · ${n}/${tot}`:""}</div>`}
+  const ses=sessOn(c.id,today);
+  if(ses)return `<div class="sub cst">Hoy · ${esc(ses.title||"rutina")} · terminó${td?.exercises?.length&&ses.day&&ses.day!==todayKey()?" (la eligió)":""}</div>`;
+  if(td?.exercises?.length)return `<div class="sub cst">Hoy: ${esc(td.title||"rutina")} · pendiente · ${base}</div>`;
+  const last=Object.values(S.sessions).filter(x=>x.clientId===c.id&&x.date<=today).map(x=>x.date).sort().at(-1);
+  const ago=last?Math.round((new Date(today+"T12:00")-new Date(last+"T12:00"))/864e5):null;
+  if(dayCount(c)&&ago!=null&&ago>=4)return `<div class="sub cst warn">Sin entrenar hace ${ago} días · ${base}</div>`;
+  return `<div class="sub cst">${esc(c.goal||"Hoy descansa")} · ${base}</div>`}
 function viewClients(){
   const list=Object.values(S.clients).sort((a,b)=>(a.name||"").localeCompare(b.name||""));
   let h=`<div class="top"><div><div class="eyebrow">Tempo${S.profile?.name?` · ${esc(S.profile.name)}`:""}</div><h1>Clientes</h1></div><div class="row"><span class="tag">${list.length} activo${list.length===1?"":"s"}</span><button class="icon-btn" id="settings" aria-label="Ajustes">${ICON.gear}</button></div></div>`;
@@ -861,6 +890,7 @@ function viewClients(){
   if(S.ready&&list.length)h+=clientsHero(list);
   h+=progCardHTML();
   if(S.loaded.library&&!Object.keys(S.library).length)h+=`<div class="banner row"><span class="grow">Tu biblioteca está vacía. Carga los ${SEED_COUNT} ejercicios con GIF y las 4 rutinas base.</span><button class="btn primary" id="seed">Cargar</button></div>`;
+  const bn0=h.length;
   if(S.loaded.library&&Object.keys(S.library).length&&!animHide&&!Object.values(S.library).some(x=>x.img==="anim:elevacion-frontal-polea"))h+=`<div class="banner row"><span class="grow"><b>Nuevo:</b> Elevación frontal en polea con animación 3D para tus clientes.</span><button class="btn primary" id="anim-add">Agregar</button><button class="btn ghost" id="anim-x" aria-label="Ocultar">✕</button></div>`;
   if(S.loaded.library&&Object.keys(S.library).length&&!pecHide&&(Object.keys(PEC_LIB).some(id=>!S.library[id])||Object.values(S.library).some(x=>x.group==="Pecho"&&!PEC_LIB[x.id]&&!CRUCE_LIB[x.id])))
     h+=`<div class="banner row"><span class="grow"><b>Pecho en 3D:</b> reemplaza los ejercicios de pecho de tu biblioteca por los 5 nuevos con animación.</span><button class="btn primary" id="pec-go">Reemplazar</button><button class="btn ghost" id="pec-x" aria-label="Ocultar">✕</button></div>`;
@@ -889,17 +919,28 @@ function viewClients(){
     h+=`<div class="banner row"><span class="grow"><b>Pierna en 3D:</b> agrega 10 ejercicios de pierna con animación y anima los que ya tienes (Smith, hack, prensa, curl femoral, extensión, abductores, hip thrust, búlgara y peso muerto rumano).</span><button class="btn primary" id="pie-go">Agregar</button><button class="btn ghost" id="pie-x" aria-label="Ocultar">✕</button></div>`;
   if(S.loaded.library&&Object.keys(S.library).length&&!espHide&&Object.keys(ESP_LIB).some(id=>!S.library[id]))
     h+=`<div class="banner row"><span class="grow"><b>Espalda en 3D:</b> agrega el jalón al pecho abierto y cerrado, el jalón unilateral en Nautilus y el remo T con soporte de pecho, con animación.</span><button class="btn primary" id="esp-go">Agregar</button><button class="btn ghost" id="esp-x" aria-label="Ocultar">✕</button></div>`;
+  /* v83: los avisos de ejercicios 3D nuevos van en una sola fila (se abren al tocar "Ver") */
+  {const bn=h.slice(bn0),n=(bn.match(/class="banner row"/g)||[]).length;
+   if(n>1&&!BN_OPEN)h=h.slice(0,bn0)+`<div class="banner row bn-sum"><span class="bn-n">${n}</span><span class="grow">novedades 3D para tu biblioteca</span><button class="btn primary" id="bn-open">Ver</button></div>`;
+   else if(n>1)h=h.slice(0,bn0)+`<div class="row" style="justify-content:space-between;margin:4px 0"><b style="font-size:13px">Novedades 3D</b><button class="btn ghost" id="bn-close">Ocultar</button></div>`+bn}
   if(!S.ready)h+=`<div class="empty">Cargando clientes…</div>`;
   else if(!list.length)h+=`<div class="empty"><strong>Aún no tienes clientes</strong>Toca “Nuevo cliente” para agregar el primero y armar su semana.</div>`;
   else h+=`<div class="stack">`+list.map(c=>{
     const r=effRoutine(c),wd=curWeek(),tk=todayKey(),td=r[tk];
     return `<button class="list-item" data-open="${esc(c.id)}"><div class="avatar">${esc((c.name||"?").trim()[0]||"?").toUpperCase()}</div>
       <div class="grow"><div class="row"><div class="name">${esc(c.name)}</div>${c.example?'<span class="tag ex">Ejemplo</span>':""}</div>
-      <div class="sub">${td?.exercises?.length?`Hoy: ${esc(td.title||"rutina")}`:esc(c.goal||"Sin objetivo")} · ${dayCount(c)} días/semana</div>
+      ${clientStatus(c,td)}
       <div class="week">${DAYS.map(([k],i)=>`<i class="${sessOn(c.id,isoD(wd[i]))?"done":(r[k]?.exercises||[]).length?"on":""} ${k===tk?"today":""}"></i>`).join("")}</div></div></button>`}).join("")+`</div>`;
   h+=`<button class="btn primary fab" id="new-client">${ICON.plus} Nuevo cliente</button>`;
   return h;
 }
+/* v83: series por músculo en la semana (zona útil 10-20 series para los grupos grandes) */
+function volCardHTML(r){const v={};DAYS.forEach(([k])=>(r[k]?.exercises||[]).forEach(e=>{const g=PAT[patternOf(e)]?.g||libMatch(e)?.group||"";if(!g||g==="Cardio")return;v[g]=(v[g]||0)+setsOf(e)}));
+  const BIG=["Pecho","Espalda","Hombro","Pierna","Glúteo"];const gs=[...BIG,...PAT_GROUPS.filter(g=>!BIG.includes(g)&&v[g])].filter(g=>BIG.includes(g)||v[g]);
+  if(!Object.keys(v).length)return"";const low=BIG.filter(g=>(v[g]||0)<10),high=BIG.filter(g=>(v[g]||0)>20);
+  return `<details class="volc"><summary><span class="grow"><b>Series por músculo · semana</b><small>${low.length||high.length?`${low.length?`${low.length} bajo${low.length>1?"s":""} de 10`:""}${low.length&&high.length?" · ":""}${high.length?`${high.length} arriba de 20`:""}`:"Todos en la zona de 10 a 20"}</small></span><span class="chev">›</span></summary>
+    <div class="vrows">${gs.map(g=>{const n=v[g]||0,big=BIG.includes(g),off=big&&(n<10||n>20);return `<div class="vrow"><span>${esc(g)}</span><span class="vb"><i class="vz"></i><i class="vf ${off?"off":""}" style="width:${Math.min(100,n/24*100)}%"></i></span><b class="${off?"off":""}">${n}</b></div>`}).join("")}
+    <div class="muted" style="font-size:11.5px">Franja verde: 10 a 20 series por semana. En brazo, core y pantorrilla es solo referencia.</div></div></details>`}
 function viewClient(c){
   const r=effRoutine(c);const mv=movesOf(c);const free=srcOf(c,S.day)===null;const extra=String(srcOf(c,S.day)||"").startsWith("x");const d=r[S.day]||{title:"",exercises:[]};const ex=d.exercises||[];
   const dname=DAYS.find(x=>x[0]===S.day)[2];
@@ -917,6 +958,7 @@ function viewClient(c){
     <div class="wkmid"><div class="wklbl">${weekLabel(S.week||0)}</div><div class="wkrange">${weekRange()}</div>
     <div class="wkcount ${withR.length&&nDone===withR.length?"all":""}">${nDone} de ${withR.length} rutina${withR.length===1?"":"s"} cumplida${withR.length===1?"":"s"}</div></div>
     <button class="icon-btn wkfwd" data-wk="1" aria-label="Semana siguiente">${ICON.back}</button></div>`;
+  h+=volCardHTML(r);
   h+=`<div class="days" id="days" role="tablist">${DAYS.map(([k,l],i)=>{const n=(r[k]?.exercises||[]).length;const dn=!!doneMap[k];const iso=isoD(wd[i]);
     return `<button class="day ${k===S.day?"sel":""} ${n?"has":""} ${dn?"done":""}" data-day="${k}" aria-label="${DAYS.find(x=>x[0]===k)[2]} ${wd[i].getDate()}${dn?", cumplida":""}"><span class="dnum ${iso===today?"today":""}">${wd[i].getDate()}</span><b>${l}</b>${dn?`<span class="chk">${CHK}</span>`:`<span class="dot"></span>`}<small>${dn?"Hecho":n?n+" ej":"—"}</small></button>`}).join("")}</div>`;
   const doneS=doneMap[S.day];const selDate=wd[DAYS.findIndex(x=>x[0]===S.day)];
@@ -935,8 +977,9 @@ function viewClient(c){
       ${S.week?"":`<button class="btn block" id="mv-day" style="margin:0 0 12px">Mover a otro día</button>`}`}
   if(!ex.length)h+=`<div class="empty"><strong>${dname} sin ejercicios</strong>Déjalo vacío si es descanso, o agrega el primer ejercicio.</div>`;
   else{
-    const card=(e,i,lbl,gi)=>`<div class="ex"><div class="num">${lbl}</div>${imgFor(e)?`<button class="exthumb" data-zoom="${i}" aria-label="Ver ${esc(e.name)}">${thumb(imgFor(e),"",e.name)}</button>`:""}
-      <div class="grow"><div class="title">${esc(e.name)}</div><div class="dose">${dose(e)}</div>${planLine(c,e)}
+    const miss=e=>!!e.pattern&&!e.libId&&!libMatch(e)&&e.name===patName(e.pattern);
+    const card=(e,i,lbl,gi)=>`<div class="ex ${miss(e)?"miss":""}"><div class="num">${lbl}</div>${imgFor(e)?`<button class="exthumb" data-zoom="${i}" aria-label="Ver ${esc(e.name)}">${thumb(imgFor(e),"",e.name)}</button>`:""}
+      <div class="grow"><div class="title">${esc(e.name)}</div>${miss(e)?`<div class="missln">⚠ Falta elegir ejercicio <button class="btn" data-swap="${i}">Elegir</button></div>`:""}<div class="dose">${dose(e)}</div>${planLine(c,e)}
       ${e.notes?`<div class="note">${esc(e.notes)}</div>`:""}
       <div class="row" style="gap:14px;margin-top:4px;flex-wrap:wrap">${e.media?`<a class="link" href="${esc(safeLink(e.media))}" target="_blank" rel="noopener">Ver video / imagen ↗</a>`:""}
       <button class="mini-link" data-goprog="${esc(exKey(e.name))}">${ICON.chart} Ver progreso</button>
@@ -2119,7 +2162,7 @@ armBack();
 function joinLive(cid){const d=LIVE[cid];if(!d)return;setTimeout(()=>beat(true),400);W[cid]=fromLive(d,W[cid]);lastPushed[cid]=liveSig(toLive(W[cid]));persistLocal();showPlayer(cid);try{syncActiveSessions()}catch(e){}}
 function liveOffersHTML(){const offers=Object.values(LIVE).filter(d=>!W[d.clientId]&&!dismissedOffers[d.clientId+":"+d.startedAt]);
   return offers.map(d=>`<div class="banner liveoffer row"><span class="pulse"></span><span class="grow"><b>${esc(S.clients[d.clientId]?.name||"Cliente")}</b> inició <b>${esc(d.title||"su rutina")}</b>${d.startedBy==="cliente"?" desde su app":""}.</span>
-    <button class="btn primary" data-join="${esc(d.clientId)}">Sincronizar</button><button class="icon-btn" data-nojoin="${esc(d.clientId)}:${esc(d.startedAt)}" aria-label="Ahora no">${ICON.close}</button></div>`).join("")}
+    <button class="btn primary" data-join="${esc(d.clientId)}">Abrir</button><button class="icon-btn" data-nojoin="${esc(d.clientId)}:${esc(d.startedAt)}" aria-label="Ahora no">${ICON.close}</button></div>`).join("")}
 function loadDraft(){try{const d=JSON.parse(localStorage.getItem(P_KEY)||"null");if(d&&typeof d==="object"){
   Object.values(d).forEach(p=>{if(!p.plan){p.plan=buildPlan(p.exercises);p.skipped={};p.k=Math.max(0,p.plan.findIndex(s=>s.ei===p.ei&&s.si===p.si))}});W=d}}catch(e){}}
 function sessions(){return Object.values(W).sort((a,b)=>a.startedAt-b.startedAt)}
@@ -2326,7 +2369,9 @@ function vtileHTML(p){const st=statusOf(p);const cls=p.phase==="done"?"fin":p.ph
     <div class="vt-mid">${mid}</div>
     <div class="vt-bot"><div class="vt-bar"><i style="width:${tot?Math.round(done/tot*100):0}%"></i></div><span>${done}/${tot} series</span></div></button>`}
 function vtilesHTML(){const list=sessions();const offers=Object.values(LIVE).filter(d=>!W[d.clientId]);
-  return list.map(vtileHTML).join("")+offers.map(d=>`<button class="vtile st-offer" data-join="${esc(d.clientId)}"><div class="vt-top"><span class="vt-av">${esc((S.clients[d.clientId]?.name||"?")[0]).toUpperCase()}</span><span class="vt-nm">${esc(S.clients[d.clientId]?.name||"Cliente")}</span></div><div class="vt-mid"><div class="vt-lbl">Inició desde su app</div><div class="vt-sub">Toca para sincronizar</div></div><div class="vt-bot"><span>${esc(d.title||"")}</span></div></button>`).join("")
+  /* v83: si el cliente empezó desde su app, aquí ya se ve en qué va (sin tener que sincronizar); al tocar la tarjeta la abres */
+  const prev=d=>{try{const p=fromLive(d);if(!p.plan?.length||!p.exercises?.length)return"";step(p);return vtileHTML(p).replace('data-vt="','data-join="').replace('class="vtile ','class="vtile vprev ').replace('<div class="vt-bot">','<div class="vt-app">Desde su app · toca para abrir</div><div class="vt-bot">')}catch(e){return""}};
+  return list.map(vtileHTML).join("")+offers.map(d=>prev(d)||`<button class="vtile st-offer" data-join="${esc(d.clientId)}"><div class="vt-top"><span class="vt-av">${esc((S.clients[d.clientId]?.name||"?")[0]).toUpperCase()}</span><span class="vt-nm">${esc(S.clients[d.clientId]?.name||"Cliente")}</span></div><div class="vt-mid"><div class="vt-lbl">Inició desde su app</div><div class="vt-sub">Toca para sincronizar</div></div><div class="vt-bot"><span>${esc(d.title||"")}</span></div></button>`).join("")
     +`<button class="vtile st-add" id="vt-add"><div class="vt-mid"><div class="vt-plus">${ICON.plus}</div><div class="vt-lbl">Agregar cliente</div></div></button>`}
 function vivoSig(){return sessions().map(p=>[p.clientId,p.phase,p.k,!!p.ready,doneSets(p),p.synced?1:0].join(":")).join("|")+"#"+Object.keys(LIVE).filter(c=>!W[c]).join(",")}
 function viewLive(){const n=sessions().length+Object.values(LIVE).filter(d=>!W[d.clientId]).length;const tiles=n+1;
@@ -2581,8 +2626,9 @@ function advance(p,o={}){
     if(!rest)rest=Math.max(0,...grp.map(i=>parseInt(p.exercises[i].rest,10)||0))}
   if(rest>0){p.phase="rest";p.restTotal=rest;p.restEnd=Date.now()+rest*1000}else p.phase="set";
   persist();
+  /* v83: te quedas en la sesión de este cliente; si otro ya terminó su descanso, solo te avisa (cambias tocando su nombre arriba) */
   const other=sessions().find(o=>o.clientId!==p.clientId&&o.ready);
-  if(p.phase==="rest"&&other){CUR=other.clientId;other.ready=false}
+  if(p.phase==="rest"&&other)setTimeout(()=>toast(`${other.clientName} ya está listo · toca su nombre arriba para ir`),1000);
   drawPlayer();
 }
 let bursting=false;
@@ -2822,6 +2868,8 @@ document.addEventListener("click",e=>{
   const t=e.target.closest("button,[data-open]");if(!t)return;
   if(t.dataset.tab){NAV={t:"fade",tab:true};if(t.dataset.tab==="progreso"&&S.tab==="progreso"){S.progEx=null;S.progSess=null}S.tab=t.dataset.tab;if(S.tab!=="clientes")S.clientId=null;window.scrollTo(0,0);render();return}
   if(t.id==="new-client")return clientSheet();
+  if(t.id==="bn-open"){BN_OPEN=true;render();return}
+  if(t.id==="bn-close"){BN_OPEN=false;render();return}
   if(t.dataset.open){S.clientId=t.dataset.open;S.day=todayKey();S.week=0;window.scrollTo(0,0);NAV={t:"fwd"};render();return}
   if(t.dataset.wk){S.week=(S.week||0)+ +t.dataset.wk;NAV={t:"week",dir:+t.dataset.wk};render();return}
   if(t.dataset.ping){return pingSheet(t.dataset.ping)}
