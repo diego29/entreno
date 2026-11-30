@@ -39,6 +39,13 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/clients/$(request.resource.data.clientId)).data.code == request.resource.data.code;
       allow delete: if isTrainer() || request.auth.uid == uid;
     }
+    // v98: código → cliente, para entrar a Reps solo con el código. Se puede leer uno por uno (no listar).
+    // Saber el código no basta: el teléfono igual tiene que pasar la regla de links/ (código igual al del cliente).
+    match /codes/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow write: if isTrainer();
+    }
     match /library/{id} {
       allow read: if isTrainer() || linked();
       allow write: if isTrainer();
