@@ -7,6 +7,9 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.PowerManager;
+import android.provider.Settings;
+import androidx.core.app.NotificationManagerCompat;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
@@ -49,9 +52,47 @@ public class MainActivity extends Activity {
         });
         if (state != null) web.restoreState(state);
         else web.loadUrl(startUrl(getIntent()));
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
+        // Primera vez: pide notificaciones (Android 13+) y luego que no se retrasen por ahorro de batería. Solo una vez; después avisa la página.
+        if (!getSharedPreferences("reps", MODE_PRIVATE).getBoolean("setup", false)) {
+            getSharedPreferences("reps", MODE_PRIVATE).edit().putBoolean("setup", true).apply();
+            if (needsNotifPermission()) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
+            else askBattery();
         }
+    }
+
+    private boolean needsNotifPermission() {
+        return Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED;
+    }
+
+    private boolean batteryOptimized() {
+        if (Build.VERSION.SDK_INT < 23) return false;
+        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+        return pm != null && !pm.isIgnoringBatteryOptimizations(getPackageName());
+    }
+
+    private void askBattery() {
+        if (!batteryOptimized()) return;
+        try {
+            startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())));
+        } catch (Exception e) {
+            try { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); } catch (Exception ignored) { }
+        }
+    }
+
+    private void openNotifSettings() {
+        try {
+            Intent i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+            startActivity(i);
+        } catch (Exception e) {
+            try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); } catch (Exception ignored) { }
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(code, perms, res);
+        if (code == 1 && !needsNotifPermission()) askBattery();
+        if (web != null) web.evaluateJavascript("try{render()}catch(e){}", null);
     }
 
     private String startUrl(Intent i) {
@@ -103,5 +144,23 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String version() { return BuildConfig.VERSION_NAME; }
+
+        /** "ok", "off" (sin permiso o con el canal apagado) o "battery" (el ahorro de batería puede retrasarlo). */
+        @JavascriptInterface
+        public String notifStatus() {
+            if (needsNotifPermission() || !NotificationManagerCompat.from(MainActivity.this).areNotificationsEnabled() || !RestReceiver.channelOn(MainActivity.this)) return "off";
+            if (batteryOptimized()) return "battery";
+            return "ok";
+        }
+
+        /** Arregla lo que falte, con el menor número de pasos posible. */
+        @JavascriptInterface
+        public void fixNotifs() {
+            runOnUiThread(() -> {
+                if (needsNotifPermission() && shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
+                else if (needsNotifPermission() || !NotificationManagerCompat.from(MainActivity.this).areNotificationsEnabled() || !RestReceiver.channelOn(MainActivity.this)) openNotifSettings();
+                else askBattery();
+            });
+        }
     }
 }
