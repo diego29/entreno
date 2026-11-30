@@ -13,7 +13,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tempo">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-size:14px}img{max-width:100%}[hidden]{display:none!important}
-html.embed .tabs{display:none!important}.inp.need,input.need,textarea.need{outline:2px solid var(--accent);outline-offset:1px}
+html.embed .tabs{display:none!important}
+.embback{display:inline-flex;align-items:center;gap:2px;margin:0 0 6px -6px;padding:8px 10px 8px 4px;border:0;background:none;color:var(--accent);font:700 16px var(--body);cursor:pointer}.inp.need,input.need,textarea.need{outline:2px solid var(--accent);outline-offset:1px}
 .dgrow{display:grid;gap:2px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font-size:14px;word-break:break-word}.dgrow.ok b{color:var(--ok)}.dgrow.bad{border-color:var(--accent)}.dgrow.bad b{color:var(--accent)}.dgrow span{color:var(--muted);font-size:13px}
 .nx.baja i{background:var(--warn);color:#fff}.nx.ajuste i{background:color-mix(in srgb,var(--warn) 25%,var(--surface));color:var(--warn)}
 .why.baja{border-color:var(--warn);color:var(--ink)}.why.baja svg{color:var(--warn)}
@@ -810,6 +811,7 @@ function diag(title,e,u){
 addEventListener("fb-write-error",e=>toast("No se guardó: "+(e.detail?.code==="permission_denied"?"sin permiso":e.detail?.code||"error")));
 function gate(html){document.querySelector(".tabs").hidden=true;$("#app").innerHTML=`<div class="card stack" style="margin-top:12vh;padding:22px">${html}</div>`}
 document.addEventListener("click",async e=>{const t=e.target.closest("button");if(!t)return;
+  if(t.id==="emb-back"){try{parent.__appBack?.()}catch(e){}return}
   if(t.id==="g-in"&&window.RepsNative){location.href="../cliente/?coach=1";return}   // v94: dentro de la app de Reps, Google se abre por Chrome desde Reps
   if(t.id==="g-in"){try{await FB.auth.google()}catch(err){toast("No se pudo entrar: "+(err?.code||"intenta de nuevo"))}}
   if(t.id==="g-out"){await FB.auth.out()}});
@@ -846,6 +848,7 @@ function render(){
   const app=$("#app");const keepScroll=window.scrollY;
   const act=document.activeElement;const focusTitle=act&&act.id==="day-title"?[act.selectionStart,act.selectionEnd,act.value]:null;
   let h="";
+  h+=embBackHTML();
   h+=liveOffersHTML();
   if(!navigator.onLine)h+=`<div class="banner">Sin internet: puedes seguir registrando y se sincroniza al reconectar.</div>`;
   {const b=$("#vivo-badge");if(b){const n=Object.keys(W).length+Object.values(LIVE).filter(d=>!W[d.clientId]).length;b.hidden=!n;b.textContent=n}}
@@ -2156,7 +2159,15 @@ function handleBack(){
   if(!isMain()){goMain();return}
   return "exit"}
 function canSwipeBack(){return !OPEN&&!$("#scrim")&&!CFM&&!isMain()}
-function swipeBack(){goMain()}
+function swipeBack(){if(EMBED){try{parent.__appBack?.()}catch(e){}return}goMain()}
+/* v97: dentro de Reps el botón Atrás lo maneja Reps; aquí solo se cierra lo que esté encima (hoja, aviso, entrenamiento, sub-pantalla) */
+window.__embedBack=()=>{const mm=document.querySelector(".minimodal");if(mm){mm.querySelector("#mm-cancel")?.click()||mm.remove();return true}
+  if(CFM){CFM.done(false);return true}
+  if($("#scrim")){askCloseSheet();return true}
+  if(OPEN){hidePlayer();return true}
+  if(S.tab==="progreso"&&(S.progEx||S.progSess)){S.progEx=null;S.progSess=null;window.scrollTo(0,0);render();return true}
+  return false};
+function embBackHTML(){return EMBED&&["plantillas","biblioteca","progreso"].includes(S.tab)?`<button class="embback" id="emb-back" aria-label="Regresar a Más"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Más</button>`:""}
 
 /* ===== Botón Atrás del teléfono y gesto de deslizar ===== */
 let CFM=null,EXITING=false;
@@ -2166,9 +2177,9 @@ function confirmBox(title,msg,ok,cancel){return new Promise(res=>{if(CFM)CFM.don
   document.body.appendChild(ov);const done=v=>{if(!ov.isConnected)return;ov.remove();CFM=null;res(v)};CFM={done};
   ov.addEventListener("click",e=>{if(e.target===ov||e.target.closest(".cfm-no"))done(false);else if(e.target.closest(".cfm-yes"))done(true)});
   setTimeout(()=>ov.querySelector(".cfm-no")?.focus(),30)})}
-function armBack(){try{if(!history.state||!history.state.guard)history.pushState({guard:1},"")}catch(e){}}
+function armBack(){if(EMBED)return;try{if(!history.state||!history.state.guard)history.pushState({guard:1},"")}catch(e){}}
 async function askExit(){const ok=await confirmBox("¿Salir de la app?","","Salir","Cancelar");if(!ok){armBack();return}EXITING=true;try{window.close()}catch(e){}setTimeout(()=>{try{history.back()}catch(e){}},80);setTimeout(()=>{EXITING=false;armBack();toast("Usa el botón de inicio del teléfono para salir")},700)}
-addEventListener("popstate",()=>{if(EXITING)return;if(CFM){CFM.done(false);armBack();return}
+addEventListener("popstate",()=>{if(EMBED||EXITING)return;if(CFM){CFM.done(false);armBack();return}
   const r=handleBack();if(r!=="exit")armBack();else askExit()});
 try{if(!history.state||!history.state.base)history.replaceState({base:1},"");}catch(e){}
 armBack();
