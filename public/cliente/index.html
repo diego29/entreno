@@ -164,6 +164,34 @@
   --hero:#23272F; --hero-ink:#FFFFFF; --bar:#8E95A1; --sleeve:#5F6672; --frame:#3C424C; color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
+/* v96: modo entrenador (una sola app) */
+html.cfull .tabs{display:none!important}
+#coachf{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:5;background:var(--bg)}
+.ctop{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin:6px 0 14px}
+.ctop h1{font-family:var(--display);font-weight:800;font-size:46px;line-height:.9;text-transform:uppercase;margin:0}
+.ctop span{font-size:13px;color:var(--muted);font-weight:600;padding-bottom:4px;text-align:right}
+.cgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ctile{display:flex;flex-direction:column;align-items:stretch;gap:8px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:14px;color:var(--ink);font-family:var(--body);min-height:104px;cursor:pointer}
+.ctile:active{transform:scale(.98)}
+.ctile.me{border-color:var(--accent);box-shadow:inset 0 0 0 .5px var(--accent)}
+.ctile.add{align-items:center;justify-content:center;background:transparent;border:1.5px dashed var(--line);color:var(--muted);font-weight:700;font-size:15px}
+.ct-top{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.ct-top b{font-size:17px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ct-top em{font-style:normal;font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap}
+.ct-top em.ok{color:var(--ok)}.ct-top em.warn{color:var(--warn)}.ct-top em.acc{color:var(--accent)}
+.ct-sub{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ct-bars{display:flex;gap:4px;margin-top:auto}
+.ct-bars i{flex:1;height:5px;border-radius:9px;background:var(--line)}
+.ct-bars i.d{background:var(--ok)}.ct-bars i.p{background:var(--accent)}
+.mlist{padding:4px 0!important}
+.livec{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin:14px 0 0;padding:14px 16px;color:var(--ink);font-family:var(--body);cursor:pointer}
+.livec>i{width:10px;height:10px;border-radius:50%;background:var(--ok);flex:none;box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 22%,transparent)}
+.livec b{display:block;font-size:16px}.livec small{display:block;font-size:13px;color:var(--muted)}.livec .lv{font-weight:700;color:var(--accent)}
+.mrow{display:flex;align-items:center;gap:14px;width:100%;background:none;border:0;padding:12px 16px;text-align:left;color:var(--ink);font-family:var(--body);cursor:pointer}
+.mrow+.mrow{border-top:1px solid var(--line)}
+.mrow b{display:block;font-size:16px}.mrow small{display:block;font-size:13px;color:var(--muted)}
+.mic{width:40px;height:40px;border-radius:12px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;flex:none}
+.mic svg{width:22px;height:22px}.mch{font-size:24px;color:var(--muted)}
 html,body{height:100%}
 body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45}
 button,input,textarea{font:inherit;color:inherit}
@@ -538,7 +566,7 @@ function mmssDim(s){const x=String(Math.floor(s/60)).padStart(2,"0")+":"+String(
 const THEME_KEY="entreno-theme-c";
 function themeGet(){try{const v=localStorage.getItem(THEME_KEY);return v==="light"||v==="dark"?v:"auto"}catch(e){return"auto"}}
 function themeApply(v){const r=document.documentElement;if(v==="light"||v==="dark")r.dataset.theme=v;else delete r.dataset.theme;
-  const dark=v==="dark"||(v!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=dark?"#111318":"#D63A2B"}
+  const dark=v==="dark"||(v!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=dark?"#111318":"#D63A2B";try{window.__coachTheme?.()}catch(e){}}
 function themeCard(){const v=themeGet();return `<div class="card stack" id="theme-card"><div class="eyebrow">Apariencia</div><div class="seg">${[["auto","Automático"],["light","Claro"],["dark","Oscuro"]].map(([k,l])=>`<button class="${k===v?"on":""}" data-themeset="${k}">${l}</button>`).join("")}</div><div class="sub" style="white-space:normal">${v==="auto"?"Sigue el modo claro u oscuro de tu teléfono.":v==="dark"?"Siempre en modo oscuro.":"Siempre en modo claro."}</div></div>`}
 try{themeApply(themeGet())}catch(e){}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-themeset]");if(!b)return;const v=b.dataset.themeset;try{v==="auto"?localStorage.removeItem(THEME_KEY):localStorage.setItem(THEME_KEY,v)}catch(x){}themeApply(v);const c=$("#theme-card");if(c)c.outerHTML=themeCard()});
@@ -549,8 +577,12 @@ function nextWorkout(){
   return null;
 }
 function render(){
-  document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("on",t.dataset.tab===S.tab));
+  const navTab=COACH&&(S.tab==="semana"||S.tab==="progreso")?"mas":S.tab;
+  document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("on",t.dataset.tab===navTab));
+  {const f=$("#coachf"),on=COACH&&!!CF;if(f)f.hidden=!on;$("#app").hidden=on;if(!on)document.documentElement.classList.remove("cfull");if(on)return}
   const y=window.scrollY;
+  if(COACH&&(S.tab==="clientes"||S.tab==="mas")){$("#app").innerHTML=(S.tab==="clientes"?viewClientsC():viewMas());window.scrollTo(0,y);
+    const vk=S.tab;if(vk!==ANIMV){ANIMV=vk;[...$("#app").children].forEach((c,i)=>{c.classList.add("rise");c.style.animationDelay=Math.min(i,4)*0.03+"s"})}return}
   $("#app").innerHTML=(navigator.onLine?"":`<div class="preview">Sin internet: tu entreno se guarda y se envía al reconectar</div>`)+liveBannerHTML()+(S.tab==="hoy"&&!P?notifBanner():"")+(S.tab==="hoy"?viewHoy():S.tab==="semana"?viewSemana():viewProgreso());
   drawChart();window.scrollTo(0,y);
   const vk=S.tab+"|"+(S.progEx||"");if(vk!==ANIMV){ANIMV=vk;[...$("#app").children].forEach((c,i)=>{c.classList.add("rise");c.style.animationDelay=Math.min(i,4)*0.03+"s"})}
@@ -611,7 +643,7 @@ function viewHoy(){
       <button class="go" data-start="${nx.k}">${ICON.play} ${isToday?"Empezar":"Empezar ahora"}</button>
       <button class="btn ghost" data-viewday="${nx.k}">Ver ejercicios</button></div>`;}
   if(!nx||(P&&P.paused))h+=`<div class="row" style="justify-content:space-between;margin:20px 0 8px"><div class="eyebrow">Esta semana</div><span class="muted" style="font-size:13px">${thisWeek.length} de ${planned} entrenos</span></div>${weekStrip()}`;
-  h+=monthCard()+homeTiles();
+  h+=coachLiveCard()+monthCard()+homeTiles();
   if(!CLIENT?.self)h+=`<div class="eyebrow" style="margin:20px 0 8px">Nota de tu entrenador</div>
     <div class="card note-card"><div class="avatar">${esc(ME.trainer[0])}</div><div><div style="font-weight:700;margin-bottom:2px">${esc(ME.trainer)}</div><div class="quote">${esc(ME.note)}</div></div></div>`;
   const last=SESSIONS.slice().sort((a,b)=>b.date.localeCompare(a.date))[0];
@@ -1498,7 +1530,7 @@ armBack();
 /* ===== Eventos ===== */
 document.addEventListener("click",e=>{
   const t=e.target.closest("button");if(!t)return;
-  if(t.dataset.tab){S.tab=t.dataset.tab;S.progEx=null;window.scrollTo(0,0);render();return}
+  if(t.dataset.tab){if(COACH&&t.dataset.tab==="vivo"){S.tab="vivo";coachGo({tab:"vivo"});return}CF=null;S.tab=t.dataset.tab;S.progEx=null;window.scrollTo(0,0);render();return}
   if(t.dataset.start)return start(t.dataset.start);
   if(t.id==="live-join")return joinLive();
   if(t.id==="notif-on")return notifOn(t);
@@ -1666,12 +1698,69 @@ async function coachEnter(){const u=FB.auth.user;
     try{localStorage.setItem("mi-entreno",JSON.stringify({clientId:id}))}catch(e){}
     location.replace(location.pathname+"?id="+encodeURIComponent(id))}
   catch(e){coachLogin("No pude preparar tu entreno ("+(e?.code||"error")+"). Revisa tu internet.")}}
-function addCoachTab(){const u=FB?.auth?.user;if(!u||u.isAnonymous||$("#tab-coach"))return;const nav=document.querySelector(".tabs > div");if(!nav)return;
-  const b=document.createElement("button");b.className="tab";b.id="tab-coach";b.setAttribute("aria-label","Coach: tu panel de entrenador");
-  b.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6M12 2v3"/></svg>Coach`;
-  nav.appendChild(b);document.querySelector(".tabs").classList.add("many")}
+/* ===== v96: una sola app para el entrenador =====
+   Barra: Hoy · Clientes · En vivo · Más. "Hoy" es tu entreno (Reps tal cual); "Clientes" es la cuadrícula de tus clientes;
+   las pantallas de detalle (rutina de un cliente, en vivo, rutinas, biblioteca, progreso) son el panel de siempre, cargado
+   una sola vez dentro de la app y escondido/mostrado al instante (sin recargar ni cambiar de página). */
+let COACH=false,CF=null,CL={},LV={},SW={},coachSubs=false;
+const CTABS=[["hoy","Hoy",'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>'],["clientes","Clientes",'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.5 3.3-5.5 6.5-5.5s5.9 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c2 .6 3.3 2.6 3.5 5.5"/>'],
+  ["vivo","En vivo",'<circle cx="12" cy="12" r="3"/><path d="M6.3 6.3a8 8 0 0 0 0 11.4M17.7 6.3a8 8 0 0 1 0 11.4"/>'],["mas","Más",'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>']];
+function setupCoach(){const u=FB?.auth?.user;if(!u||u.isAnonymous||COACH)return;COACH=true;document.documentElement.classList.add("coach");
+  const nav=document.querySelector(".tabs > div");if(nav){nav.querySelectorAll(".tab").forEach(t=>t.remove());
+    CTABS.forEach(([k,l,ic])=>{const b=document.createElement("button");b.className="tab"+(k===S.tab?" on":"");b.dataset.tab=k;
+      b.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ic}</svg>${l}`;nav.appendChild(b)});
+    document.querySelector(".tabs").classList.add("many")}
+  coachData();setTimeout(coachFrame,2500)}
+function coachData(){if(coachSubs)return;coachSubs=true;const db=FB.db;
+  db.collection("clients").onSnapshot(sn=>{CL={};sn.docs.forEach(d=>CL[d.id]={id:d.id,...d.data()});coachRedraw()},()=>{});
+  db.collection("live").onSnapshot(sn=>{LV={};sn.docs.forEach(d=>{const x=d.data();if(x&&x.startedAt&&x.exercises)LV[x.clientId||d.id]=x});coachRedraw()},()=>{});
+  DAYS.forEach((_,i)=>{const d=new Date(monday);d.setDate(monday.getDate()+i);const date=iso(d);
+    db.query("sessions","date",date).onSnapshot(sn=>{SW[date]=sn.docs.map(x=>x.data());coachRedraw()},()=>{})})}
+function coachRedraw(){if(S.tab==="clientes"&&!CF&&!pOpen())render()}
+/* el panel: se carga una vez y se queda vivo */
+function coachFrame(){let f=$("#coachf");if(f)return f;f=document.createElement("iframe");f.id="coachf";f.hidden=true;f.title="Panel del entrenador";
+  f.src="../entrenador/?embed=1";document.body.appendChild(f);return f}
+function coachGo(o){const f=coachFrame();CF=o.cf||o.tab;render();
+  const go=()=>{const w=f.contentWindow;if(w&&w.__embedGo){try{w.__embedGo(o)}catch(e){}return}setTimeout(go,120)};go()}
+window.__coachBack=()=>{if(!CF)return;CF=null;render()};
+window.__coachFull=f=>document.documentElement.classList.toggle("cfull",!!f&&!!CF);
+window.__coachTheme=()=>{try{$("#coachf")?.contentWindow?.__embedTheme?.()}catch(e){}};
+function cliState(c){const today=iso(TODAY),r=effRoutineC(c),tk=dayKeyOf(TODAY),lv=LV[c.id];
+  const days=DAYS.filter(([k])=>(r[k]?.exercises||[]).length).map(([k],i)=>{const di=DAYS.findIndex(x=>x[0]===k),d=new Date(monday);d.setDate(monday.getDate()+di);const date=iso(d);
+    return{k,date,done:(SW[date]||[]).some(x=>x.clientId===c.id),past:date<=today}});
+  const doneToday=(SW[today]||[]).find(x=>x.clientId===c.id),dayT=r[tk]?.title||"";
+  let st,cls,sub;
+  if(lv){const tot=(lv.exercises||[]).reduce((a,e)=>a+(parseInt(e.sets,10)||0),0),dn=Object.keys(lv.res||{}).length;st="● En vivo";cls="ok";sub=`${lv.title||dayT||"Entrenando"} · ${dn}/${tot||"?"}`}
+  else if(doneToday){st="✓ Hoy";cls="ok";sub=doneToday.title||dayT||"Terminó"}
+  else if((r[tk]?.exercises||[]).length){st="Pendiente";cls="warn";sub=`${dayT||"Rutina"} · hoy`}
+  else{st=days.length?"Descansa":"Sin rutina";cls="";sub=days.length?`${days.length} día${days.length===1?"":"s"}/semana`:"Ármale su semana"}
+  const rank=c.self?0:lv?1:cls==="warn"?2:doneToday?3:4;return{st,cls,sub,days,rank,today:!!(r[tk]?.exercises||[]).length}}
+function viewClientsC(){const list=Object.values(CL).map(c=>({c,x:cliState(c)})).sort((a,b)=>a.x.rank-b.x.rank||(a.c.name||"").localeCompare(b.c.name||""));
+  const hoy=list.filter(o=>o.x.today&&!o.c.self).length,plan=list.reduce((a,o)=>a+o.x.days.length,0),done=list.reduce((a,o)=>a+o.x.days.filter(d=>d.done).length,0);
+  const tile=({c,x})=>`<button class="ctile${c.self?" me":""}" ${c.self?'data-tab="hoy"':`data-cli="${esc(c.id)}"`}>
+    <span class="ct-top"><b>${c.self?"Tú":esc((c.name||"Cliente").split(" ")[0])}</b><em class="${c.self?"acc":x.cls}">${c.self?"Mi entreno":x.st}</em></span>
+    <span class="ct-sub">${esc(x.sub)}</span>
+    <span class="ct-bars">${x.days.map(d=>`<i class="${d.done?"d":d.past?"p":""}"></i>`).join("")||"<i></i>"}</span></button>`;
+  return `<div class="ctop"><h1>Clientes</h1><span>${hoy} entrenan hoy · ${done}/${plan}</span></div>
+    ${Object.keys(CL).length?"":`<div class="preview" style="margin:20px 0">Cargando tus clientes…</div>`}
+    <div class="cgrid">${list.map(tile).join("")}<button class="ctile add" id="c-new">+ Nuevo cliente</button></div>`}
+function coachLiveCard(){if(!COACH)return"";const ids=Object.keys(LV).filter(id=>!CL[id]?.self);if(!ids.length)return"";
+  const det=ids.slice(0,2).map(id=>{const lv=LV[id],tot=(lv.exercises||[]).reduce((a,e)=>a+(parseInt(e.sets,10)||0),0),dn=Object.keys(lv.res||{}).length;return `${esc((CL[id]?.name||lv.clientName||"Cliente").split(" ")[0])} · ${dn}/${tot}`}).join(" · ");
+  return `<button class="card livec" data-tab="vivo"><i></i><span class="grow"><b>${ids.length} cliente${ids.length===1?"":"s"} entrenando ahora</b><small>${det}</small></span><span class="lv">Ver</span></button>`}
+function viewMas(){const it=(attr,ic,t,s)=>`<button class="mrow" ${attr}><span class="mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ic}</svg></span><span class="grow"><b>${t}</b><small>${s}</small></span><span class="mch">›</span></button>`;
+  return `<div class="ctop"><h1>Más</h1></div><div class="eyebrow" style="margin:6px 0 8px">Tu entreno</div><div class="card mlist">
+    ${it('data-tab="semana"','<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',"Semana","Tu rutina de la semana")}
+    ${it('data-tab="progreso"','<path d="M3 20h18M5 16l4-5 4 3 6-8"/>',"Mi progreso","Tus pesos y récords")}</div>
+    <div class="eyebrow" style="margin:18px 0 8px">Coach</div><div class="card mlist">
+    ${it('data-cgo="plantillas"','<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',"Rutinas","Plantillas para armar semanas")}
+    ${it('data-cgo="biblioteca"','<path d="M2 12h3M19 12h3M5 8v8M19 8v8M8 6v12M16 6v12M8 12h8"/>',"Biblioteca","Ejercicios, fotos y 3D")}
+    ${it('data-cgo="progreso"','<path d="M3 20h18M5 16l4-5 4 3 6-8"/>',"Progreso de clientes","Gráficas por cliente y ejercicio")}
+    ${it('data-cgo="settings"','<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',"Ajustes del panel","Tu nombre, teléfono y avisos")}</div>
+    <div class="card mlist" style="margin-top:18px">${it('id="profile"','<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/>',"Perfil y avisos","Tema, letra grande y cerrar sesión")}</div>`}
 document.addEventListener("click",e=>{
-  if(e.target.closest("#tab-coach")){location.href="../entrenador/";return}
+  const ccl=e.target.closest("[data-cli]");if(ccl){coachGo({tab:"clientes",clientId:ccl.dataset.cli,cf:"cliente"});return}
+  const cgo=e.target.closest("[data-cgo]");if(cgo){const v=cgo.dataset.cgo;coachGo(v==="settings"?{tab:"clientes",settings:true,cf:"settings"}:{tab:v});return}
+  if(e.target.closest("#c-new")){coachGo({tab:"clientes",newClient:true,cf:"nuevo"});return}
   if(e.target.closest("#coach-go"))return coachLogin();
   if(e.target.closest("#coach-google"))return coachGoogle();
   if(e.target.closest("#coach-back"))return CID?askCode():askLink()});
@@ -1716,7 +1805,7 @@ addEventListener("fb-write-error",e=>toast("No se pudo enviar: "+(e.detail?.code
 document.addEventListener("click",e=>{if(e.target.closest("#code-go"))tryCode()});
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="code-in")tryCode()});
 let started=false;
-function startData(){if(started)return;started=true;try{addCoachTab()}catch(e){}setTimeout(()=>FB?.push?.refresh?.(CID),4000);
+function startData(){if(started)return;started=true;try{setupCoach()}catch(e){}setTimeout(()=>FB?.push?.refresh?.(CID),4000);
   try{localStorage.setItem("mi-entreno",JSON.stringify({clientId:CID}))}catch(e){}
   try{const want=location.pathname+"?id="+encodeURIComponent(CID);if(location.pathname+location.search!==want)history.replaceState(history.state,"",want)}catch(e){}
   restoreP();
