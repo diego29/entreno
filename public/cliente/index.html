@@ -4,6 +4,7 @@
 <script>try{var v=localStorage.getItem("entreno-theme-c");if(v==="light"||v==="dark")document.documentElement.dataset.theme=v}catch(e){}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}</style>
+<style>/* v93: sin el recuadro de Android al tocar (aquí mismo para que llegue aunque el CSS compartido esté guardado en caché) */*,*::before,*::after{-webkit-tap-highlight-color:rgba(0,0,0,0)!important}button:focus:not(:focus-visible),[role=button]:focus:not(:focus-visible),a:focus:not(:focus-visible){outline:none!important}</style>
 <script>["gesturestart","gesturechange"].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault()},{passive:false})});</script>
 <meta name="theme-color" content="#D63A2B">
 <link rel="manifest" href="manifest.webmanifest">
@@ -465,7 +466,7 @@ html.bigtext .line,html.bigtext .card,html.bigtext .ex,html.bigtext .day,html.bi
 @keyframes phIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 }
 </style>
-<link rel="stylesheet" href="../shared/liquid.css">
+<link rel="stylesheet" href="../shared/liquid.css?v=93">
 
 </head><body>
 <div class="wrap" id="app"></div>
@@ -594,7 +595,7 @@ function viewHoy(){
    if(ns!=="ok")h+=`<div class="banner row" style="margin-bottom:12px;align-items:center;gap:10px"><span class="grow"><b>${ns==="off"?"Activa los avisos":"Que los avisos lleguen a tiempo"}</b><br><span class="muted" style="font-size:13px">${ns==="off"?"Para que te avisemos cuando termine cada descanso.":"Tu cel puede retrasar el aviso del descanso para ahorrar batería."}</span></span><button class="btn primary" id="nat-fix">Activar</button></div>`}
   {let ds=null;try{ds=deloadState(CLIENT,SESSIONS,planned,new Date())}catch(e){}
    if(ds?.on)h+=`<div class="dlbar" style="margin-bottom:12px">↻ <b>Esta semana es de recuperación</b>${ds.src==="auto"?` (${esc(ds.why)})`:""}: mismos ejercicios con 20% menos peso. Que todo se sienta Fácil.</div>`}
-  if(!Object.keys(WEEK).length)h+=`<div class="hero"><div class="eyebrow">Tu plan</div><h2>Muy pronto</h2><p style="margin:0;opacity:.85">${esc(ME.trainer)} todavía no te asigna rutina. En cuanto lo haga aparecerá aquí.</p></div>`;
+  if(!Object.keys(WEEK).length)h+=`<div class="hero"><div class="eyebrow">Tu plan</div><h2>Muy pronto</h2><p style="margin:0;opacity:.85">${CLIENT?.self?"Arma tu rutina en Coach → Clientes → tu nombre. Aparecerá aquí al guardarla.":`${esc(ME.trainer)} todavía no te asigna rutina. En cuanto lo haga aparecerá aquí.`}</p></div>`;
   const tkey=dayKeyOf(TODAY),trainedToday=SESSIONS.some(x=>x.date===iso(TODAY));
   if(P&&P.paused)h+=pausedHTML(true);
   else if(planned&&!WEEK[tkey]&&!trainedToday){const dn=nx?DAYS.find(x=>x[0]===nx.k)[2]:"";
@@ -611,7 +612,7 @@ function viewHoy(){
       <button class="btn ghost" data-viewday="${nx.k}">Ver ejercicios</button></div>`;}
   if(!nx||(P&&P.paused))h+=`<div class="row" style="justify-content:space-between;margin:20px 0 8px"><div class="eyebrow">Esta semana</div><span class="muted" style="font-size:13px">${thisWeek.length} de ${planned} entrenos</span></div>${weekStrip()}`;
   h+=monthCard()+homeTiles();
-  h+=`<div class="eyebrow" style="margin:20px 0 8px">Nota de tu entrenador</div>
+  if(!CLIENT?.self)h+=`<div class="eyebrow" style="margin:20px 0 8px">Nota de tu entrenador</div>
     <div class="card note-card"><div class="avatar">${esc(ME.trainer[0])}</div><div><div style="font-weight:700;margin-bottom:2px">${esc(ME.trainer)}</div><div class="quote">${esc(ME.note)}</div></div></div>`;
   const last=SESSIONS.slice().sort((a,b)=>b.date.localeCompare(a.date))[0];
   if(last){h+=`<div class="eyebrow" style="margin:20px 0 8px">Tu último entreno · ${esc(fDate(last.date,{weekday:"long",day:"numeric",month:"short"}))}</div>
@@ -1625,11 +1626,53 @@ function checkPing(){const pg=CLIENT?.ping;if(!pg?.id||pg.id===pingSeen()||$("#p
 function apply(){if(!CLIENT)return;setTimeout(checkPing,300);
   ME.full=CLIENT.name||"";ME.name=(CLIENT.name||"").split(" ")[0];ME.goal=CLIENT.goal||"";ME.note=CLIENT.note||"";
   WEEK=mapRoutine(effRoutineC(CLIENT));rebuildUnits();syncP();if(!pOpen())render();warm3D()}
+/* ===== v94: el entrenador también entra a Reps (Mi entreno) y desde aquí abre su panel (pestaña Coach).
+   En la app de Android, Google no deja iniciar sesión dentro de la app: se abre Chrome en /entrar/ y regresa con el token. */
+const COACH_BTN=`<button class="btn ghost" id="coach-go" style="align-self:center;color:var(--muted)">Soy entrenador</button>`;
+function takeLogin(){try{return window.RepsNative?.takeLogin?.()||""}catch(e){return""}}
+window.__repsLoginPending=()=>{const t=takeLogin();if(t)googleLogin(t)};
+async function googleLogin(t){gate(`<div class="eyebrow">Reps · Entrenador</div><h1>Entrando…</h1><p class="muted" style="margin:0">Revisando tu cuenta de Google.</p>`);
+  try{FB=FB||window.__fbApi||await window.FBready;await FB.auth.withGoogleToken(t);await coachEnter()}
+  catch(e){coachLogin("No se pudo entrar ("+(e?.code||"error")+"). Intenta otra vez.")}}
+function coachLogin(err){const RN=window.RepsNative;
+  if(RN&&!RN.openLogin)return gate(`<div class="eyebrow">Reps · Entrenador</div><h1>Actualiza Reps</h1><p class="muted" style="margin:0">Para entrar como entrenador necesitas la versión nueva de la app.</p>
+    <a class="go" href="https://github.com/diego29/entreno/releases/latest/download/reps.apk" style="text-decoration:none;display:flex;align-items:center;justify-content:center">Descargar</a><button class="btn ghost" id="coach-back" style="align-self:center">Volver</button>`);
+  gate(`<div class="eyebrow">Reps · Entrenador</div><h1>Entrar con Google</h1><p class="muted" style="margin:0">${RN?"Se abre Chrome para que elijas tu cuenta de Google y luego regresas aquí.":"Usa la misma cuenta de Google de Tempo."}</p>
+    ${err?`<div style="color:var(--accent);font-weight:600;font-size:14px">${esc(err)}</div>`:""}
+    <button class="go" id="coach-google">Entrar con Google</button><button class="btn ghost" id="coach-back" style="align-self:center">Soy cliente</button>`)}
+async function coachGoogle(){const RN=window.RepsNative,b=$("#coach-google");
+  if(RN){RN.openLogin(location.origin+"/entrar/?app=reps");if(b)b.textContent="Abriendo Chrome…";setTimeout(()=>{const x=$("#coach-google");if(x)x.textContent="Entrar con Google"},4000);return}
+  try{history.replaceState(history.state,"",location.pathname+"?coach=1");if(b){b.disabled=true;b.textContent="Abriendo Google…"}await FB.auth.google();if(FB.auth.user&&!FB.auth.user.isAnonymous)await coachEnter()}
+  catch(e){coachLogin(e?.code==="auth/popup-closed-by-user"?"Cerraste la ventana de Google antes de terminar.":"No se pudo entrar ("+(e?.code||"error")+").")}}
+function newCodeC(){const A="ABCDEFGHJKMNPQRSTUVWXYZ23456789";let s="";crypto.getRandomValues(new Uint32Array(6)).forEach(n=>s+=A[n%A.length]);return s}
+async function coachEnter(){const u=FB.auth.user;
+  gate(`<div class="eyebrow">Reps · Entrenador</div><h1>Un momento…</h1><p class="muted" style="margin:0">Preparando tu entreno.</p>`);
+  try{const t=await FB.db.doc("meta/trainer").get();
+    if(!t||t.uid!==u.uid){try{await FB.auth.out()}catch(e){}return coachLogin("Esa cuenta de Google no es la del entrenador. Si eres cliente, toca «Soy cliente».")}
+    const link=await FB.db.doc("links/"+u.uid).get().catch(()=>null);let id=link?.clientId||"",c=id?await FB.db.doc("clients/"+id).get().catch(()=>null):null;
+    if(!c){const p=await FB.db.doc("meta/profile").get().catch(()=>null);id="c"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+      c={name:p?.name||u.displayName||"Yo",goal:"",note:"",anim:"hombre",age:"",code:newCodeC(),routine:{},createdAt:Date.now(),self:u.uid};
+      await FB.db.doc("clients/"+id).set(c,{confirm:true})}
+    if(!link||link.clientId!==id||link.code!==c.code)await FB.db.doc("links/"+u.uid).set({clientId:id,code:c.code,at:Date.now()},{confirm:true});
+    try{localStorage.setItem("mi-entreno",JSON.stringify({clientId:id}))}catch(e){}
+    location.replace(location.pathname+"?id="+encodeURIComponent(id))}
+  catch(e){coachLogin("No pude preparar tu entreno ("+(e?.code||"error")+"). Revisa tu internet.")}}
+function addCoachTab(){const u=FB?.auth?.user;if(!u||u.isAnonymous||$("#tab-coach"))return;const nav=document.querySelector(".tabs > div");if(!nav)return;
+  const b=document.createElement("button");b.className="tab";b.id="tab-coach";b.setAttribute("aria-label","Coach: tu panel de entrenador");
+  b.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6M12 2v3"/></svg>Coach`;
+  nav.appendChild(b);document.querySelector(".tabs").classList.add("many")}
+document.addEventListener("click",e=>{
+  if(e.target.closest("#tab-coach")){location.href="../entrenador/";return}
+  if(e.target.closest("#coach-go"))return coachLogin();
+  if(e.target.closest("#coach-google"))return coachGoogle();
+  if(e.target.closest("#coach-back"))return CID?askCode():askLink()});
 async function boot(){
   $("#app").innerHTML=`<div class="preview" style="margin-top:30vh">Cargando…</div>`;
   FB=window.__fbApi||await (window.FBready||(window.FBready=new Promise(r=>window.__fbResolve=r)));
   if(!FB.configured&&FB.error){gate(`<h1>Sin conexión</h1><p class="muted" style="margin:0">Necesitas internet para abrir la app la primera vez.</p><button class="go" onclick="location.reload()">Reintentar</button>`);return}
   if(!FB.configured){gate(`<h1>Falta configurar</h1><p class="muted" style="margin:0">La app todavía no está conectada. Avísale a tu entrenador.</p>`);return}
+  {const t=takeLogin();if(t)return googleLogin(t)}   // v94: regresó de Chrome con el inicio de sesión de Google
+  if(params.get("coach")){const u=FB.auth.user;if(u&&!u.isAnonymous)return coachEnter();return coachLogin()}
   let saved={};try{saved=JSON.parse(localStorage.getItem("mi-entreno")||"{}")}catch(e){}
   CID=params.get("id")||saved.clientId||null;
   if(!CID){askLink();return}
@@ -1642,7 +1685,7 @@ function askLink(err){
   gate(`<div class="eyebrow">Reps</div><h1>Pega tu link</h1><p class="muted" style="margin:0">Copia el link que te mandó tu entrenador por WhatsApp y pégalo aquí. Solo se hace una vez.</p>
     <input class="inp" id="link-in" inputmode="url" autocomplete="off" autocapitalize="off" placeholder="https://…/cliente/?id=…">
     ${err?`<div style="color:var(--accent);font-weight:600;font-size:14px">${esc(err)}</div>`:""}
-    <button class="go" id="link-go">Entrar</button>`);
+    <button class="go" id="link-go">Entrar</button>${COACH_BTN}`);
   $("#link-go").onclick=()=>{const v=$("#link-in").value.trim();let id="";
     try{id=new URL(v).searchParams.get("id")||""}catch(e){const m=v.match(/[?&]id=([^&\s]+)/);id=m?decodeURIComponent(m[1]):(/^[A-Za-z0-9_-]{6,}$/.test(v)?v:"")}
     if(!id)return askLink("Ese link no trae tu acceso. Pídele a tu entrenador que te lo vuelva a mandar.");
@@ -1651,7 +1694,7 @@ function askCode(err){
   gate(`<div class="eyebrow">Reps</div><h1>Tu código</h1><p class="muted" style="margin:0">Escribe el código de 6 letras y números que te mandó tu entrenador.</p>
     <input class="inp" id="code-in" autocomplete="one-time-code" autocapitalize="characters" maxlength="6" style="font-family:var(--display);font-size:34px;letter-spacing:.3em;text-align:center;text-transform:uppercase" value="${esc(params.get("c")||"")}">
     ${err?`<div style="color:var(--accent);font-weight:600;font-size:14px">${esc(err)}</div>`:""}
-    <button class="go" id="code-go">Entrar</button>`);
+    <button class="go" id="code-go">Entrar</button>${COACH_BTN}`);
 }
 async function tryCode(){const code=$("#code-in").value.trim().toUpperCase();if(code.length<6)return askCode("El código tiene 6 caracteres.");
   const b=$("#code-go");b.disabled=true;b.textContent="Revisando…";
@@ -1664,7 +1707,7 @@ addEventListener("fb-write-error",e=>toast("No se pudo enviar: "+(e.detail?.code
 document.addEventListener("click",e=>{if(e.target.closest("#code-go"))tryCode()});
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="code-in")tryCode()});
 let started=false;
-function startData(){if(started)return;started=true;setTimeout(()=>FB?.push?.refresh?.(CID),4000);
+function startData(){if(started)return;started=true;try{addCoachTab()}catch(e){}setTimeout(()=>FB?.push?.refresh?.(CID),4000);
   try{localStorage.setItem("mi-entreno",JSON.stringify({clientId:CID}))}catch(e){}
   try{const want=location.pathname+"?id="+encodeURIComponent(CID);if(location.pathname+location.search!==want)history.replaceState(history.state,"",want)}catch(e){}
   restoreP();

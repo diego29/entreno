@@ -4,6 +4,7 @@
 <script>try{var v=localStorage.getItem("entreno-theme-t");if(v==="light"||v==="dark")document.documentElement.dataset.theme=v}catch(e){}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}</style>
+<style>/* v93: sin el recuadro de Android al tocar (aquí mismo para que llegue aunque el CSS compartido esté guardado en caché) */*,*::before,*::after{-webkit-tap-highlight-color:rgba(0,0,0,0)!important}button:focus:not(:focus-visible),[role=button]:focus:not(:focus-visible),a:focus:not(:focus-visible){outline:none!important}</style>
 <script>["gesturestart","gesturechange"].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault()},{passive:false})});</script>
 <meta name="theme-color" content="#15181E">
 <link rel="manifest" href="manifest.webmanifest">
@@ -660,7 +661,7 @@ body.dragmode{user-select:none;-webkit-user-select:none}
 .vt-plus{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center}.vt-plus svg{width:22px;height:22px}
 .tab{white-space:nowrap;font-size:10px;letter-spacing:-.01em}
 </style>
-<link rel="stylesheet" href="../shared/liquid.css">
+<link rel="stylesheet" href="../shared/liquid.css?v=93">
 
 </head><body>
 <div class="wrap" id="app"></div>
@@ -808,6 +809,7 @@ function diag(title,e,u){
 addEventListener("fb-write-error",e=>toast("No se guardó: "+(e.detail?.code==="permission_denied"?"sin permiso":e.detail?.code||"error")));
 function gate(html){document.querySelector(".tabs").hidden=true;$("#app").innerHTML=`<div class="card stack" style="margin-top:12vh;padding:22px">${html}</div>`}
 document.addEventListener("click",async e=>{const t=e.target.closest("button");if(!t)return;
+  if(t.id==="g-in"&&window.RepsNative){location.href="../cliente/?coach=1";return}   // v94: dentro de la app de Reps, Google se abre por Chrome desde Reps
   if(t.id==="g-in"){try{await FB.auth.google()}catch(err){toast("No se pudo entrar: "+(err?.code||"intenta de nuevo"))}}
   if(t.id==="g-out"){await FB.auth.out()}});
 let started=false;
@@ -883,9 +885,13 @@ function clientStatus(c,td){const today=isoD(new Date());const live=W[c.id]&&W[c
   const ago=last?Math.round((new Date(today+"T12:00")-new Date(last+"T12:00"))/864e5):null;
   if(dayCount(c)&&ago!=null&&ago>=4)return `<div class="sub cst warn">Sin entrenar hace ${ago} días · ${base}</div>`;
   return `<div class="sub cst">${esc(c.goal||"Hoy descansa")} · ${base}</div>`}
+/* v94: botón para ir a tu propio entreno en Reps (tú eres un cliente más: el que tiene self = tu cuenta) */
+function miEntrenoBtn(){const me=FB?.auth?.user?.uid,c=Object.values(S.clients).find(x=>x.self&&x.self===me);
+  return `<a class="btn" href="../cliente/${c?"?id="+encodeURIComponent(c.id):"?coach=1"}" style="text-decoration:none;color:inherit;white-space:nowrap;padding:0 12px">${DUMB_S}Mi entreno</a>`}
+const DUMB_S='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="margin-right:6px;flex:none"><path d="M6 6v12M18 6v12M3 9v6M21 9v6M6 12h12"/></svg>';
 function viewClients(){
   const list=Object.values(S.clients).sort((a,b)=>(a.name||"").localeCompare(b.name||""));
-  let h=`<div class="top"><div><div class="eyebrow">Tempo${S.profile?.name?` · ${esc(S.profile.name)}`:""}</div><h1>Clientes</h1></div><div class="row"><span class="tag">${list.length} activo${list.length===1?"":"s"}</span><button class="icon-btn" id="settings" aria-label="Ajustes">${ICON.gear}</button></div></div>`;
+  let h=`<div class="top"><div><div class="eyebrow">Tempo${S.profile?.name?` · ${esc(S.profile.name)}`:""}</div><h1>Clientes</h1></div><div class="row">${miEntrenoBtn()}<button class="icon-btn" id="settings" aria-label="Ajustes">${ICON.gear}</button></div></div>`;
   h+=notifBanner();
   if(S.ready&&list.length)h+=clientsHero(list);
   h+=progCardHTML();

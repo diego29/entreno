@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="es"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0F1115">
+<meta name="robots" content="noindex">
+<title>Entrar como entrenador · Reps</title>
+<link rel="icon" href="../icons/cliente-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Figtree:wght@400;600;700&display=swap">
+<!-- v94: inicio de sesión con Google del entrenador para la app de Android de Reps.
+     Reps abre esta página en Chrome (Google no deja entrar dentro de la app), y al terminar regresa a la app con el token. -->
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:#0F1115;color:#F2F3F5;font-family:Figtree,system-ui,sans-serif}
+main{min-height:100vh;display:flex;flex-direction:column;justify-content:center;gap:16px;padding:28px 24px;max-width:460px;margin:0 auto}
+.ey{font-size:12px;font-weight:700;letter-spacing:.14em;color:#9AA0AA;text-transform:uppercase}
+h1{font-family:"Barlow Condensed",sans-serif;font-weight:800;font-size:44px;line-height:1;text-transform:uppercase;margin:0}
+p{margin:0;color:#B9BDC5;font-size:16px;line-height:1.45}
+button,a.go{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:58px;border:0;border-radius:18px;font:800 20px "Barlow Condensed",sans-serif;letter-spacing:.06em;text-transform:uppercase;text-decoration:none;cursor:pointer}
+.go{background:#E5432F;color:#fff}
+.ghost{background:transparent;color:#B9BDC5;border:1.5px solid #2A2E36}
+button:disabled{opacity:.6}
+.err{color:#FF7A66;font-weight:600;font-size:14px}
+.ok{width:64px;height:64px;border-radius:50%;background:#2DBE72;display:grid;place-items:center}
+[hidden]{display:none!important}
+</style>
+</head><body>
+<main id="m">
+  <div class="ey">Reps · Entrenador</div>
+  <h1>Entrar con Google</h1>
+  <p>Usa la misma cuenta de Google con la que entras a Tempo.</p>
+  <button class="go" id="go" disabled>Cargando…</button>
+  <div class="err" id="err" hidden></div>
+</main>
+<script>
+(function(){
+  var q=new URLSearchParams(location.search),APP=q.get("app")==="reps";
+  var $=function(id){return document.getElementById(id)};
+  function back(tok){
+    // Regreso a la app de Android con el token (solo vive en el teléfono; no viaja a ningún servidor)
+    var url=APP?"intent://login#Intent;scheme=repsauth;package=com.entreno.reps;S.t="+encodeURIComponent(tok)+";end":"../cliente/?coach=1";
+    $("m").innerHTML='<div class="ok"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></div>'+
+      '<h1>Listo</h1><p>'+(APP?"Toca el botón para regresar a Reps.":"Ya entraste.")+'</p><a class="go" id="back" href="'+url+'">'+(APP?"Volver a Reps":"Abrir Reps")+'</a>';
+    try{location.href=url}catch(e){}
+  }
+  function fail(m){var e=$("err");e.hidden=false;e.textContent=m;var b=$("go");b.disabled=false;b.textContent="Intentar otra vez"}
+  (window.FBready||(window.FBready=new Promise(function(r){window.__fbResolve=r}))).then(async function(FB){
+    var b=$("go");
+    if(!FB.configured){fail("No pude conectar con el servidor. Revisa tu internet.");return}
+    var t=await FB.auth.redirectToken();   // si Chrome bloqueó la ventana, Google regresa aquí
+    if(t)return back(t);
+    b.disabled=false;b.textContent="Entrar con Google";
+    b.onclick=async function(){b.disabled=true;b.textContent="Abriendo Google…";$("err").hidden=true;
+      try{var tok=await FB.auth.googleToken();if(tok)back(tok)}
+      catch(e){fail(e&&e.code==="auth/popup-closed-by-user"?"Cerraste la ventana de Google antes de terminar.":"No se pudo entrar ("+((e&&e.code)||"error")+").")}};
+  });
+})();
+</script>
+<script type="module" src="../shared/fb.js"></script>
+</body></html>

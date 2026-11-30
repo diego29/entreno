@@ -32,6 +32,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="entreno.d13g0manuel.workers.dev" android:pathPrefix="/cliente" />
             </intent-filter>
+            <!-- v1.4: regreso del inicio de sesión con Google que se hace en Chrome (página /entrar/) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="repsauth" android:host="login" />
+            </intent-filter>
         </activity>
         <receiver android:name=".RestReceiver" android:exported="false" />
         <service android:name=".PushService" android:exported="false">
