@@ -208,6 +208,14 @@ async function start() {
         try { await A.signInWithPopup(auth, p); }
         catch (e) { if (e?.code === "auth/popup-blocked" || e?.code === "auth/operation-not-supported-in-this-environment") await A.signInWithRedirect(auth, p); else throw e; }
       },
+      // v94: entrar con Google en Chrome y pasarle el token a la app de Android de Reps (Google no deja entrar dentro de un WebView)
+      googleToken: async () => {
+        const p = new A.GoogleAuthProvider(); p.setCustomParameters({ prompt: "select_account" });
+        try { const r = await A.signInWithPopup(auth, p); return A.GoogleAuthProvider.credentialFromResult(r)?.idToken || ""; }
+        catch (e) { if (e?.code === "auth/popup-blocked" || e?.code === "auth/operation-not-supported-in-this-environment") { await A.signInWithRedirect(auth, p); return ""; } throw e; }
+      },
+      redirectToken: async () => { try { const r = await A.getRedirectResult(auth); return r ? (A.GoogleAuthProvider.credentialFromResult(r)?.idToken || "") : ""; } catch (e) { return ""; } },
+      withGoogleToken: async t => { const c = await A.signInWithCredential(auth, A.GoogleAuthProvider.credential(t)); if (c?.user) current = c.user; return c?.user || null; },
       // En iPhone el aviso de sesión puede llegar después: usamos el usuario que devuelve el inicio de sesión
       anon: async () => { const c = await A.signInAnonymously(auth); if (c?.user) current = c.user; return c; },
       ensure: async () => { const u = current || auth.currentUser; if (u) return u; const c = await A.signInAnonymously(auth); current = c.user; return c.user; },

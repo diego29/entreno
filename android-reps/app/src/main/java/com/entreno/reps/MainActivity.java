@@ -31,6 +31,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         RestReceiver.ensureChannel(this);
+        takeAuth(getIntent());
         web = new WebView(this);
         setContentView(web);
         WebSettings s = web.getSettings();
@@ -130,10 +131,26 @@ public class MainActivity extends Activity {
         return SITE + "/cliente/";
     }
 
+    /** Token de Google que manda la página /entrar/ (abierta en Chrome) al regresar: repsauth://login con el extra "t". */
+    private volatile String pendingLogin = "";
+
+    private boolean takeAuth(Intent i) {
+        Uri d = i != null ? i.getData() : null;
+        if (d == null || !"repsauth".equals(d.getScheme())) return false;
+        String t = i.getStringExtra("t");
+        if (t != null && !t.isEmpty()) pendingLogin = t;
+        return true;
+    }
+
     @Override
     protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         setIntent(i);
+        if (takeAuth(i)) {
+            if (loaded) web.evaluateJavascript("window.__repsLoginPending&&window.__repsLoginPending()", null);
+            else loadStart();
+            return;
+        }
         Uri d = i.getData();
         // Solo recarga si es un link personal (con ?id=...); un aviso que abre /cliente/ deja la app donde estaba
         if (d != null && "https".equals(d.getScheme()) && HOST.equals(d.getHost()) && d.getQuery() != null && d.getQuery().contains("id=")) web.loadUrl(withNative(d.toString()));
@@ -164,6 +181,23 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void cancelRest() { RestReceiver.cancel(MainActivity.this); }
+
+        /** Abre Chrome (fuera de la app) para entrar con Google: Google no permite iniciar sesión dentro de un WebView. */
+        @JavascriptInterface
+        public void openLogin(String url) {
+            Uri u = Uri.parse(url);
+            if (!"https".equals(u.getScheme()) || !HOST.equals(u.getHost())) return;
+            runOnUiThread(() -> {
+                Intent v = new Intent(Intent.ACTION_VIEW, u);
+                v.addCategory(Intent.CATEGORY_BROWSABLE);
+                try { v.setPackage("com.android.chrome"); startActivity(v); }
+                catch (Exception e) { try { v.setPackage(null); startActivity(v); } catch (Exception ignored) { } }
+            });
+        }
+
+        /** La página recoge (una sola vez) el token que llegó de Chrome. */
+        @JavascriptInterface
+        public String takeLogin() { String t = pendingLogin; pendingLogin = ""; return t; }
 
         @JavascriptInterface
         public void keepScreenOn(final boolean on) {
