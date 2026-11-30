@@ -1357,7 +1357,7 @@ function toLiveC(p){
     plates:p.plates||{},bars:p.bars||{},xp:p.xp||{},ack:p.ack||"",dl:!!p.dl,pl:p.pl||{},lastFeel:p.lastFeel||null,lastAt:p.lastAt||0})}
 function fromLiveC(d){
   const ex=(d.exercises||[]).map(e=>({name:e.name||"",sets:Math.max(1,parseInt(e.sets,10)||1),reps:e.reps||"",weight:num(String(e.weight??"").match(/\d+(?:[.,]\d+)?/)?.[0]||0),
-    unit:"lb",load:e.load||"",bar:num(e.bar||0),rest:parseInt(e.rest,10)||0,notes:e.notes||"",img:e.noImg?"":resolveImg(e.img||libImgRef(e.name)),imgRef:e.noImg?"":(e.img||""),noImg:!!e.noImg,ss:!!e.ss,equip:e.equip||"",uni:!!e.uni,barType:e.barType||"",plates:Array.isArray(e.plates)?e.plates:null,...xf(e)}));
+    unit:"lb",load:e.load||"",bar:num(e.bar||0),rest:parseInt(e.rest,10)||0,notes:e.notes||"",img:e.noImg?"":resolveImg(pickImg(e.img,e.name)),imgRef:e.noImg?"":(e.img||""),noImg:!!e.noImg,ss:!!e.ss,equip:e.equip||"",uni:!!e.uni,barType:e.barType||"",plates:Array.isArray(e.plates)?e.plates:null,...xf(e)}));
   const res=ex.map(e=>Array(e.sets).fill(null));
   Object.entries(d.results||{}).forEach(([k,v])=>{const[a,b]=k.split("-").map(Number);if(v&&res[a]&&b<res[a].length)
     res[a][b]={reps:String(v.reps??""),w:num(v.w??String(v.weight||"").match(/\d+(?:[.,]\d+)?/)?.[0]??0),...(v.feel?{feel:v.feel}:{}),...(v.plates?{plates:v.plates,bar:v.bar??0}:{}),...(v.xp?{xp:v.xp,base:v.base}:{}),...(v.t?{t:v.t}:{}),...(v.tgt?{tgt:v.tgt}:{})}});
@@ -1579,6 +1579,9 @@ const animBg=id=>/^[a-z0-9-]+$/.test(id)?`background:#15181E url(../anim/posters
 function animFrame(id,name,eager){const mo=CLIENT&&CLIENT.anim==="mujer"?"mujer":"hombre";return `<iframe class="anim3d"${eager?"":' loading="lazy"'} style="${animBg(id)}" src="${animSrc(id)}&modelo=${mo}&compact=1" title="Técnica 3D: ${esc(name||"")}"></iframe>`}
 /* el máximo de la máquina se toma de la biblioteca si la rutina no lo trae */
 function xfLib(e){const im=String(e.img||libImgRef(e.name)||"");const L=Object.values(LIB).find(x=>exKey(x.name)===exKey(e.name))||(im.startsWith("anim:")?Object.values(LIB).find(x=>x.img===im&&num(x.maxW)):null);return{...(L&&L.maxW?{maxW:L.maxW}:{}),...xf(e)}}
+/* v92: rutinas viejas guardaban una foto/GIF propia (a veces ya borrada); si la biblioteca ya tiene animación 3D para ese ejercicio, se usa la 3D.
+   Las fotos que subió el entrenador (media:) se respetan. */
+function pickImg(img,name){const lib=libImgRef(name),s=String(img||"");if(!s)return lib;if(lib.startsWith("anim:")&&!s.startsWith("media:")&&!s.startsWith("anim:"))return lib;return s}
 function libImgRef(name){const k=exKey(name);return Object.values(LIB).find(x=>exKey(x.name)===k&&x.img)?.img||""}
 function libImg(name){return resolveImg(libImgRef(name))}
 function effRoutineC(c){const r=c.routine||{},m=c.moves;if(!m||m.week!==iso(monday)||!m.map)return r;const o={};
@@ -1587,7 +1590,7 @@ function mapRoutine(r){const out={};
   Object.entries(r||{}).forEach(([k,d])=>{if(!DAYS.some(x=>x[0]===k))return;const ex=(d?.exercises||[]).filter(e=>e?.name);if(!ex.length)return;
     out[k]={title:d.title||DAYS.find(x=>x[0]===k)[2],cardio:d.cardio&&(d.cardio.machine||d.cardio.min)?d.cardio:null,
       ex:ex.map(e=>({name:e.name,sets:Math.max(1,parseInt(e.sets,10)||1),reps:e.reps||"",weight:toLbW(e),
-        unit:"lb",load:e.load||"",bar:e.load==="plates2"?num(e.bar||45):0,rest:parseInt(e.rest,10)||0,notes:e.notes||"",img:e.noImg?"":resolveImg(e.img||libImgRef(e.name)),imgRef:e.noImg?"":(e.img||libImgRef(e.name)),ss:!!e.ss,plates:Array.isArray(e.plates)?e.plates:null,...eqFrom(e),...xfLib(e)}))}});
+        unit:"lb",load:e.load||"",bar:e.load==="plates2"?num(e.bar||45):0,rest:parseInt(e.rest,10)||0,notes:e.notes||"",img:e.noImg?"":resolveImg(pickImg(e.img,e.name)),imgRef:e.noImg?"":(e.img||libImgRef(e.name)),ss:!!e.ss,plates:Array.isArray(e.plates)?e.plates:null,...eqFrom(e),...xfLib(e)}))}});
   return out}
 let CLIENT=null;
 function exSig(ex){return JSON.stringify((ex||[]).map(e=>[e.name,e.sets,e.reps,e.weight,e.rest,e.ss,e.load,e.bar,e.equip,e.uni,e.barType,e.notes,e.imgRef,xf(e)]))}
