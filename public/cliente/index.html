@@ -1010,6 +1010,10 @@ function beep(freq,dur,vol=.28,when=0){if(!AC||!SOUND)return;try{const t=AC.curr
   o.type="square";o.frequency.value=freq;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+dur);
   o.connect(g).connect(AC.destination);o.start(t);o.stop(t+dur+.02)}catch(e){}}
 function ringOnce(){beep(880,.16,.3,0);beep(880,.16,.3,.22);beep(1320,.28,.32,.44)}
+/* v87: app de Android "Reps" (APK): aviso nativo al terminar cada descanso, aunque el cel esté bloqueado */
+const NAT=(()=>{try{return window.RepsNative||null}catch(e){return null}})();let NR_AT=0;
+function nativeRest(){if(!NAT)return;try{const want=P&&!P.paused&&P.phase==="rest"&&P.restEnd>Date.now()+1000?P.restEnd:0;if(want===NR_AT)return;NR_AT=want;
+  if(want){const s=stepNow(),e=P.ex[s.ei];NAT.scheduleRest(want,"¡Se acabó el descanso!",`Sigue: ${e.name} · serie ${s.si+1} de ${e.sets}`)}else NAT.cancelRest()}catch(x){}}
 function keepAwake(){wantWake=1;wakeOn()}
 function releaseAwake(){wantWake=0;wakeSync()}
 /* ===== Pantalla siempre encendida =====
@@ -1019,9 +1023,10 @@ const NOSLEEP="data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDE
 let WAKE_ON=false;try{WAKE_ON=localStorage.getItem("entreno-awake")==="1"}catch(e){}
 let wlk=null,nsv=null,wantWake=0;
 async function wakeOn(){if(document.visibilityState!=="visible")return;
+  if(NAT){try{NAT.keepScreenOn(true)}catch(e){}return}
   if("wakeLock" in navigator){try{if(!wlk){wlk=await navigator.wakeLock.request("screen");wlk.addEventListener("release",()=>{wlk=null})}return}catch(e){}}
   try{if(!nsv){nsv=document.createElement("video");nsv.setAttribute("playsinline","");nsv.setAttribute("muted","");nsv.muted=true;nsv.loop=true;nsv.src=NOSLEEP;nsv.style.cssText="position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:0;bottom:0";document.body.appendChild(nsv)}await nsv.play()}catch(e){}}
-function wakeOff(){try{wlk?.release()}catch(e){}wlk=null;try{nsv?.pause()}catch(e){}}
+function wakeOff(){if(NAT)try{NAT.keepScreenOn(false)}catch(e){}try{wlk?.release()}catch(e){}wlk=null;try{nsv?.pause()}catch(e){}}
 function wakeSync(){(WAKE_ON||wantWake>0)?wakeOn():wakeOff()}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")wakeSync()});
 ["pointerdown","keydown"].forEach(ev=>addEventListener(ev,()=>{if((WAKE_ON||wantWake>0)&&!wlk)wakeOn()},{passive:true}));
@@ -1088,7 +1093,7 @@ function pbar(){const G=groupsOf(P.ex);return `<div class="pbar" aria-label="Tu 
   return `<button class="pb ${k&&P.plan[k-1].g!==s.g?"gap":""}" data-jump="${k}" aria-label="${esc(P.ex[s.ei].name)} serie ${s.si+1}"><i class="${P.res[s.ei][s.si]?"done":P.sskip?.[skey(s)]?"skip":""} ${alt?"alt":""} ${k===P.i&&P.phase==="set"?"cur":""}"></i></button>`}).join("")}</div>`}
 function head(label){return `<div class="row"><button class="icon-btn" id="p-min" aria-label="Pausar">${ICON.down}</button><button class="icon-btn notesbtn ${(P.notes||"").trim()?"has":""} ${NOTES_OPEN?"on":""}" id="p-notes" aria-label="Notas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13 7l4 4"/></svg></button><div class="grow" style="text-align:center"><div class="eyebrow">${esc(P.title)}</div><div style="font-weight:600;font-size:13px">${label}</div>${linked()?`<div class="synclbl"><span class="syncdot"></span>En vivo con ${esc(ME.trainer)}</div>`:""}</div><button class="icon-btn" id="p-exit" aria-label="Salir">${ICON.close}</button></div>${pbar()}${notesPanel()}`}
 function energyBtns(attr,sel,sm){return `<div class="energy ${sm?"sm":""}">${Object.entries(ENERGY).map(([k,f])=>`<button ${attr}="${k}" class="${sel===k?"on":""}" style="--fc:${f.c}"><span class="bars3">${[1,2,3].map(n=>`<i class="${n<=f.n?"on":""}"></i>`).join("")}</span>${f.t}</button>`).join("")}</div>`}
-function draw(){drawUI();pushLive();saveP()}
+function draw(){drawUI();pushLive();saveP();nativeRest()}
 
 /* ===== Transiciones: el panel entra deslizándose, sale con una "sombra" que se desvanece, y cada cambio de pantalla hace un fundido ===== */
 (function(){const pl=document.getElementById("player");if(!pl)return;let wasHidden=pl.hidden;
@@ -1165,7 +1170,7 @@ function drawUI0(){
       <div class="spacer"></div><button class="btn ghost" id="r-skip" style="align-self:center;color:var(--muted)">Saltar descanso</button></div>`;
     const upd=()=>{const left=Math.max(0,Math.ceil((P.restEnd-Date.now())/1000));$("#t-left").innerHTML=mmssDim(left);
       $("#ring").setAttribute("stroke-dashoffset",String(326.7*(1-left/Math.max(1,P.restTotal))));if(left<=3&&left>0&&left!==lastTick){lastTick=left;beep(660,.09,.18)}
-      if(left<=0){lastTick=-1;startAlarm()}};
+      if(left<=0){lastTick=-1;startAlarm()}nativeRest()};
     upd();tick=setInterval(upd,250);return}
   {const s0=stepNow(),e0=P.ex[s0.ei];if(num(e0.tWork)>0&&!(P.iv&&P.iv.k===P.i&&P.iv.ph==="manual"))return drawInterval(s0,e0)}
   const s=stepNow(),e=P.ex[s.ei];const own=P.res[s.ei][s.si];const wasSkipped=!!P.sskip?.[skey(s)];const done=P.res[s.ei].slice(0,s.si).filter(Boolean);if(own)done.push(own);const lt=lastTime(e.name);const lastSet=lt?.sets[s.si]||lt?.sets.at(-1);
@@ -1311,7 +1316,7 @@ async function autoCloseC(){if(!P||autoBusyC||!sessSeen||!liveSeen||!P.startedAt
     await finish({auto:true})}catch(e){}finally{autoBusyC=false}}
 setInterval(autoCloseC,60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")setTimeout(autoCloseC,1500)});
-function closePlayer(){clearInterval(tick);clearInterval(alarmTimer);releaseAwake();try{navigator.vibrate?.(0)}catch(e){}P=null;$("#player").hidden=true;document.body.style.overflow="";saveP()}
+function closePlayer(){setTimeout(nativeRest,0);clearInterval(tick);clearInterval(alarmTimer);releaseAwake();try{navigator.vibrate?.(0)}catch(e){}P=null;$("#player").hidden=true;document.body.style.overflow="";saveP()}
 
 /* ===== Entreno en vivo compartido con el entrenador: documento live/{clientId} ===== */
 const DEV="c-"+Math.random().toString(36).slice(2,10);
@@ -1439,7 +1444,7 @@ const PKEY="mi-entreno-pausa";
 function saveP(){try{if(P&&CID)localStorage.setItem(PKEY,JSON.stringify({cid:CID,P:{...P,ex:P.ex.map(e=>({...e,img:""}))}}));else localStorage.removeItem(PKEY)}catch(e){}}
 function restoreP(){try{const x=JSON.parse(localStorage.getItem(PKEY)||"null");if(!x||x.cid!==CID||!x.P||P)return;
   P=x.P;P.ex.forEach(e=>{e.img=e.noImg?"":resolveImg(e.imgRef)||libImg(e.name)});P.paused=true;$("#player").hidden=true}catch(e){}}
-function pauseWorkout(){if(!P)return;P.paused=true;clearInterval(tick);clearInterval(alarmTimer);try{navigator.vibrate?.(0)}catch(e){}releaseAwake();
+function pauseWorkout(){if(!P)return;P.paused=true;setTimeout(nativeRest,0);clearInterval(tick);clearInterval(alarmTimer);try{navigator.vibrate?.(0)}catch(e){}releaseAwake();
   $("#player").hidden=true;document.body.style.overflow="";saveP();render();toast("Rutina pausada. Reanúdala cuando quieras.")}
 function resumeWorkout(){if(!P)return;P.paused=false;unlockAudio();saveP();reopen()}
 function pausedBlocks(){return `<div class="pblocks">${P.plan.map((s,k)=>`<i class="${P.res[s.ei]?.[s.si]?"on":""} ${k&&P.plan[k-1].g!==s.g?"gap":""}"></i>`).join("")}</div>`}
