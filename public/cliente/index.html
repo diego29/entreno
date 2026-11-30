@@ -764,7 +764,10 @@ function profileSheet(){
     <div class="card stack"><div class="eyebrow">Tu entrenador</div><div class="row"><div class="avatar" style="background:var(--hero);color:var(--hero-ink)">${esc(ME.trainer[0])}</div><div class="grow"><b>${esc(ME.trainer)}</b><div class="sub" style="user-select:all">WhatsApp ${esc(ME.trainerPhone)}</div></div>
     <button class="btn" id="copy-phone">Copiar</button></div></div>
     <label class="check bigtoggle" style="margin-top:12px"><input type="checkbox" id="pf-big" ${BIG?"checked":""}> <span><b>Letra grande</b><br><small class="muted">Más grande y con más contraste, ideal si usas lentes</small></span></label>
-    <label class="check bigtoggle" style="margin-top:4px"><input type="checkbox" id="pf-awake" ${WAKE_ON?"checked":""}> <span><b>Pantalla siempre encendida</b><br><small class="muted">No se apaga mientras la app esté abierta, aunque no la toques. Gasta un poco más de batería.</small></span></label>${notifRow()}<div style="margin-top:12px">${themeCard()}</div>`,()=>{
+    <label class="check bigtoggle" style="margin-top:4px"><input type="checkbox" id="pf-awake" ${WAKE_ON?"checked":""}> <span><b>Pantalla siempre encendida</b><br><small class="muted">No se apaga mientras la app esté abierta, aunque no la toques. Gasta un poco más de batería.</small></span></label>${notifRow()}<div style="margin-top:12px">${themeCard()}</div>
+    <button class="btn block" id="pf-out" style="margin-top:14px;color:var(--accent)">Cerrar sesión</button>
+    <div class="muted" style="font-size:12.5px;text-align:center;margin-top:6px">Para entrar con otro link o como entrenador. Tus series ya guardadas no se pierden.</div>`,()=>{
+    $("#pf-out").onclick=()=>{const b=$("#pf-out");if(!b.dataset.armed){b.dataset.armed="1";b.textContent="¿Seguro? Toca otra vez";return}signOutReps()};
     $("#copy-phone").onclick=async()=>{try{await navigator.clipboard.writeText(ME.trainerPhone.replace(/\s/g,""));toast("Número copiado")}catch(e){toast("Mantén presionado el número para copiarlo")}}})}
 
 /* ===== Entrenamiento guiado ===== */
@@ -1644,6 +1647,12 @@ async function coachGoogle(){const RN=window.RepsNative,b=$("#coach-google");
   if(RN){RN.openLogin(location.origin+"/entrar/?app=reps");if(b)b.textContent="Abriendo Chrome…";setTimeout(()=>{const x=$("#coach-google");if(x)x.textContent="Entrar con Google"},4000);return}
   try{history.replaceState(history.state,"",location.pathname+"?coach=1");if(b){b.disabled=true;b.textContent="Abriendo Google…"}await FB.auth.google();if(FB.auth.user&&!FB.auth.user.isAnonymous)await coachEnter()}
   catch(e){coachLogin(e?.code==="auth/popup-closed-by-user"?"Cerraste la ventana de Google antes de terminar.":"No se pudo entrar ("+(e?.code||"error")+").")}}
+/* v95: cerrar sesión (cambiar de cuenta o entrar como entrenador). Las series ya guardadas siguen en la base. */
+async function signOutReps(){
+  try{window.RepsNative?.cancelRest?.()}catch(e){}
+  try{localStorage.removeItem("mi-entreno");localStorage.removeItem(PKEY)}catch(e){}
+  try{const u=FB?.auth?.user;if(u){if(u.isAnonymous)await FB.db.doc("links/"+u.uid).delete().catch(()=>{});await FB.auth.out()}}catch(e){}
+  location.replace(location.pathname)}
 function newCodeC(){const A="ABCDEFGHJKMNPQRSTUVWXYZ23456789";let s="";crypto.getRandomValues(new Uint32Array(6)).forEach(n=>s+=A[n%A.length]);return s}
 async function coachEnter(){const u=FB.auth.user;
   gate(`<div class="eyebrow">Reps · Entrenador</div><h1>Un momento…</h1><p class="muted" style="margin:0">Preparando tu entreno.</p>`);
