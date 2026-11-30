@@ -33,6 +33,13 @@ public class RestReceiver extends BroadcastReceiver {
         nm.createNotificationChannel(ch);
     }
 
+    static boolean channelOn(Context c) {
+        if (Build.VERSION.SDK_INT < 26) return true;
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        NotificationChannel ch = nm == null ? null : nm.getNotificationChannel(CHANNEL);
+        return ch == null || ch.getImportance() != NotificationManager.IMPORTANCE_NONE;
+    }
+
     private static PendingIntent pending(Context c, String title, String body) {
         Intent i = new Intent(c, RestReceiver.class);
         if (title != null) i.putExtra("title", title);
@@ -47,9 +54,11 @@ public class RestReceiver extends BroadcastReceiver {
         am.cancel(p);
         if (at <= System.currentTimeMillis() + 500) return;
         try {
-            if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p);
-            else if (Build.VERSION.SDK_INT >= 23) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p);
-            else am.setExact(AlarmManager.RTC_WAKEUP, at, p);
+            if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p); return; }
+            // Como alarma de reloj: Android y las capas de Xiaomi/Samsung/Oppo no la retrasan para ahorrar batería
+            Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            PendingIntent show = PendingIntent.getActivity(c, ID + 1, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            am.setAlarmClock(new AlarmManager.AlarmClockInfo(at, show), p);
         } catch (SecurityException e) {
             am.set(AlarmManager.RTC_WAKEUP, at, p);
         }

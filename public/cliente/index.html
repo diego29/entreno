@@ -589,6 +589,9 @@ function viewHoy(){
   const planned=Object.keys(WEEK).length;
   let h=`<div class="top"><div><div class="eyebrow">${esc(TODAY.toLocaleDateString("es-MX",{weekday:"long",day:"numeric",month:"long"}))}</div><h1>Hola, ${esc(ME.name)}</h1></div>
     <button class="avatar" id="profile" aria-label="Mi perfil">${esc(ME.name[0])}</button></div>`;
+  /* v89: en la app de Android, si falta permiso para el aviso de descanso, se dice aquí con un botón que lo arregla */
+  {let ns="ok";try{ns=NAT&&NAT.notifStatus?NAT.notifStatus():"ok"}catch(e){}
+   if(ns!=="ok")h+=`<div class="banner row" style="margin-bottom:12px;align-items:center;gap:10px"><span class="grow"><b>${ns==="off"?"Activa los avisos":"Que los avisos lleguen a tiempo"}</b><br><span class="muted" style="font-size:13px">${ns==="off"?"Para que te avisemos cuando termine cada descanso.":"Tu cel puede retrasar el aviso del descanso para ahorrar batería."}</span></span><button class="btn primary" id="nat-fix">Activar</button></div>`}
   {let ds=null;try{ds=deloadState(CLIENT,SESSIONS,planned,new Date())}catch(e){}
    if(ds?.on)h+=`<div class="dlbar" style="margin-bottom:12px">↻ <b>Esta semana es de recuperación</b>${ds.src==="auto"?` (${esc(ds.why)})`:""}: mismos ejercicios con 20% menos peso. Que todo se sienta Fácil.</div>`}
   if(!Object.keys(WEEK).length)h+=`<div class="hero"><div class="eyebrow">Tu plan</div><h2>Muy pronto</h2><p style="margin:0;opacity:.85">${esc(ME.trainer)} todavía no te asigna rutina. En cuanto lo haga aparecerá aquí.</p></div>`;
@@ -1030,7 +1033,7 @@ async function wakeOn(){if(document.visibilityState!=="visible")return;
   try{if(!nsv){nsv=document.createElement("video");nsv.setAttribute("playsinline","");nsv.setAttribute("muted","");nsv.muted=true;nsv.loop=true;nsv.src=NOSLEEP;nsv.style.cssText="position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:0;bottom:0";document.body.appendChild(nsv)}await nsv.play()}catch(e){}}
 function wakeOff(){if(NAT)try{NAT.keepScreenOn(false)}catch(e){}try{wlk?.release()}catch(e){}wlk=null;try{nsv?.pause()}catch(e){}}
 function wakeSync(){(WAKE_ON||wantWake>0)?wakeOn():wakeOff()}
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")wakeSync()});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){wakeSync();if(NAT&&!P)try{render()}catch(e){}}});
 ["pointerdown","keydown"].forEach(ev=>addEventListener(ev,()=>{if((WAKE_ON||wantWake>0)&&!wlk)wakeOn()},{passive:true}));
 document.addEventListener("change",e=>{if(e.target.id==="pf-awake"){WAKE_ON=e.target.checked;try{localStorage.setItem("entreno-awake",WAKE_ON?"1":"0")}catch(x){}wakeSync();toast(WAKE_ON?"La pantalla se queda encendida mientras la app esté abierta":"La pantalla se apaga normal")}});
 setTimeout(wakeSync,800);
@@ -1488,6 +1491,7 @@ document.addEventListener("click",e=>{
   if(t.dataset.resume)return resumeWorkout();
   if(t.dataset.viewday)return daySheet(t.dataset.viewday);
   if(t.id==="profile")return profileSheet();
+  if(t.id==="nat-fix"){try{NAT.fixNotifs()}catch(e){}return}
   if(t.id==="pick-day")return pickSheet();
   if(t.id==="rest-today"){closeSheet();toast("Perfecto, hoy descansas. El descanso también es parte del plan.");return}
   if(t.dataset.pgroup){S.progGroup=t.dataset.pgroup;render();return}
