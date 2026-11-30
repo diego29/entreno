@@ -1155,6 +1155,19 @@ function nextCardC(s,trans,big){const e=P.ex[s.ei],u=uOf(e),cp=curPlan(s.ei,s.si
     ${w?`<div class="nc-w">${fmtN(w)}<small>${u}${e.equip==="db"?" c/u":""}${cap?" · "+esc(cap):""}</small></div>`:""}</div>
     ${g?`<div class="nc-g">${g}</div>`:""}${cp.why&&!cp.first?`<div class="nc-why">${esc(cp.why)}</div>`:""}</div>`}
 function drawUI(){drawUI0();if(P)try{phaseFx(P.phase+"|"+(P.phase==="set"||P.phase==="rest"||P.phase==="alarm"?P.plan[P.i]?.ei:""))}catch(e){}}
+/* v91: el visor 3D se conserva entre redibujos. Antes cada redibujo (discos, notas, cambios del entrenador, fin del descanso)
+   destruía el iframe y volvía a cargar three.js + el personaje (1-5 s de congelón). Ahora, si el nuevo contenido trae el mismo
+   visor, se reemplaza todo lo de alrededor y el iframe se queda tal cual (moverlo de lugar también lo recargaría). */
+function hold3d(e){const id=e&&animOf(e.img);return id?`<div class="pmedia" hidden>${animFrame(id,e.name,true)}</div>`:""}   // en descanso/alarma: el del ejercicio que sigue, oculto y ya cargado
+function paint(el,html){const old=el.querySelector("iframe.anim3d");if(!old){el.innerHTML=html;return}
+  const t=document.createElement("div");t.innerHTML=html;const nu=t.querySelector("iframe.anim3d");
+  const up=(n,r)=>{const a=[];for(;n&&n!==r;n=n.parentNode)a.unshift(n);return n===r?a:null},pn=nu&&up(nu,t),po=up(old,el);
+  if(!pn||!po||nu.getAttribute("src")!==old.getAttribute("src")||pn.length!==po.length||pn.some((x,i)=>x.tagName!==po[i].tagName)){el.innerHTML=html;return}
+  let O=el,N=t;
+  for(let i=0;i<pn.length;i++){const ko=po[i],kn=pn[i],kids=[...N.childNodes],k=kids.indexOf(kn);
+    [...O.childNodes].forEach(c=>{if(c!==ko)c.remove()});kids.slice(0,k).forEach(c=>O.insertBefore(c,ko));kids.slice(k+1).forEach(c=>O.appendChild(c));
+    [...ko.attributes].forEach(a=>{if(!kn.hasAttribute(a.name))ko.removeAttribute(a.name)});
+    [...kn.attributes].forEach(a=>{if(a.name!=="src"&&ko.getAttribute(a.name)!==a.value)ko.setAttribute(a.name,a.value)});O=ko;N=kn}}
 function drawUI0(){
   clearInterval(tick);const el=$("#player");
   if(P.phase==="energy"){el.innerHTML=`<div class="in">${head("Antes de empezar")}<div style="margin-top:6px"><div class="p-set">Nivel de energía</div><div class="p-name">¿Cómo te sientes hoy?</div></div>
@@ -1162,17 +1175,17 @@ function drawUI0(){
     <button class="btn ghost" id="en-skip" style="align-self:center">Saltar</button></div>`;return}
   if(P.phase==="cardio")return drawCardio();
   if(P.phase==="done")return drawDone();
-  if(P.phase==="alarm"){el.innerHTML=`<div class="in" style="padding:0;max-width:none">${alarmHTML()}</div>`;bindSlider();return}
+  if(P.phase==="alarm"){paint(el,`<div class="in" style="padding:0;max-width:none">${alarmHTML()}${hold3d(P.ex[stepNow().ei])}</div>`);bindSlider();return}
   if(P.phase==="rest"){const s=stepNow(),e=P.ex[s.ei],trans=restTransC(s);
     const lk=[...P.plan.keys()].slice(0,P.i).reverse().find(k=>P.res[P.plan[k].ei]?.[P.plan[k].si]),lr=lk!=null?P.res[P.plan[lk].ei][P.plan[lk].si]:null,le=lk!=null?P.ex[P.plan[lk].ei]:null;
-    el.innerHTML=`<div class="in restv">${head("Descanso")}
+    paint(el,`<div class="in restv">${head("Descanso")}${hold3d(e)}
       <div class="card restcard"><div class="rt"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--line)" stroke-width="9"/><circle id="ring" cx="60" cy="60" r="52" fill="none" stroke="${P.lastFeel?FEEL[P.lastFeel].c:"var(--accent)"}" stroke-width="9" stroke-linecap="round" stroke-dasharray="326.7"/></svg><div class="t" id="t-left"></div></div>
         <div class="rs">${lr?`<div style="font-size:13px" class="muted">Última serie: <b style="color:var(--ink)">${esc(lr.reps)} × ${fmtN(lr.w)} ${uOf(le)}</b>${lr.feel&&FEEL[lr.feel]?` · ${FEEL[lr.feel].t.toLowerCase()}`:""}</div>`:""}
           <div class="row" style="gap:8px"><button class="btn" data-rest="-15">−15 s</button><button class="btn" data-rest="15">+15 s</button></div>
           <button class="mini-link" id="snd" style="align-self:flex-start">${ICON.bell} Alarma ${SOUND?"con sonido":"solo vibración"}</button></div></div>
       ${nextCardC(s,trans,true)}
       ${lk!=null?`<button class="btn ghost fixlast" data-jump="${lk}">✎ Corregir la serie que acabas de hacer</button>`:""}
-      <div class="spacer"></div><button class="btn ghost" id="r-skip" style="align-self:center;color:var(--muted)">Saltar descanso</button></div>`;
+      <div class="spacer"></div><button class="btn ghost" id="r-skip" style="align-self:center;color:var(--muted)">Saltar descanso</button></div>`);
     const upd=()=>{const left=Math.max(0,Math.ceil((P.restEnd-Date.now())/1000));$("#t-left").innerHTML=mmssDim(left);
       $("#ring").setAttribute("stroke-dashoffset",String(326.7*(1-left/Math.max(1,P.restTotal))));if(left<=3&&left>0&&left!==lastTick){lastTick=left;beep(660,.09,.18)}
       if(left<=0){lastTick=-1;startAlarm()}nativeRest()};
@@ -1194,7 +1207,7 @@ function drawUI0(){
   if(MX>0&&P.xp[s.ei]===undefined){const src=own||done.at(-1);P.xp[s.ei]=src?.xp?[...src.xp]:num(w)>MX?greedyPlates(num(w),MX,1):null}
   const xpOn=MX>0&&Array.isArray(P.xp[s.ei]);
   const grp=groupsOf(P.ex).find(g=>g.includes(s.ei));
-  el.innerHTML=`<div class="in">${head(`Ejercicio ${s.ei+1} de ${P.ex.length}`)}
+  paint(el,`<div class="in">${head(`Ejercicio ${s.ei+1} de ${P.ex.length}`)}
     ${grp.length>1?`<div class="ssbar"><b>Biserie · ronda ${s.si+1}</b><span>${grp.map(i=>esc(P.ex[i].name)).join(" + ")}</span><span class="muted">${grp.indexOf(s.ei)<grp.length-1?"Sin descanso: pasa directo al siguiente":"Al terminar, descansa"}</span></div>`:""}
     ${own||wasSkipped?`<div class="editbar"><span>${own?`✎ Corrigiendo serie ${s.si+1} · antes ${esc(own.reps)} × ${fmtN(own.w)}. Toca cómo se sintió para guardar`:"Serie saltada · puedes registrarla"}</span><button class="btn" id="p-cur">Volver a la actual →</button></div>`:""}
     <div class="exhero"><div class="p-set">Serie ${s.si+1} de ${e.sets}</div><div class="p-name">${esc(e.name)}</div>
@@ -1211,7 +1224,7 @@ function drawUI0(){
     ${e.load?loaderHTML(P,s.ei):""}
     <div class="spacer"></div><div class="pdock">
     <div class="feel">${Object.entries(FEEL).map(([k,f])=>`<button data-feel="${k}" class="${own&&own.feel===k?"was":""}" style="--fc:${f.c}" title="${FEELTXT[k]}" aria-label="${f.t}: ${FEELTXT[k]}"><i></i>${f.t}<small>${FEELTXT[k]}</small></button>`).join("")}</div>
-    <div class="row" style="justify-content:space-between"><button class="btn ghost" id="p-prev" ${P.i?"":"disabled"}>← Anterior</button><button class="btn ghost" id="p-skip" style="color:var(--muted)">Saltar ejercicio</button><button class="btn ghost" id="p-next" ${nextNavK(P.i+1)<0?"disabled":""}>Siguiente →</button></div></div></div>`;
+    <div class="row" style="justify-content:space-between"><button class="btn ghost" id="p-prev" ${P.i?"":"disabled"}>← Anterior</button><button class="btn ghost" id="p-skip" style="color:var(--muted)">Saltar ejercicio</button><button class="btn ghost" id="p-next" ${nextNavK(P.i+1)<0?"disabled":""}>Siguiente →</button></div></div></div>`);
 }
 /* ===== Ejercicios por tiempo (intervalos): trabajo → descanso → siguiente ronda, todo solo.
    El tiempo se calcula con la hora real (no contando segundos), así no se atrasa si el cel congela la app. */
@@ -1227,15 +1240,15 @@ function drawInterval(s,e){const {tw,tr}=ivTimes(e);let iv=P.iv&&P.iv.k===P.i?P.
   else if(iv.ph==="rest")body=ring("rest","Descanso",mmss(left),left/tot)+`<div class="muted" style="text-align:center;font-size:14px">Sigue la ronda ${s.si+1} de ${e.sets} · arranca sola</div><div class="row" style="justify-content:center"><button class="btn" data-iv="skiprest">Empezar ya</button></div>`;
   else if(iv.ph==="doneview")body=`<div class="card" style="text-align:center"><b>✓ Ronda ${s.si+1} registrada: ${esc(own.reps)}</b></div><div class="row" style="justify-content:center"><button class="btn" data-iv="redo">Repetir esta ronda</button></div>`;
   else body=ring("ready","Trabajo",mmss(tw),1)+`<div class="ivinfo"><span><b>${tw}</b> s trabajo</span><span><b>${tr}</b> s descanso</span><span><b>${e.sets}</b> rondas</span></div>`;
-  $("#player").innerHTML=`<div class="in">${head(`Ejercicio ${s.ei+1} de ${P.ex.length}`)}
+  paint($("#player"),`<div class="in">${head(`Ejercicio ${s.ei+1} de ${P.ex.length}`)}
     <div><div class="p-set">Ronda ${s.si+1} de ${e.sets}</div><div class="p-name">${esc(e.name)}</div></div>
     ${dots}
-    ${e.img&&(iv.ph==="ready"||iv.ph==="doneview")?`<div class="pmedia">${animOf(e.img)?animFrame(animOf(e.img),e.name):`<img src="${esc(e.img)}" alt="${esc(e.name)}">`}</div>`:""}
+    ${e.img&&(iv.ph==="ready"||iv.ph==="doneview")?`<div class="pmedia">${animOf(e.img)?animFrame(animOf(e.img),e.name):`<img src="${esc(e.img)}" alt="${esc(e.name)}">`}</div>`:hold3d(e)}
     ${e.notes&&(iv.ph==="ready")?`<div class="card" style="padding:10px 12px;font-size:14px"><b>${esc(ME.trainer)}:</b> ${esc(e.notes)}</div>`:""}
     ${body}
     <div class="spacer"></div>
     ${iv.ph==="ready"?`<button class="go" data-iv="go">${ICON.play} Empezar ronda ${s.si+1}</button><button class="btn ghost" data-iv="manual" style="align-self:center">Registrar a mano</button>`:iv.ph==="doneview"?`<button class="go" id="p-cur">Ir a la actual →</button>`:""}
-    <div class="row" style="justify-content:space-between"><button class="btn ghost" id="p-prev" ${P.i?"":"disabled"}>← Anterior</button><button class="btn ghost" id="p-skip" style="color:var(--muted)">Saltar ejercicio</button><button class="btn ghost" id="p-next" ${nextNavK(P.i+1)<0?"disabled":""}>Siguiente →</button></div></div>`;
+    <div class="row" style="justify-content:space-between"><button class="btn ghost" id="p-prev" ${P.i?"":"disabled"}>← Anterior</button><button class="btn ghost" id="p-skip" style="color:var(--muted)">Saltar ejercicio</button><button class="btn ghost" id="p-next" ${nextNavK(P.i+1)<0?"disabled":""}>Siguiente →</button></div></div>`);
   if(iv.ph==="work"||iv.ph==="rest"){let lastS=-1;tick=setInterval(()=>ivTick(lastS,v=>lastS=v),200)}}
 function ivTick(lastS,setLast){if(!P||P.phase!=="set"||!P.iv||P.iv.k!==P.i)return clearInterval(tick);const iv=P.iv,s=stepNow(),e=P.ex[s.ei],{tw,tr}=ivTimes(e);
   const now=Date.now(),left=Math.max(0,Math.ceil((iv.end-now)/1000));const tot=iv.ph==="rest"?Math.max(1,tr):tw;
@@ -1563,7 +1576,7 @@ function animOf(src){const m=/anim\/posters\/([a-z0-9-]+)\.svg$/.exec(src||"");r
 /* visor 3D: abre directo la página correcta (sin redirección) y muestra el póster mientras carga */
 const animSrc=id=>(id==="elevacion-frontal-polea"?"../anim/visor.html":"../anim/visor-ejercicios.html")+"?ej="+encodeURIComponent(id);
 const animBg=id=>/^[a-z0-9-]+$/.test(id)?`background:#15181E url(../anim/posters/${id}.svg) center/cover no-repeat`:"background:#15181E";
-function animFrame(id,name){const mo=CLIENT&&CLIENT.anim==="mujer"?"mujer":"hombre";return `<iframe class="anim3d" loading="lazy" style="${animBg(id)}" src="${animSrc(id)}&modelo=${mo}&compact=1" title="Técnica 3D: ${esc(name||"")}"></iframe>`}
+function animFrame(id,name,eager){const mo=CLIENT&&CLIENT.anim==="mujer"?"mujer":"hombre";return `<iframe class="anim3d"${eager?"":' loading="lazy"'} style="${animBg(id)}" src="${animSrc(id)}&modelo=${mo}&compact=1" title="Técnica 3D: ${esc(name||"")}"></iframe>`}
 /* el máximo de la máquina se toma de la biblioteca si la rutina no lo trae */
 function xfLib(e){const im=String(e.img||libImgRef(e.name)||"");const L=Object.values(LIB).find(x=>exKey(x.name)===exKey(e.name))||(im.startsWith("anim:")?Object.values(LIB).find(x=>x.img===im&&num(x.maxW)):null);return{...(L&&L.maxW?{maxW:L.maxW}:{}),...xf(e)}}
 function libImgRef(name){const k=exKey(name);return Object.values(LIB).find(x=>exKey(x.name)===k&&x.img)?.img||""}

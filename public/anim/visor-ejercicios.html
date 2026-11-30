@@ -68,7 +68,8 @@ const V=(x,y,z)=>new THREE.Vector3(x,y,z),D2R=Math.PI/180;
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
 const MOBILE=matchMedia('(pointer:coarse)').matches||Math.min(screen.width,screen.height)<820;   // en cel: menos píxeles por cuadro, se ve igual y va más fluido
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,MOBILE?1.5:2));renderer.outputEncoding=THREE.sRGBEncoding;
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;stage.prepend(renderer.domElement);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=MOBILE?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;   /* v91: en cel, sombra normal (más ligera) */
+stage.prepend(renderer.domElement);
 const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(32,1,0.05,50);
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
 new ResizeObserver(resize).observe(stage);resize();
@@ -2472,7 +2473,7 @@ function setPlay(){playBtn.innerHTML=run?ICON_PAUSE:ICON_PLAY;playBtn.setAttribu
 playBtn.addEventListener('pointerdown',e=>e.stopPropagation());playBtn.onclick=()=>{run=!run;setPlay()};
 document.getElementById('speed').onchange=e=>{speed=parseFloat(e.target.value)||1};
 let visible=true,shown=false;new IntersectionObserver(es=>{visible=es[0].isIntersecting}).observe(stage);   // no dibuja si no se ve (ahorra batería)
-function loop(ts){requestAnimationFrame(loop);if(last===null)last=ts;const dt=ts-last;last=ts;if(document.hidden||!visible)return;
+function loop(ts){requestAnimationFrame(loop);if(last===null)last=ts;if(document.hidden||!visible){last=ts;return}if(MOBILE&&ts-last<30)return;const dt=ts-last;last=ts;   /* v91: en cel ~30 cuadros por segundo (la mitad de trabajo, se ve igual de fluido) */
   if(run)t=(t+dt*speed)%T;if(C){try{pose(progress(t))}catch(e){console.error(e)}}placeCam();renderer.render(scene,cam);if(C&&!shown){shown=true;requestAnimationFrame(()=>document.documentElement.classList.add('ready'))}}
 (window.__fbx||Promise.reject()).catch(()=>fetch('modelos/'+MOD+'.fbx').then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer()})).then(buf=>{
   const m=buildModel(new THREE.FBXLoader().parse(buf,''),HGT[MOD],Object.keys(ex.musc||{pec:1}));C=m;G.add(m.root);
