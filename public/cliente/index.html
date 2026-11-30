@@ -817,14 +817,10 @@ function barSVG(p,ei){
 function loaderHTML(p,ei){
   const e=p.ex[ei],two=multOf(e)===2,pl=p.plates[ei]||[];
   return `<div class="card loader">
-    <div class="row" style="justify-content:space-between;gap:8px"><div class="eyebrow">${({plates2:"Barra libre · se replica del otro lado",smith:"Smith · se replica del otro lado",hammer:"Máquina tipo Hammer · se replica en el otro brazo",plates1:"Remo T / landmine · discos de un solo lado"})[e.load]||"Discos"}</div>
-      <button class="btn ghost" id="pl-undo" ${pl.length?"":"disabled"}>Quitar último</button></div>
+    <div class="row" style="justify-content:flex-end;gap:8px"><button class="btn ghost" id="pl-clear" ${pl.length?"":"disabled"}>Vaciar</button><button class="btn ghost" id="pl-undo" ${pl.length?"":"disabled"}>Quitar último</button></div>
     ${barSVG(p,ei)}
     <div class="plates">${PLATES.map(w=>`<button class="pbtn" data-plate="${w}" style="--pc:${PL[w].c};--pt:${PL[w].t};--ps:${PL[w].b}px" aria-label="Agregar disco de ${w} lb">${w}</button>`).join("")}</div>
-    <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
-      ${NO_BAR(e.load)?`<span class="muted" style="font-size:13px">Solo cuentan los discos: ${e.load==="smith"?"la barra del Smith":"la máquina"} no suma peso.</span>`:`<div class="seg bars">${BARS.map(([v,l])=>`<button data-bar="${v}" class="${p.bars[ei]===v?"on":""}">${l}</button>`).join("")}</div>`}
-      <button class="btn ghost" id="pl-clear" ${pl.length?"":"disabled"}>Vaciar</button></div>
-    <div class="muted" style="font-size:13px">${esc(plateBreak(p,ei))}. Toca un disco en la barra para quitarlo.</div></div>`;
+</div>`;
 }
 /* ===== Máquinas con peso máximo: al llegar al tope se suman discos extra en el cuerno/pin (un solo punto de carga) ===== */
 function xpTotal(e,arr){return Math.round((num(e.maxW)+(arr||[]).reduce((a,b)=>a+b,0))*10)/10}
@@ -1178,6 +1174,11 @@ function drawUI0(){
   const reps=dr?.reps??done.at(-1)?.reps??(lastSet?.reps||String(parseRange(tgt)?.hi||parseInt(e.reps)||""));const w=dr?.w!=null?dr.w:own?own.w:!cp.first&&cp.w?cp.w:done.at(-1)?.w??(pw||e.weight||"");const u=uOf(e);
   if(e.load&&P.plates[s.ei]==null){const prev=done.at(-1);P.bars[s.ei]=NO_BAR(e.load)?0:(e.load==="plates1"?0:(e.bar??45));P.plates[s.ei]=prev?.plates?[...prev.plates]:pw&&Math.abs(pw-num(e.weight))>.01?greedyPlates(pw,P.bars[s.ei],multOf(e)):e.plates?.length?[...e.plates]:greedyPlates(e.weight||0,P.bars[s.ei],multOf(e))}
   const whyT=own?"":cp.why;
+  /* v86: "la vez pasada" y qué toca hoy en un solo cuadro */
+  const lastTxt=lastSet?`La vez pasada (${fDate(lt.date)}): <b>${esc(lastSet.reps)} × ${fmtN(lastSet.w)} ${u}</b>${lastSet.feel&&FEEL[lastSet.feel]?` <i class="fd" style="background:${FEEL[lastSet.feel].c}"></i>${FEEL[lastSet.feel].t.toLowerCase()}`:""}`:"";
+  const heavy=/^La vez pasada \(serie más pesada\): /.test(whyT||"");
+  const act=!whyT?"":heavy&&lastTxt?(whyT.includes(" → ")?"→ "+esc(whyT.split(" → ").slice(1).join(" → ")):""):esc(whyT);
+  const lastWhyHTML=lastTxt||act?`<div class="why ${cp.kind==="peso"?"peso":cp.kind==="baja"?"baja":""}">${cp.kind==="peso"?UPSVG:cp.kind==="baja"?DOWNSVG:WHYSVG}<span>${lastTxt}${lastTxt&&act?(act.startsWith("→")?" ":". "):""}${act}</span></div>`:"";
   const whyHTML=whyT?`<div class="why ${cp.kind==="peso"?"peso":cp.kind==="baja"?"baja":""}">${cp.kind==="peso"?UPSVG:cp.kind==="baja"?DOWNSVG:WHYSVG}<span>${esc(whyT)}</span></div>`:"";
   const MX=!e.load?num(e.maxW):0;P.xp=P.xp||{};
   if(MX>0&&P.xp[s.ei]===undefined){const src=own||done.at(-1);P.xp[s.ei]=src?.xp?[...src.xp]:num(w)>MX?greedyPlates(num(w),MX,1):null}
@@ -1191,15 +1192,14 @@ function drawUI0(){
     <div class="sdots">${Array.from({length:e.sets},(_,i)=>{const r=P.res[s.ei][i];const k=P.plan.findIndex(x=>x.ei===s.ei&&x.si===i);return r&&i!==s.si&&k>=0?`<button class="sdv" data-jump="${k}" style="--fc:${FEEL[r.feel]?.c||"#fff"}" aria-label="Corregir serie ${i+1}">${esc(r.reps)}×${fmtN(r.w)}</button>`:`<i class="${r?"done":i===s.si?"cur":""}"></i>`}).join("")}</div>${P.res[s.ei].some((r,i)=>r&&i!==s.si)?`<div class="sdhint">Toca una serie hecha para corregirla</div>`:""}</div>
     ${e.img?`<div class="pmedia">${animOf(e.img)?animFrame(animOf(e.img),e.name):`<img src="${esc(e.img)}" alt="${esc(e.name)}">`}</div>`:""}
     ${P.dl?`<div class="dlbar">↻ Semana de recuperación: 20% menos peso. Que todo se sienta Fácil.</div>`:""}
-    ${whyHTML}
-    ${lastSet?`<div class="last">La vez pasada (${fDate(lt.date)}): <b>${esc(lastSet.reps)} × ${fmtN(lastSet.w)} ${u}</b>${lastSet.feel?`<i class="fd" style="background:${FEEL[lastSet.feel].c}"></i>${FEEL[lastSet.feel].t.toLowerCase()}`:""}</div>`:""}
+    ${lastWhyHTML}
     ${e.notes?`<div class="card" style="padding:10px 12px;font-size:14px"><b>${esc(ME.trainer)}:</b> ${esc(e.notes)}</div>`:""}
     <div class="big-in"><div class="stepper"><label for="in-r">Reps hechas</label><input id="in-r" inputmode="numeric" value="${esc(reps)}"><div class="pm"><button data-st="r" data-d="-1" aria-label="Menos">−</button><button data-st="r" data-d="1" aria-label="Más">+</button></div></div>
       ${e.load?totalBoxHTML(P,s.ei):xpOn?xpBoxHTML(e,P.xp[s.ei]):`<div class="stepper"><label for="in-w">${e.equip==="db"?"Lb c/mancuerna":"Peso (lb)"}</label><input id="in-w" inputmode="decimal" value="${esc(w)}" placeholder="—"><div class="pm"><button data-st="w" data-d="-${u==="lb"?5:2.5}" aria-label="Menos">−</button><button data-st="w" data-d="${u==="lb"?5:2.5}" aria-label="Más">+</button></div></div>`}</div>
     ${!e.load&&e.equip?eqBoxHTML(e,num(w),u):""}
     ${xpOn?xpPanelHTML(e,P.xp[s.ei]):MX>0&&num(w)>=MX?xpBtnHTML(e):""}
     ${e.load?loaderHTML(P,s.ei):""}
-    <div class="spacer"></div><div class="pdock"><div class="eyebrow" style="text-align:center">${own?"¿Cómo se sintió? Toca para guardar la corrección":"¿Cómo se sintió? Toca para registrar"}</div>
+    <div class="spacer"></div><div class="pdock">
     <div class="feel">${Object.entries(FEEL).map(([k,f])=>`<button data-feel="${k}" class="${own&&own.feel===k?"was":""}" style="--fc:${f.c}" title="${FEELTXT[k]}" aria-label="${f.t}: ${FEELTXT[k]}"><i></i>${f.t}<small>${FEELTXT[k]}</small></button>`).join("")}</div>
     <div class="row" style="justify-content:space-between"><button class="btn ghost" id="p-prev" ${P.i?"":"disabled"}>← Anterior</button><button class="btn ghost" id="p-skip" style="color:var(--muted)">Saltar ejercicio</button><button class="btn ghost" id="p-next" ${nextNavK(P.i+1)<0?"disabled":""}>Siguiente →</button></div></div></div>`;
 }
