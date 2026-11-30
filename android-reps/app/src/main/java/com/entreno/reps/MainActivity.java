@@ -69,7 +69,7 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onResume() { super.onResume(); foreground = true; web.onResume(); RestReceiver.dismiss(this); }
+    protected void onResume() { super.onResume(); foreground = true; web.onResume(); }
 
     @Override
     protected void onPause() { foreground = false; web.onPause(); CookieManager.getInstance().flush(); super.onPause(); }

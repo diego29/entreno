@@ -65,7 +65,7 @@ public class RestReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context c, Intent i) {
-        if (MainActivity.foreground) return; // con la app abierta suena la alarma de la propia app
+        // v1.1: el aviso sale siempre (también con la app abierta); se quita solo al parar la alarma en Reps
         ensureChannel(c);
         String title = i.getStringExtra("title"), body = i.getStringExtra("body");
         Intent open = new Intent(c, MainActivity.class);

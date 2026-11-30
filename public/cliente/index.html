@@ -1012,8 +1012,10 @@ function beep(freq,dur,vol=.28,when=0){if(!AC||!SOUND)return;try{const t=AC.curr
 function ringOnce(){beep(880,.16,.3,0);beep(880,.16,.3,.22);beep(1320,.28,.32,.44)}
 /* v87: app de Android "Reps" (APK): aviso nativo al terminar cada descanso, aunque el cel esté bloqueado */
 const NAT=(()=>{try{return window.RepsNative||null}catch(e){return null}})();let NR_AT=0;
-function nativeRest(){if(!NAT)return;try{const want=P&&!P.paused&&P.phase==="rest"&&P.restEnd>Date.now()+1000?P.restEnd:0;if(want===NR_AT)return;NR_AT=want;
-  if(want){const s=stepNow(),e=P.ex[s.ei];NAT.scheduleRest(want,"¡Se acabó el descanso!",`Sigue: ${e.name} · serie ${s.si+1} de ${e.sets}`)}else NAT.cancelRest()}catch(x){}}
+/* v88: solo se cancela si el descanso se corta antes (saltar, pausar, salir); si termina solo, el aviso de Android se queda */
+function nativeRest(){if(!NAT)return;try{const want=P&&!P.paused&&P.phase==="rest"&&P.restEnd?P.restEnd:0;if(want===NR_AT)return;const prev=NR_AT;NR_AT=want;
+  if(want){if(want>Date.now()+800){const s=stepNow(),e=P.ex[s.ei];NAT.scheduleRest(want,"¡Se acabó el descanso!",`Sigue: ${e.name} · serie ${s.si+1} de ${e.sets}`)}}
+  else if(prev&&Date.now()<prev-1500)NAT.cancelRest()}catch(x){}}
 function keepAwake(){wantWake=1;wakeOn()}
 function releaseAwake(){wantWake=0;wakeSync()}
 /* ===== Pantalla siempre encendida =====
@@ -1042,7 +1044,7 @@ function startAlarm(){
   ring();alarmTimer=setInterval(()=>{if(!P||P.phase!=="alarm"){clearInterval(alarmTimer);return}ring();
     const o=$("#al-over");if(o){const s=Math.floor((Date.now()-P.alarmAt)/1000);o.textContent=`+${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`}},1300);
 }
-function stopAlarm(){clearInterval(alarmTimer);try{navigator.vibrate?.(0)}catch(e){}
+function stopAlarm(){clearInterval(alarmTimer);if(NAT)try{NAT.cancelRest()}catch(e){}try{navigator.vibrate?.(0)}catch(e){}
   const over=Math.round((Date.now()-(P.alarmAt||Date.now()))/1000);P.lastOver=over;P.phase="set";
   const knob=$("#sl-knob");if(knob)burstWith(knob,"var(--ok)","¡Vamos!",over>30?`Empezaste ${over} s después de la alarma`:"Serie en marcha",()=>draw());else draw()}
 function alarmHTML(){
