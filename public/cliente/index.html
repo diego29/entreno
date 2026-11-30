@@ -494,6 +494,23 @@ html.bigtext .line,html.bigtext .card,html.bigtext .ex,html.bigtext .day,html.bi
 .player .ph-in{animation:phIn .32s cubic-bezier(.2,.85,.25,1) both}
 @keyframes phIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 }
+/* v98: pantalla de inicio con 3 opciones */
+.welcome{min-height:calc(100vh - 40px);display:flex;flex-direction:column;justify-content:flex-end;gap:12px;padding:24px 0 12px;max-width:440px;margin:0 auto}
+.welcome .wl-top{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:14px}
+.welcome .wl-logo{width:72px;height:72px;border-radius:20px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.welcome h1{font-size:60px;line-height:.9}
+.welcome .wl-tag{font-size:16px;color:var(--muted);margin:0}
+.wopt{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;transition:transform .12s}
+.wopt:active{transform:scale(.98)}
+.wopt .wi{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
+.wopt .wi svg{width:24px;height:24px}
+.wopt b{display:block;font-family:var(--display);font-weight:800;font-size:22px;text-transform:uppercase;letter-spacing:.03em;line-height:1.05}
+.wopt small{color:var(--muted);font-size:13.5px}
+.wopt .mch{margin-left:auto}
+.wopt.main{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.wopt.main .wi{background:rgba(255,255,255,.2);color:#fff}
+.wopt.main small,.wopt.main .mch{color:inherit;opacity:.85}
+.wback{align-self:flex-start;display:inline-flex;align-items:center;gap:4px;margin:-4px 0 2px -6px}
 </style>
 <link rel="stylesheet" href="../shared/liquid.css?v=93">
 
@@ -1680,7 +1697,7 @@ function coachLogin(err){const RN=window.RepsNative;
     <a class="go" href="https://github.com/diego29/entreno/releases/latest/download/reps.apk" style="text-decoration:none;display:flex;align-items:center;justify-content:center">Descargar</a><button class="btn ghost" id="coach-back" style="align-self:center">Volver</button>`);
   gate(`<div class="eyebrow">Reps · Entrenador</div><h1>Entrar con Google</h1><p class="muted" style="margin:0">${RN?"Se abre Chrome para que elijas tu cuenta de Google y luego regresas aquí.":"Usa la misma cuenta de Google de Tempo."}</p>
     ${err?`<div style="color:var(--accent);font-weight:600;font-size:14px">${esc(err)}</div>`:""}
-    <button class="go" id="coach-google">Entrar con Google</button><button class="btn ghost" id="coach-back" style="align-self:center">Soy cliente</button>`)}
+    <button class="go" id="coach-google">Entrar con Google</button><button class="btn ghost" id="coach-back" style="align-self:center">Volver</button>`)}
 async function coachGoogle(){const RN=window.RepsNative,b=$("#coach-google");
   if(RN){RN.openLogin(location.origin+"/entrar/?app=reps");if(b)b.textContent="Abriendo Chrome…";setTimeout(()=>{const x=$("#coach-google");if(x)x.textContent="Entrar con Google"},4000);return}
   try{history.replaceState(history.state,"",location.pathname+"?coach=1");if(b){b.disabled=true;b.textContent="Abriendo Google…"}await FB.auth.google();if(FB.auth.user&&!FB.auth.user.isAnonymous)await coachEnter()}
@@ -1695,7 +1712,7 @@ function newCodeC(){const A="ABCDEFGHJKMNPQRSTUVWXYZ23456789";let s="";crypto.ge
 async function coachEnter(){const u=FB.auth.user;
   gate(`<div class="eyebrow">Reps · Entrenador</div><h1>Un momento…</h1><p class="muted" style="margin:0">Preparando tu entreno.</p>`);
   try{const t=await FB.db.doc("meta/trainer").get();
-    if(!t||t.uid!==u.uid){try{await FB.auth.out()}catch(e){}return coachLogin("Esa cuenta de Google no es la del entrenador. Si eres cliente, toca «Soy cliente».")}
+    if(!t||t.uid!==u.uid){try{await FB.auth.out()}catch(e){}return coachLogin("Esa cuenta de Google no es la del entrenador. Si eres cliente, toca «Volver».")}
     const link=await FB.db.doc("links/"+u.uid).get().catch(()=>null);let id=link?.clientId||"",c=id?await FB.db.doc("clients/"+id).get().catch(()=>null):null;
     if(!c){const p=await FB.db.doc("meta/profile").get().catch(()=>null);id="c"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
       c={name:p?.name||u.displayName||"Yo",goal:"",note:"",anim:"hombre",age:"",code:newCodeC(),routine:{},createdAt:Date.now(),self:u.uid};
@@ -1770,7 +1787,7 @@ document.addEventListener("click",e=>{
   if(e.target.closest("#c-new")){coachGo({tab:"clientes",newClient:true,cf:"nuevo"});return}
   if(e.target.closest("#coach-go"))return coachLogin();
   if(e.target.closest("#coach-google"))return coachGoogle();
-  if(e.target.closest("#coach-back"))return CID?askCode():askLink()});
+  if(e.target.closest("#coach-back"))return CID?askCode():welcome()});
 async function boot(){
   $("#app").innerHTML=`<div class="preview" style="margin-top:30vh">Cargando…</div>`;
   FB=window.__fbApi||await (window.FBready||(window.FBready=new Promise(r=>window.__fbResolve=r)));
@@ -1780,12 +1797,51 @@ async function boot(){
   if(params.get("coach")){const u=FB.auth.user;if(u&&!u.isAnonymous)return coachEnter();return coachLogin()}
   let saved={};try{saved=JSON.parse(localStorage.getItem("mi-entreno")||"{}")}catch(e){}
   CID=params.get("id")||saved.clientId||null;
-  if(!CID){askLink();return}
+  if(!CID){welcome();return}
   let me=null;try{me=await FB.auth.ensure()}catch(e){gate(`<h1>No pude iniciar tu sesión</h1><p class="muted" style="margin:0">${e?.code==="auth/admin-restricted-operation"||e?.code==="auth/operation-not-allowed"?"Tu entrenador debe activar el acceso Anónimo en Firebase.":"Necesitas internet la primera vez que entras."}<br><small>${esc(e?.code||e?.message||"")}</small></p><button class="go" onclick="location.reload()">Reintentar</button>`);return}
   let link=null;try{link=await FB.db.doc("links/"+me.uid).get()}catch(e){if(e?.code==="timeout"){gate(`<h1>Sin conexión</h1><p class="muted" style="margin:0">No logré conectar con el servidor. Revisa tu internet.</p><button class="go" onclick="location.reload()">Reintentar</button>`);return}}
   if(link&&link.clientId===CID)return startData();
   askCode();
 }
+/* v98: inicio de Reps — tres caminos: nuevo, código o coach */
+const WI={nuevo:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/><path d="M19 3v6M16 6h6"/>',
+  codigo:'<rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M7 12h.01M11 12h.01M15 12h.01"/>',
+  coach:'<path d="M10 2h4M12 14l3-3"/><circle cx="12" cy="14" r="8"/>'};
+function welcome(){document.querySelector(".tabs").hidden=true;
+  const o=(id,ic,t,sub,main)=>`<button class="wopt${main?" main":""}" id="${id}"><span class="wi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ic}</svg></span><span><b>${t}</b><small>${sub}</small></span><span class="mch">›</span></button>`;
+  $("#app").innerHTML=`<div class="welcome"><div class="wl-top"><img class="wl-logo" src="../icons/cliente-192.png" alt=""><h1>Reps</h1><p class="wl-tag">Tu entreno, serie por serie.</p></div>
+    ${o("w-new",WI.nuevo,"Soy nuevo","Empezar desde cero")}
+    ${o("w-code",WI.codigo,"Tengo un código","Me lo mandó mi entrenador",true)}
+    ${o("w-coach",WI.coach,"Soy coach","Ya tengo cuenta")}</div>`}
+const WBACK=`<button class="btn ghost wback" id="w-back"><span style="font-size:20px;line-height:1">‹</span> Inicio</button>`;
+function newUser(){gate(`${WBACK}<div class="eyebrow">Reps</div><h1>Muy pronto</h1><p class="muted" style="margin:0">Aquí vas a poder crear tu cuenta y registrar tus entrenamientos sin entrenador.</p>
+    <p class="muted" style="margin:0">Por ahora, pídele tu código a tu entrenador.</p><button class="go" id="w-tocode">Tengo un código</button>`)}
+/* Solo con el código (sin link): codes/{código} → cliente. También acepta que peguen el link completo. */
+function codeOnly(err,val){gate(`${WBACK}<div class="eyebrow">Reps</div><h1>Tu código</h1><p class="muted" style="margin:0">Las 6 letras y números que te mandó tu entrenador.</p>
+    <input class="inp" id="code1-in" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" style="font-family:var(--display);font-size:34px;letter-spacing:.3em;text-align:center;text-transform:uppercase" value="${esc(val||"")}">
+    ${err?`<div style="color:var(--accent);font-weight:600;font-size:14px">${esc(err)}</div>`:""}
+    <button class="go" id="code1-go">Entrar</button>`);setTimeout(()=>$("#code1-in")?.focus(),60)}
+async function tryCodeOnly(){const raw=($("#code1-in")?.value||"").trim();
+  if(/[?&]id=/.test(raw)){let id="";try{id=new URL(raw).searchParams.get("id")||""}catch(e){const m=raw.match(/[?&]id=([^&\s]+)/);id=m?decodeURIComponent(m[1]):""}
+    if(id)return location.replace(location.pathname+"?id="+encodeURIComponent(id))}
+  const code=raw.toUpperCase().replace(/[^A-Z0-9]/g,"");if(code.length!==6)return codeOnly("El código tiene 6 caracteres.",code);
+  const b=$("#code1-go");b.disabled=true;b.textContent="Revisando…";
+  try{const u=await FB.auth.ensure();let m=null;
+    try{m=await FB.db.doc("codes/"+code).get()}catch(e){if(e?.code!=="permission_denied")throw e}
+    if(!m?.clientId)return codeOnly("No encontré ese código. Revísalo o abre el link que te mandó tu entrenador.",code);
+    await FB.db.doc("links/"+u.uid).set({clientId:m.clientId,code,at:Date.now()},{confirm:true});
+    try{localStorage.setItem("mi-entreno",JSON.stringify({clientId:m.clientId}))}catch(e){}
+    location.replace(location.pathname+"?id="+encodeURIComponent(m.clientId))}
+  catch(e){codeOnly(e?.code==="permission_denied"?"Ese código ya no sirve. Pídele uno nuevo a tu entrenador.":
+    e?.code==="auth/admin-restricted-operation"||e?.code==="auth/operation-not-allowed"?"Tu entrenador debe activar el acceso Anónimo en Firebase.":
+    "No se pudo conectar ("+(e?.code||e?.message||"error")+"). Revisa tu internet.",code)}}
+document.addEventListener("click",e=>{
+  if(e.target.closest("#w-code,#w-tocode"))return codeOnly();
+  if(e.target.closest("#w-new"))return newUser();
+  if(e.target.closest("#w-coach"))return coachLogin();
+  if(e.target.closest("#w-back"))return welcome();
+  if(e.target.closest("#code1-go"))return tryCodeOnly()});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="code1-in")tryCodeOnly()});
 function askLink(err){
   gate(`<div class="eyebrow">Reps</div><h1>Pega tu link</h1><p class="muted" style="margin:0">Copia el link que te mandó tu entrenador por WhatsApp y pégalo aquí. Solo se hace una vez.</p>
     <input class="inp" id="link-in" inputmode="url" autocomplete="off" autocapitalize="off" placeholder="https://…/cliente/?id=…">

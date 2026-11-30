@@ -819,7 +819,7 @@ let started=false;
 function startData(){setTimeout(()=>FB?.push?.refresh?.("trainer"),4000);
   if(started)return;started=true;document.querySelector(".tabs").hidden=false;
   const db=FB.db;S.db=db;ASSETS=FB.assets||null;render();
-  const sub=(name,key)=>db.collection(name).onSnapshot(snap=>{S[key]={};snap.docs.forEach(d=>S[key][d.id]={id:d.id,...structuredClone(d.data()||{})});if(name==="clients"){S.ready=true;migrateKg();syncActiveSessions()}S.loaded[name]=true;render();if(name==="sessions"||name==="clients")setTimeout(autoClose,1500);if(name==="sessions")setTimeout(dropFinished,0)},err=>toast("Error al leer "+name+": "+err.code));
+  const sub=(name,key)=>db.collection(name).onSnapshot(snap=>{S[key]={};snap.docs.forEach(d=>S[key][d.id]={id:d.id,...structuredClone(d.data()||{})});if(name==="clients"){S.ready=true;migrateKg();syncActiveSessions();syncCodes()}S.loaded[name]=true;render();if(name==="sessions"||name==="clients")setTimeout(autoClose,1500);if(name==="sessions")setTimeout(dropFinished,0)},err=>toast("Error al leer "+name+": "+err.code));
   sub("media","media");sub("clients","clients");sub("library","library");sub("templates","templates");sub("sessions","sessions");sub("logs","logs");sub("privnotes","priv");
   db.doc("meta/profile").onSnapshot(p=>{S.profile=p||{};render()});
   setTimeout(()=>FB.push?.refresh("trainer"),3000);
@@ -1497,12 +1497,17 @@ let cruceHide=false;try{cruceHide=localStorage.getItem("entreno-cruce3d-hide")==
 let pecHide=false;try{pecHide=localStorage.getItem("entreno-pec3d-hide")==="1"}catch(e){}
 const ANIM_LIB={group:"Hombro",img:"anim:elevacion-frontal-polea",media:"",name:"Elevación frontal en polea con grillete",notes:"",pattern:"hombro_ant",reps:"12",rest:"60",sets:"3"};
 let animHide=false;try{animHide=localStorage.getItem("entreno-anim-hide")==="1"}catch(e){}
+/* v98: índice de códigos (codes/{código} → cliente) para que en Reps se pueda entrar solo con el código, sin el link */
+function syncCodes(){if(!S.db)return;let done={};try{done=JSON.parse(localStorage.getItem("entreno-codes")||"{}")}catch(e){}let ch=false;
+  Object.values(S.clients).forEach(c=>{if(!c.code||done[c.id]===c.code)return;
+    S.db.doc("codes/"+c.code).set({clientId:c.id,at:Date.now()},{confirm:true}).then(()=>{done[c.id]=c.code;try{localStorage.setItem("entreno-codes",JSON.stringify(done))}catch(e){}}).catch(()=>{})})}
 function newCode(){const A="ABCDEFGHJKMNPQRSTUVWXYZ23456789";let s="";const r=crypto.getRandomValues(new Uint32Array(6));r.forEach(n=>s+=A[n%A.length]);return s}
 function clientLink(c){return new URL("../cliente/?id="+encodeURIComponent(c.id),location.href).href}
 function clientMessage(c){const tn=S.profile?.name||"tu entrenador";
   return `Hola ${c.name.split(" ")[0]}, aquí está tu app Reps para tus entrenamientos:\n${clientLink(c)}\n\nTu código: ${c.code}\n\nÁbrela en tu cel y toca "Agregar a pantalla de inicio" para instalarla. — ${tn}`}
-async function regenCode(c){const code=newCode();
+async function regenCode(c){const code=newCode(),prev=c.code;
   if(!await save("clients/"+c.id,{code},true))return;
+  if(prev)S.db.doc("codes/"+prev).delete().catch(()=>{});
   try{const old=await S.db.query("links","clientId",c.id).get();await Promise.all(old.docs.map(d=>S.db.doc("links/"+d.id).delete()))}catch(e){}
   toast("Código nuevo: "+code)}
 async function copyText(t){try{await navigator.clipboard.writeText(t);toast("Copiado. Pégalo en WhatsApp")}catch(e){openSheet(`<h2 style="margin-bottom:10px">Copia este mensaje</h2><textarea class="inp" style="min-height:180px" readonly>${esc(t)}</textarea>`)}}
