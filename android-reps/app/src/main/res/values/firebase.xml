@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Firebase (proyecto entreno-f0df7) para avisos nativos de Reps. Si das de alta com.entreno.reps en Firebase, cambia google_app_id por el suyo. -->
+<resources>
+    <string name="google_app_id" translatable="false">1:215023110351:android:02c950d080a6db22ae0fba</string>
+    <string name="gcm_defaultSenderId" translatable="false">215023110351</string>
+    <string name="google_api_key" translatable="false">AIzaSyD4qEULfR2eaBOZC35Klt_iVlBdc35BVTw</string>
+    <string name="google_crash_reporting_api_key" translatable="false">AIzaSyD4qEULfR2eaBOZC35Klt_iVlBdc35BVTw</string>
+    <string name="project_id" translatable="false">entreno-f0df7</string>
+    <string name="google_storage_bucket" translatable="false">entreno-f0df7.firebasestorage.app</string>
+</resources>

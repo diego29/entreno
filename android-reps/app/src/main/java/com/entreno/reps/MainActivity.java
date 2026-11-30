@@ -10,6 +10,7 @@ import android.os.Bundle;
 import android.os.PowerManager;
 import android.provider.Settings;
 import androidx.core.app.NotificationManagerCompat;
+import com.google.firebase.messaging.FirebaseMessaging;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
@@ -51,7 +52,7 @@ public class MainActivity extends Activity {
             }
         });
         if (state != null) web.restoreState(state);
-        else web.loadUrl(startUrl(getIntent()));
+        else startWithToken();
         // Primera vez: pide notificaciones (Android 13+) y luego que no se retrasen por ahorro de batería. Solo una vez; después avisa la página.
         if (!getSharedPreferences("reps", MODE_PRIVATE).getBoolean("setup", false)) {
             getSharedPreferences("reps", MODE_PRIVATE).edit().putBoolean("setup", true).apply();
@@ -95,6 +96,34 @@ public class MainActivity extends Activity {
         if (web != null) web.evaluateJavascript("try{render()}catch(e){}", null);
     }
 
+    private boolean loaded = false;
+
+    /** Avisos nativos (Firebase directo a la app): consigue el token y se lo pasa a la página en ?fcm=... (espera máximo 4 s la primera vez). */
+    private void startWithToken() {
+        final boolean have = !PushService.token(this).isEmpty();
+        if (have) loadStart();
+        try {
+            FirebaseMessaging.getInstance().getToken()
+                .addOnSuccessListener(t -> { PushService.saveToken(this, t); if (!have) loadStart(); })
+                .addOnFailureListener(e -> { PushService.saveError(this, String.valueOf(e.getMessage())); if (!have) loadStart(); });
+        } catch (Exception e) { PushService.saveError(this, String.valueOf(e.getMessage())); if (!have) loadStart(); }
+        if (!have) new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(this::loadStart, 4000);
+    }
+
+    private void loadStart() {
+        if (loaded || isFinishing()) return;
+        loaded = true;
+        web.loadUrl(withNative(startUrl(getIntent())));
+    }
+
+    private String withNative(String url) {
+        Uri.Builder b = Uri.parse(url).buildUpon().appendQueryParameter("apk", "reps-" + BuildConfig.VERSION_NAME);
+        String tok = PushService.token(this);
+        if (!tok.isEmpty()) b.appendQueryParameter("fcm", tok);
+        else b.appendQueryParameter("fcmerr", PushService.error(this));
+        return b.build().toString();
+    }
+
     private String startUrl(Intent i) {
         Uri d = i != null ? i.getData() : null;
         if (d != null && "https".equals(d.getScheme()) && HOST.equals(d.getHost())) return d.toString();
@@ -106,7 +135,9 @@ public class MainActivity extends Activity {
         super.onNewIntent(i);
         setIntent(i);
         Uri d = i.getData();
-        if (d != null && "https".equals(d.getScheme()) && HOST.equals(d.getHost())) web.loadUrl(d.toString());
+        // Solo recarga si es un link personal (con ?id=...); un aviso que abre /cliente/ deja la app donde estaba
+        if (d != null && "https".equals(d.getScheme()) && HOST.equals(d.getHost()) && d.getQuery() != null && d.getQuery().contains("id=")) web.loadUrl(withNative(d.toString()));
+        else if (!loaded) loadStart();
     }
 
     @Override
@@ -144,6 +175,16 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String version() { return BuildConfig.VERSION_NAME; }
+
+        @JavascriptInterface
+        public String token() { return PushService.token(MainActivity.this); }
+
+        @JavascriptInterface
+        public String tokenError() { return PushService.error(MainActivity.this); }
+
+        /** Aviso de prueba, mostrado por Android en este momento. */
+        @JavascriptInterface
+        public void testNotif(String title, String body) { PushService.show(MainActivity.this, title, body, null, "prueba-local"); }
 
         /** "ok", "off" (sin permiso o con el canal apagado) o "battery" (el ahorro de batería puede retrasarlo). */
         @JavascriptInterface

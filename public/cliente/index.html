@@ -1422,6 +1422,7 @@ async function notifDiag(owner,target){
     <button class="btn block" id="dg-copy">Copiar resultado</button>`;
   $("#dg-copy").onclick=async()=>{const txt=res.map(x=>`${x.ok?"OK":"X"} ${x.t}: ${x.d}`).join("\n");try{await navigator.clipboard.writeText(txt);toast("Copiado")}catch(e){toast("No se pudo copiar")}}}
 function notifRow(){const st=notifState();if(st==="off")return"";
+  if(st==="denied"&&NAT)return `<div class="card stack" style="margin-top:12px"><div class="eyebrow">Avisos</div><div class="sub" style="white-space:normal">Los avisos de Reps están apagados en Android.</div><button class="btn primary block" id="nat-fix">Activar avisos</button></div>`;
   const msg={granted:"✅ Activados en este teléfono",denied:"Bloqueados. Actívalos en los ajustes del navegador para esta página.","ios-home":"En iPhone primero toca Compartir → Agregar a inicio y abre la app desde ahí.",unsupported:"Este navegador no permite avisos. Abre el link en Chrome (Android) o Safari (iPhone).",default:`Te avisa cuando ${esc(ME.trainer)} inicie tu entreno o te mande una nota.`}[st]||"";
   const off=!!FB?.push?.isOff?.(CID),on=st==="granted"&&!off;
   return `<div class="card stack" style="margin-top:12px"><div class="eyebrow">Avisos</div>

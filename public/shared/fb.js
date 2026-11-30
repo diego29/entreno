@@ -102,8 +102,12 @@ async function start() {
       if (v) { localStorage.setItem("entreno-apk", v); localStorage.setItem("entreno-apk-err", er || ""); u.searchParams.delete("apk"); u.searchParams.delete("fcmerr"); history.replaceState(history.state, "", u.pathname + u.search + u.hash); }
       else if (/^android-app:\/\/com\.entreno\./.test(document.referrer) && !localStorage.getItem("entreno-apk")) localStorage.setItem("entreno-apk", "1.0/1.1");
       return localStorage.getItem("entreno-apk") || ""; } catch (e) { return ""; } })();
+  // v90: app de Android "Reps" (WebView propio): los avisos los maneja Android, no Chrome
+  const RN = (() => { try { return window.RepsNative || null; } catch (e) { return null; } })();
+  const rnStatus = () => { try { return RN.notifStatus(); } catch (e) { return "ok"; } };
   const token = async () => {
     if (NATIVE) return NATIVE;
+    if (RN) throw { code: "sin-token-nativo", message: (() => { try { return RN.tokenError(); } catch (e) { return ""; } })() };
     M = M || await import(base + "firebase-messaging.js");
     if (!(await M.isSupported())) throw { code: "unsupported" };
     const reg = await navigator.serviceWorker.ready;
@@ -118,6 +122,7 @@ async function start() {
     // "granted" | "default" | "denied" | "ios-home" (iPhone: falta agregar a inicio) | "unsupported" | "off" (sin configurar)
     state() {
       if (!vapidKey || !pushUrl) return "off";
+      if (RN) return rnStatus() === "off" ? "denied" : "granted";
       if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return isIOS && !standalone ? "ios-home" : "unsupported";
       return Notification.permission;
     },
@@ -132,6 +137,7 @@ async function start() {
     async enable(owner) {
       if (!push.configured) throw { code: "off" };
       try { localStorage.removeItem("entreno-push-off-" + owner); } catch (e) {}
+      if (RN) { if (rnStatus() === "off") { try { RN.fixNotifs(); } catch (e) {} throw { code: "dismissed" }; } const t = await token(); await saveToken(owner, t); return true; }
       const perm = await Notification.requestPermission();
       if (perm !== "granted") throw { code: perm === "denied" ? "denied" : "dismissed" };
       const t = await token(); await saveToken(owner, t); return true;
@@ -152,6 +158,18 @@ async function start() {
     // v56: diagnóstico paso a paso; target = a quién se manda la prueba del servidor ({to, cid})
     async diag(owner, target) {
       const out = [], add = (ok, t, d = "") => out.push({ ok, t, d });
+      if (RN) { // App de Android Reps: todo nativo, sin Chrome ni service worker
+        let v = ""; try { v = RN.version(); } catch (e) {}
+        add(true, "App de Android", "Reps " + v);
+        const st = rnStatus(); add(st !== "off", "Permiso de Android", st === "off" ? "desactivado: toca Activar avisos" : st === "battery" ? "concedido (el ahorro de batería puede retrasarlos)" : "concedido");
+        if (st === "off") return out;
+        let t = ""; try { t = await token(); add(true, "Token nativo", "…" + t.slice(-8)); } catch (e) { add(false, "Token nativo", (e?.message || e?.code || "sin token") + ". Cierra Reps por completo y ábrela otra vez"); return out; }
+        try { await saveToken(owner, t); add(true, "Guardado en la base", `push/${owner}/devices/${devId()}`); } catch (e) { add(false, "Guardado en la base", (e?.code || "") + " " + (e?.message || "")); }
+        try { RN.testNotif("Prueba local ✓", "Si ves esto, Android sí muestra los avisos de Reps."); add(true, "Aviso local", "enviado: debe aparecer arriba"); } catch (e) { add(false, "Aviso local", String(e?.message || e)); }
+        if (target) { const r = await push.send({ ...target, title: "Prueba del servidor ✓", body: "Si ves esto, los avisos llegan aunque Reps esté cerrada.", url: "cliente/", test: true });
+          const none = r.ok && /"sent":0/.test(r.text || ""); add(r.ok && !none, "Servidor", none ? "respondió pero no envió nada (sent:0)" : `HTTP ${r.status}${r.text ? " · " + r.text : ""}`); }
+        return out;
+      }
       const ua = navigator.userAgent, inApp = /FBAN|FBAV|Instagram|WhatsApp|Line\/|; wv\)/.test(ua);
       const br = /SamsungBrowser/.test(ua) ? "Samsung Internet" : /EdgA?\//.test(ua) ? "Edge" : /Firefox|FxiOS/.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "otro";
       add(!inApp, "Navegador", `${br}${isIOS ? " · iPhone" : /Android/.test(ua) ? " · Android" : ""}${standalone ? " · app instalada" : " · pestaña del navegador"}${inApp ? " · ⚠ navegador dentro de otra app (WhatsApp/Instagram): ábrelo en Chrome" : ""}`);
