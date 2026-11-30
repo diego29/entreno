@@ -1,0 +1,54 @@
+# Arma el APK de Reps (app del cliente para Android, con aviso nativo al terminar cada descanso).
+# Corre solo cuando cambia android-reps/ en main (o a mano: Actions → "APK de Reps" → Run workflow).
+# Firma con la misma llave de Tempo (secrets ANDROID_KEYSTORE_B64 y ANDROID_KEYSTORE_PASS).
+# Deja el APK en: https://github.com/diego29/entreno/releases/latest/download/reps.apk  (release "reps-apk")
+name: APK de Reps
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "reps-apk-*"]
+    paths: ["android-reps/**", ".github/workflows/apk-reps.yml"]
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+      KS_PASS_SECRET: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.9" }
+      - name: Llave de firma
+        run: |
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS_SECRET" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/reps.keystore"
+            echo "KS_PASS=$KS_PASS_SECRET" >> $GITHUB_ENV; echo "SIGNED=1" >> $GITHUB_ENV
+          else
+            cp android/prueba.keystore "$RUNNER_TEMP/reps.keystore"
+            echo "KS_PASS=prueba123" >> $GITHUB_ENV; echo "SIGNED=0" >> $GITHUB_ENV
+          fi
+          echo "KS_FILE=$RUNNER_TEMP/reps.keystore" >> $GITHUB_ENV
+      - name: Compilar
+        working-directory: android-reps
+        run: |
+          set -o pipefail
+          gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/build.log"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/reps.apk"
+      - name: Publicar en Releases
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          V=$(grep -m1 versionName android-reps/app/build.gradle | sed 's/[^0-9.]//g')
+          if [ "$SIGNED" = "1" ]; then TAG=reps-apk; T="Reps para Android"; X=--latest; else TAG=reps-apk-prueba; T="Reps para Android (prueba)"; X=--prerelease; fi
+          gh release delete $TAG -y --cleanup-tag 2>/dev/null || true
+          gh release create $TAG "$RUNNER_TEMP/reps.apk" -t "$T" -n "APK de Reps $V (rama ${GITHUB_REF_NAME}). Avisa al terminar cada descanso aunque el cel esté bloqueado. En Android permite instalar apps de origen desconocido." --target "$GITHUB_SHA" $X
+      - name: Guardar el registro si falla
+        if: failure()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release delete reps-apk-error -y --cleanup-tag 2>/dev/null || true
+          tail -c 60000 "$RUNNER_TEMP/build.log" > "$RUNNER_TEMP/error.txt" 2>/dev/null || echo "sin registro" > "$RUNNER_TEMP/error.txt"
+          gh release create reps-apk-error "$RUNNER_TEMP/error.txt" -t "Error al armar Reps" -n "Registro de la compilación fallida" --target "$GITHUB_SHA" --prerelease

@@ -1,0 +1,31 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.entreno.reps'
+    compileSdk 34
+    defaultConfig {
+        applicationId "com.entreno.reps"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0.0"
+    }
+    signingConfigs {
+        release {
+            storeFile file(System.getenv("KS_FILE") ?: "../../android/prueba.keystore")
+            storePassword System.getenv("KS_PASS") ?: "prueba123"
+            keyAlias "tempo"
+            keyPassword System.getenv("KS_PASS") ?: "prueba123"
+        }
+    }
+    buildTypes {
+        release { minifyEnabled false; signingConfig signingConfigs.release }
+    }
+    buildFeatures { buildConfig true }
+    lint { checkReleaseBuilds false; abortOnError false }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
+}
