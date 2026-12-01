@@ -2084,22 +2084,23 @@ let exId='press-pecho-maquina',ex=EX[exId];
 const TWU={
   lmach:{o:()=>lm,hide:['panel'],face:[0,-1],up:p=>.16*p},
   lat:{o:()=>lt,hide:['panel'],face:[0,-1],up:p=>.3*p},
-  lfp:{o:()=>lf,hide:['win','rods'],face:[1,0]},
-  lext:{o:()=>le,hide:['win'],face:[-1,0]},
+  lfp:{o:()=>lf,hide:['win','rods'],face:[1,0],lf:1},
+  lext:{o:()=>le,hide:['win'],face:[-1,0],lf:1},
   scurl:{o:()=>sc,hide:['win'],face:[1,0]},
   prea:{o:()=>pr,hide:['win'],face:[0,-1],up:p=>.15*p}};
 let TWA=[];
-function openTower(old,face,mat){const gp=old.geometry.parameters,h=gp.height,alongX=Math.abs(face[0])>.5,w=alongX?gp.depth:gp.width,d=alongX?gp.width:gp.depth;
+function openTower(old,face,mat,lfs){const gp=old.geometry.parameters,h=gp.height,alongX=Math.abs(face[0])>.5,w=alongX?gp.depth:gp.width,d=alongX?gp.width:gp.depth;
   const g=new THREE.Group();old.parent.add(g);g.position.set(old.position.x,old.position.y-h/2,old.position.z);g.rotation.y=Math.atan2(face[0],face[1]);old.visible=false;
-  const pt=.055,px=w/2-pt/2,pz=d/2-pt/2,hb=.2,hh=.34,T={g,h,n:14,y0:hb+.03,pit:.034,stack:[]};
+  const pt=.055,px=w/2-pt/2,pz=d/2-pt/2,hb=.2,hh=lfs?.46:.34,T={g,h,n:14,y0:hb+.03,pit:.034,stack:[]};
   qBX(g,mat,w+.1,.05,d+.14,0,.025,0);                                                           // placa de piso
   mk(RB(w,hb,d),mat,g).position.set(0,hb/2+.04,0);                                              // zócalo
+  if(lfs)lfTowerTop(g,mat,w,d,h,hb);else{
   [-1,1].forEach(sx=>[-1,1].forEach(sz=>qBX(g,mat,pt,h-hb-hh+.04,pt,sx*px,(h-hh+hb)/2+.02,sz*pz)));   // 4 postes
   mk(RB(w+.02,hh,d+.02),mat,g).position.set(0,h-hh/2,0);                                         // cabezal
   qBX(g,M.dark,w-.12,hh-.12,.012,0,h-hh/2,d/2+.012);                                            // pantalla de instrucciones
   [-1,0,1].forEach(i=>qBX(g,MDEC,.06,.1,.004,i*.08,h-hh/2+.02,d/2+.02));qBX(g,MDEC,w-.24,.022,.004,0,h-hh/2-.07,d/2+.02);qBX(g,MORG,.045,.026,.004,w/2-.13,h-hh/2+.07,d/2+.02);
   qBX(g,MGLS,w-2*pt,h-hb-hh,.006,0,(h-hh+hb)/2+.04,d/2-.012);                                    // vidrio al frente
-  qBX(g,MD,w-2*pt,h-hb-hh,.01,0,(h-hh+hb)/2+.04,-(d/2-.012));                                    // cubierta trasera
+  qBX(g,MD,w-2*pt,h-hb-hh,.01,0,(h-hh+hb)/2+.04,-(d/2-.012));}                                   // cubierta trasera
   [-1,1].forEach(sx=>qT(g,M.bar,V(sx*.075,hb,0),V(sx*.075,h-hh+.02,0),.011));                    // barras guía
   const pw=Math.min(.27,w-2*pt-.05),pd=Math.min(.17,d-2*pt-.04);
   for(let i=0;i<T.n;i++)T.stack.push(qBX(g,M.plate,pw,.029,pd,0,T.y0+i*T.pit,0));
@@ -2108,8 +2109,24 @@ function openTower(old,face,mat){const gp=old.geometry.parameters,h=gp.height,al
   T.lift=up=>{const k=T.n-5;up=Math.max(0,Math.min(h-hh-.16-(T.y0+T.n*T.pit),up));T.stack.forEach((b,i)=>b.position.y=T.y0+i*T.pit+(i>=k?up:0));
     T.top.position.y=T.y0+T.n*T.pit+.008+up;T.pin.position.y=T.y0+k*T.pit+up;between(T.rod,V(0,T.y0+T.n*T.pit+.03+up,0),V(0,h-hh-.03,0))};
   T.lift(0);return T}
+/* v111: torre estilo Life Fitness: marco de un solo tubo plano en "∩" con la esquina de arriba muy redondeada (al frente y atrás),
+   placa negra de instrucciones (sin imágenes) que sigue la curva, guía negra del selector, polea que sale por un costado y protector transparente */
+const MBLKP=new THREE.MeshStandardMaterial({color:0x101113,roughness:.45,metalness:.2});
+function lfTowerTop(g,mat,w,d,h,hb){const pt=.075,R=Math.min(.22,w*.45),fd=.085,y0=.05,x0=-w/2,x1=w/2;
+  const fr=new THREE.Shape();fr.moveTo(x0,y0);fr.lineTo(x0,h);fr.lineTo(x1-R,h);fr.absarc(x1-R,h-R,R,Math.PI/2,0,true);fr.lineTo(x1,y0);fr.lineTo(x1-pt,y0);
+  fr.lineTo(x1-pt,h-R);fr.absarc(x1-R,h-R,R-pt,0,Math.PI/2,false);fr.lineTo(x0+pt,h-pt);fr.lineTo(x0+pt,y0);fr.lineTo(x0,y0);
+  const fg=new THREE.ExtrudeGeometry(fr,{depth:fd,bevelEnabled:true,bevelThickness:.006,bevelSize:.006,bevelSegments:2,curveSegments:24});
+  [-1,1].forEach(sz=>{const m=mk(fg,mat,g);m.position.z=sz*(d/2-fd/2)-fd/2});                       // marco al frente y atrás
+  [h-pt/2,y0+hb+.02].forEach(y=>qBX(g,mat,w-.02,pt*.8,d-2*fd+.01,-.01,y,0));                        // travesaños entre marcos
+  const ph=.3,yt=h-pt,yb=yt-ph,ri=R-pt,pl=new THREE.Shape();pl.moveTo(x0+pt,yb);pl.lineTo(x0+pt,yt);pl.lineTo(x1-pt-ri,yt);pl.absarc(x1-R,h-R,ri,Math.PI/2,0,true);pl.lineTo(x1-pt,yb);pl.lineTo(x0+pt,yb);
+  const pg=new THREE.ExtrudeGeometry(pl,{depth:.014,bevelEnabled:false,curveSegments:24});const pn=mk(pg,MBLKP,g);pn.position.z=d/2-.004;   // placa negra al frente
+  const gb=new THREE.Group();g.add(gb);gb.position.set(0,yb-.06,d*.08);                             // guía negra del selector (U)
+  qBX(gb,MBLKP,Math.min(.24,w*.55),.035,.12,0,.04,0);[-1,1].forEach(sx=>qBX(gb,MBLKP,.05,.09,.12,sx*(Math.min(.24,w*.55)/2-.025),0,0));qBX(gb,M.metal,.05,.012,.13,0,.055,0);
+  const pb=new THREE.Group();g.add(pb);pb.position.set(x0-.05,h-.2,0);                              // polea que sale por el costado
+  qBX(pb,mat,.12,.16,.02,0,0,.03);qBX(pb,mat,.12,.16,.02,0,0,-.03);const pu=mk(CY(.045,.03,24),M.dark,pb);pu.rotation.x=Math.PI/2;pu.position.set(-.02,-.02,0);
+  qBX(g,MGLS,w-2*pt,yb-hb-.06,.006,0,(yb+hb+.06)/2,d/2+.003)}                                       // protector transparente
 function upgradeTowers(){TWA=[];(ex.show||[]).forEach(k=>{const c=TWU[k];if(!c)return;const o=c.o();if(!o||!o.tower)return;
-  const T=openTower(o.tower,c.face,o.tower.material);(c.hide||[]).forEach(n=>[].concat(o[n]||[]).forEach(m=>m.visible=false));
+  const T=openTower(o.tower,c.face,o.tower.material,c.lf);(c.hide||[]).forEach(n=>[].concat(o[n]||[]).forEach(m=>m.visible=false));
   const os=o.stack||null;if(os)os.forEach(m=>m.visible=false);TWA.push({T,os,up:c.up})})}
 function liftTowers(p){TWA.forEach(({T,os,up})=>{let u=0;if(up)u=up(p);else if(os&&os.length>2){const n=os.length;u=os[n-1].position.y-os[0].position.y-(n-1)*(os[1].position.y-os[0].position.y)}T.lift(u)})}
 
