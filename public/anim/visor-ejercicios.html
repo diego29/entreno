@@ -1673,16 +1673,18 @@ function loadGLB(file,cb){if(!THREE.GLTFLoader)return;new THREE.GLTFLoader().loa
 /* v106: discos según el peso de la serie (Reps manda los discos por lado). Tamaño y color como en la app: 45 azul, 35 amarillo, 25 verde, 10/5 gris, 2.5 plata */
 const PLT={45:[.225,.045,0x2F5FB3],35:[.19,.04,0xE0B12E],25:[.155,.032,0x2E8B57],10:[.125,.024,0x3A3F48],5:[.1,.018,0x6E7581],2.5:[.08,.014,0xC4C8CE]};
 const PLM={},HUBM=new THREE.MeshStandardMaterial({color:0x111214,roughness:.5,metalness:.4});
-const plMat=w=>{if(!PLM[w]){PLM[w]=new THREE.MeshStandardMaterial({color:new THREE.Color(PLT[w][2]).convertSRGBToLinear(),roughness:.55,metalness:.05});const env=envQ();if(env){PLM[w].envMap=env;PLM[w].envMapIntensity=.6}}return PLM[w]};
-function plateMesh(w){const [R,t]=PLT[w],g=new THREE.Group();mk(new THREE.CylinderGeometry(R,R,t,40),plMat(w),g);mk(new THREE.CylinderGeometry(R*.93,R*.93,t+.006,40),plMat(w),g);
+const plMat=(w,dk)=>{const k=w+(dk?'d':'');if(!PLM[k]){const c=new THREE.Color(PLT[w][2]).convertSRGBToLinear();if(dk)c.multiplyScalar(.28);PLM[k]=new THREE.MeshStandardMaterial({color:c,roughness:dk?.7:.55,metalness:.05});const env=envQ();if(env){PLM[k].envMap=env;PLM[k].envMapIntensity=.6}}return PLM[k]};
+function plateMesh(w){const [R,t]=PLT[w],g=new THREE.Group();
+  mk(new THREE.CylinderGeometry(R,R,t,40),plMat(w,1),g);                          // canto y borde oscuro: separa discos del mismo color
+  mk(new THREE.CylinderGeometry(R*.88,R*.88,t+.004,40),plMat(w),g);               // cara del disco en su color
   mk(new THREE.CylinderGeometry(.065,.065,t+.012,24),HUBM,g);mk(new THREE.CylinderGeometry(.03,.03,t+.016,16),M.metal,g);g.rotation.z=Math.PI/2;return g}
 const parseDiscos=v=>v==null||v===''?null:String(v).split(',').map(Number).filter(x=>PLT[x]);
 let DISCOS=parseDiscos(new URLSearchParams(location.search).get('discos'));
 function setDiscos(list){DISCOS=list;if(!LPQ.sled)return;if(LPQ.pl){LPQ.sled.remove(LPQ.pl);LPQ.pl=null}
   if(LPQ.defPl)LPQ.defPl.visible=!list;if(!list)return;
-  const g=new THREE.Group();LPQ.pl=g;LPQ.sled.add(g);const xr=.32,H=[[-.05,.07],[.08,.55]],end=xr+.37;
-  [-1,1].forEach(sd=>{const off=[xr+.098,xr+.098];list.slice().sort((a,b)=>b-a).forEach((w,i)=>{const k=off[i%2]<=off[(i+1)%2]?i%2:(i+1)%2,t=PLT[w][1];if(off[k]+t>end)return;   // va al cuerno con más espacio
-    const m=plateMesh(w);m.position.set(sd*(off[k]+t/2),H[k][0],H[k][1]);g.add(m);off[k]+=t+.004})})}
+  const g=new THREE.Group();LPQ.pl=g;LPQ.sled.add(g);const xr=.32,Hy=.03,Hz=.30,end=xr+.425;   // un cuerno por lado
+  [-1,1].forEach(sd=>{let off=xr+.098;list.slice().sort((a,b)=>b-a).forEach(w=>{const t=PLT[w][1];if(off+t>end)return;
+    const m=plateMesh(w);m.position.set(sd*(off+t/2),Hy,Hz);g.add(m);off+=t+.003})})}
 addEventListener('message',e=>{const d=e.data;if(d&&d.t==='discos'){const l=parseDiscos(d.d);if(JSON.stringify(l)!==JSON.stringify(DISCOS))setDiscos(l)}});
 loadGLB('m45.glb',P=>{const g=EQ.m45,keep=new Set([LPQ.sp,LPQ.spost,LPQ.sled,...LPQ.hd,...LPQ.hb]);
   g.children.slice().forEach(c=>{if(!keep.has(c))g.remove(c)});g.add(P.frame);

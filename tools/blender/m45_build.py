@@ -129,10 +129,11 @@ for sd in (-1, 1):
     for yy in (-.11, .11):
         cyl(S, CHROME, SL(sd * (xr - .075), yy, .0), SL(sd * (xr - .055), yy, .0), .035, 24, .003)   # ruedas
     sq(S, FRAME, SL(sd * xr, 0, .06), SL(sd * xr, .08, .55), .07, .07)                   # brazo del carro
-    for (yy, zz) in ((-.05, .07), (.08, .55)):                                           # cuernos de carga con discos
+    for (yy, zz) in ((.03, .30),):                                                      # un cuerno de carga por lado
         p0 = SL(sd * (xr + .06), yy, zz)
         cyl(S, FRAME, p0, p0 + SL(sd * .035, 0, 0), .045, 28, .004)
-        cyl(S, CHROME, p0 + SL(sd * .035, 0, 0), SL(sd * (xr + .38), yy, zz), .025, 24, .002)
+        cyl(S, CHROME, p0 + SL(sd * .035, 0, 0), SL(sd * (xr + .43), yy, zz), .025, 24, .002)
+        cyl(S, FRAME, SL(sd * xr, yy - .02, zz - .05), p0 + SL(0, 0, 0), .03, 16)              # refuerzo del cuerno
         plate('sledplates', p0 + SL(sd * .085, 0, 0), V(1, 0, 0), R=.155, t=.04)
     lv = SL(sd * (xr + .02), -.15, .1); cyl(S, FRAME2, lv, lv + SL(sd * .09, -.02, 0), .012, 12)  # palanca del tope
     box(S, RED, (.03, .05, .03), lv + SL(sd * .1, -.03, 0), bevel=.008)
