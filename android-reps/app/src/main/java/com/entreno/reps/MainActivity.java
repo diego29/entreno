@@ -19,12 +19,27 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.os.CancellationSignal;
+import androidx.core.content.ContextCompat;
+import androidx.credentials.Credential;
+import androidx.credentials.CredentialManager;
+import androidx.credentials.CredentialManagerCallback;
+import androidx.credentials.CustomCredential;
+import androidx.credentials.GetCredentialRequest;
+import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.exceptions.GetCredentialCancellationException;
+import androidx.credentials.exceptions.GetCredentialException;
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
+import org.json.JSONObject;
 
 /** Reps para Android: abre la app del cliente y le da avisos nativos (fin del descanso) y pantalla encendida. */
 public class MainActivity extends Activity {
     static final String SITE = "https://entreno.d13g0manuel.workers.dev";
     static final String HOST = "entreno.d13g0manuel.workers.dev";
     static volatile boolean foreground = false;
+    /** v1.5: ID de cliente web de Google del proyecto entreno-f0df7 (el token que regresa sirve para entrar a Firebase en la página). */
+    static final String WEB_CLIENT_ID = "215023110351-0iib7pf0q7samlfop2v5kjtsmudulgm1.apps.googleusercontent.com";
     private WebView web;
 
     @Override
@@ -172,6 +187,10 @@ public class MainActivity extends Activity {
         else super.onBackPressed();
     }
 
+    private void loginError(String code, String msg) {
+        runOnUiThread(() -> web.evaluateJavascript("window.__repsLoginError&&window.__repsLoginError(" + JSONObject.quote(code) + "," + JSONObject.quote(msg) + ")", null));
+    }
+
     /** Lo que la página puede pedirle a Android (window.RepsNative). */
     class Bridge {
         @JavascriptInterface
@@ -194,6 +213,36 @@ public class MainActivity extends Activity {
                 catch (Exception e) { try { v.setPackage(null); startActivity(v); } catch (Exception ignored) { } }
             });
         }
+
+        /** v1.5: entrar con Google sin salir de la app (selector de cuentas de Android). Si falla, la página regresa a Chrome. */
+        @JavascriptInterface
+        public void googleLogin() {
+            runOnUiThread(() -> {
+                try {
+                    GetCredentialRequest req = new GetCredentialRequest.Builder()
+                        .addCredentialOption(new GetSignInWithGoogleOption.Builder(WEB_CLIENT_ID).build()).build();
+                    CredentialManager.create(MainActivity.this).getCredentialAsync(MainActivity.this, req, new CancellationSignal(),
+                        ContextCompat.getMainExecutor(MainActivity.this),
+                        new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                            @Override public void onResult(GetCredentialResponse r) {
+                                Credential c = r.getCredential();
+                                if (c instanceof CustomCredential && GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(c.getType())) {
+                                    try { pendingLogin = GoogleIdTokenCredential.createFrom(c.getData()).getIdToken();
+                                        web.evaluateJavascript("window.__repsLoginPending&&window.__repsLoginPending()", null); return; }
+                                    catch (Exception e) { loginError("parse", String.valueOf(e.getMessage())); return; }
+                                }
+                                loginError("tipo", c.getType());
+                            }
+                            @Override public void onError(GetCredentialException e) {
+                                loginError(e instanceof GetCredentialCancellationException ? "cancel" : e.getType(), String.valueOf(e.getMessage()));
+                            }
+                        });
+                } catch (Throwable e) { loginError("init", String.valueOf(e.getMessage())); }
+            });
+        }
+
+        @JavascriptInterface
+        public boolean hasGoogleLogin() { return true; }
 
         /** La página recoge (una sola vez) el token que llegó de Chrome. */
         @JavascriptInterface

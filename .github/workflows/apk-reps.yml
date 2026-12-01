@@ -42,9 +42,11 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           V=$(grep -m1 versionName android-reps/app/build.gradle | sed 's/[^0-9.]//g')
+          # Huella SHA-1 de la llave de firma: va en Firebase → Configuración → app Android com.entreno.reps (para entrar con Google dentro de la app)
+          SHA1=$(keytool -list -v -keystore "$KS_FILE" -storepass "$KS_PASS" -alias tempo 2>/dev/null | grep -m1 "SHA1:" | sed 's/.*SHA1: *//')
           if [ "$SIGNED" = "1" ]; then TAG=reps-apk; T="Reps para Android"; X=--latest; else TAG=reps-apk-prueba; T="Reps para Android (prueba)"; X=--prerelease; fi
           gh release delete $TAG -y --cleanup-tag 2>/dev/null || true
-          gh release create $TAG "$RUNNER_TEMP/reps.apk" -t "$T" -n "APK de Reps $V (rama ${GITHUB_REF_NAME}). Avisa al terminar cada descanso aunque el cel esté bloqueado. En Android permite instalar apps de origen desconocido." --target "$GITHUB_SHA" $X
+          gh release create $TAG "$RUNNER_TEMP/reps.apk" -t "$T" -n "APK de Reps $V (rama ${GITHUB_REF_NAME}). Avisa al terminar cada descanso aunque el cel esté bloqueado. En Android permite instalar apps de origen desconocido. Huella SHA-1 (para Firebase): $SHA1" --target "$GITHUB_SHA" $X
       - name: Guardar el registro si falla
         if: failure()
         env: { GH_TOKEN: "${{ github.token }}" }
