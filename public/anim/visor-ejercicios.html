@@ -113,6 +113,7 @@ function buildModel(obj,height,only){   // only: músculos a pintar en este ejer
   const bones={};root.traverse(o=>{if(o.isBone&&!bones[nameOf(o)])bones[nameOf(o)]=o});   // el FBX duplica cada hueso por malla: el primero es el que mueve la jerarquía
   const need=['Hips','RightArm','RightForeArm','RightHand','LeftArm','LeftForeArm','LeftHand','RightUpLeg','RightLeg','RightFoot','RightToeBase','LeftUpLeg','LeftLeg','LeftFoot','LeftToeBase','RightHandMiddle1','LeftHandMiddle1'];
   need.forEach(n=>{if(!bones[n])throw new Error('falta hueso '+n)});
+  const restL={};Object.entries(bones).forEach(([n,b])=>{restL[n]=b.quaternion.clone()});   // v2: reposo local (huesos de apoyo y torsión)
   const rest={};
   Object.entries(bones).forEach(([n,b])=>{rest[n]={p:b.getWorldPosition(new THREE.Vector3()),q:b.getWorldQuaternion(new THREE.Quaternion())}});
   const dirTo=(a,b)=>rest[b]?rest[b].p.clone().sub(rest[a].p).normalize():null;
@@ -151,10 +152,11 @@ function buildModel(obj,height,only){   // only: músculos a pintar en este ejer
      REG.oblicuos.push({c:V(sd*.12,Hp0.y+(Sy0-Hp0.y)*.33,Hp0.z+.02),r:V(.06,(Sy0-Hp0.y)*.27,.1)})}                 // oblicuos
     REG.espalda.push({c:V(J.x*.45,J.y-.1,J.z-.08),r:V(Math.abs(J.x)*.65,.16,.09),back:J.z-.02});          // trapecio medio y romboides
   });
-  const colorSets=[];
+  const colorSets=[],bodyMats=[];let morphMesh=null;
   const Sy=rest.RightArm.p.y,Hp=rest.Hips.p,met={chestZ:-9,backZ:9,seatY:9,torsoW:0,thighZ:-9,bellyZ:-9,headTop:0};
   meshes.forEach(m=>{const joints=/joint/i.test(m.name);
-    m.material=new THREE.MeshStandardMaterial({color:joints?0x8f9094:0xffffff,roughness:joints?.4:.55,metalness:joints?.25:0,skinning:!!m.isSkinnedMesh,vertexColors:!joints});
+    m.material=new THREE.MeshStandardMaterial({color:joints?0x8f9094:0xffffff,roughness:joints?.4:.55,metalness:joints?.25:0,skinning:!!m.isSkinnedMesh,vertexColors:!joints,morphTargets:!!(m.geometry.morphAttributes&&m.geometry.morphAttributes.position)});
+    if(!joints&&m.isSkinnedMesh)bodyMats.push(m.material);if(m.morphTargetDictionary&&Object.keys(m.morphTargetDictionary).length)morphMesh=m;
     if(joints||!m.isSkinnedMesh)return;
     m.skeleton.update();
     const pos=m.geometry.attributes.position,n=pos.count,col=new Float32Array(n*3),v=new THREE.Vector3(),ws={};Object.keys(REG).forEach(k=>ws[k]=[]);
@@ -177,9 +179,28 @@ function buildModel(obj,height,only){   // only: músculos a pintar en este ejer
   });
   G.remove(root);
   if(met.seatY>Hp.y)met.seatY=Hp.y-.1;if(met.chestZ<-1)met.chestZ=rest.RightArm.p.z+.12;if(met.backZ>1)met.backZ=Hp.z-.11;if(!met.torsoW)met.torsoW=.16;if(met.thighZ<-1)met.thighZ=Hp.z+.09;if(met.bellyZ<-1)met.bellyZ=Hp.z+.1;
-  return{root,bones,rest,chain,L,colorSets,met};
+  return{root,bones,rest,chain,L,colorSets,met,restL,bodyMats,morphMesh};
 }
 const BASE=[.82,.82,.81],RED=[.75,.015,.008];
+/* ===== Rig v2 (dic 2026): huesos de apoyo en hombro y codo, torsión en brazo/antebrazo/muslo y correctivos por ángulo.
+   Los huesos de apoyo giran la mitad que su hueso, los de torsión reparten el giro a lo largo del brazo o del muslo,
+   y los correctivos (shape keys) se encienden según el ángulo de hombro, codo y cadera. Si el modelo no los trae, no hace nada. */
+const RQI=new THREE.Quaternion(),RQ1=new THREE.Quaternion(),RQ2=new THREE.Quaternion(),RYA=new THREE.Vector3(0,1,0);
+function rBasis(n,out){return out.copy(C.restL[n]).invert().multiply(C.bones[n].quaternion)}
+function rSet(n,rel){const b=C.bones[n];if(b)b.quaternion.copy(C.restL[n]).multiply(rel)}
+const rTw=q=>q.w<0?2*Math.atan2(-q.y,-q.w):2*Math.atan2(q.y,q.w),rSS=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
+function rigFx(){if(!C||!C.restL||!C.bones.LeftShoulderHelper)return;
+  SIDES.forEach(([s])=>{
+    rBasis(s+'Arm',RQ1);rSet(s+'ShoulderHelper',RQ2.copy(RQI).slerp(RQ1,.5));rSet(s+'ArmTwist',RQ2.setFromAxisAngle(RYA,-.5*rTw(RQ1)));
+    rBasis(s+'ForeArm',RQ1);rSet(s+'ElbowHelper',RQ2.copy(RQI).slerp(RQ1,.5));
+    rBasis(s+'Hand',RQ1);rSet(s+'ForeArmTwist',RQ2.setFromAxisAngle(RYA,.5*rTw(RQ1)));
+    rBasis(s+'UpLeg',RQ1);rSet(s+'UpLegTwist',RQ2.setFromAxisAngle(RYA,-.5*rTw(RQ1)))});
+  const mm=C.morphMesh;if(!mm)return;C.root.updateMatrixWorld(true);
+  const P=n=>C.bones[n].getWorldPosition(new THREE.Vector3()),dg=(a,b)=>a.angleTo(b)/D2R,down=P('Hips').sub(P('Spine2')),dict=mm.morphTargetDictionary,inf=mm.morphTargetInfluences;
+  SIDES.forEach(([s])=>{const k=s[0],ua=P(s+'ForeArm').sub(P(s+'Arm')),fa=P(s+'Hand').sub(P(s+'ForeArm')),th=P(s+'Leg').sub(P(s+'UpLeg'));
+    const v={['shoulder_up_'+k]:rSS(100,170,dg(ua,down)),['elbow_flex_'+k]:rSS(70,145,dg(ua,fa)),['hip_flex_'+k]:rSS(60,115,dg(th,down))};
+    for(const n in v)if(n in dict)inf[dict[n]]=v[n]})}
+function loadNormalMap(){new THREE.TextureLoader().load('modelos/'+MOD+'_n.jpg?v=2',tx=>{if(!C)return;tx.flipY=true;C.bodyMats.forEach(mt=>{mt.normalMap=tx;mt.normalScale.set(1,1);mt.needsUpdate=true})},undefined,()=>{})}
 const MUSC_NAME={pec:'Pectoral mayor',deltAnt:'Deltoides anterior',deltLat:'Deltoides lateral',deltPost:'Deltoides posterior',espalda:'Trapecio medio y romboides',triceps:'Tríceps',dorsal:'Dorsal ancho',cuadriceps:'Cuádriceps',gluteo:'Glúteo mayor',isquios:'Isquiotibiales',aductores:'Aductores',gluteoMed:'Glúteo medio',gemelos:'Gemelos (gastrocnemio)',soleo:'Sóleo',biceps:'Bíceps',braquiorradial:'Braquiorradial y braquial',abdomen:'Recto abdominal',oblicuos:'Oblicuos'};
 function setMuscles(mu){C.colorSets.forEach(cs=>{const a=cs.attr.array,mx=new Map();
   for(let i=0;i<a.length;i+=3){a[i]=BASE[0];a[i+1]=BASE[1];a[i+2]=BASE[2]}
@@ -2536,9 +2557,9 @@ playBtn.addEventListener('pointerdown',e=>e.stopPropagation());playBtn.onclick=(
 document.getElementById('speed').onchange=e=>{speed=parseFloat(e.target.value)||1};
 let visible=true,shown=false;new IntersectionObserver(es=>{visible=es[0].isIntersecting}).observe(stage);   // no dibuja si no se ve (ahorra batería)
 function loop(ts){requestAnimationFrame(loop);if(last===null)last=ts;if(document.hidden||!visible){last=ts;return}if(MOBILE&&ts-last<30)return;const dt=ts-last;last=ts;   /* v91: en cel ~30 cuadros por segundo (la mitad de trabajo, se ve igual de fluido) */
-  if(run)t=(t+dt*speed)%T;if(C){try{pose(progress(t))}catch(e){console.error(e)}}placeCam();renderer.render(scene,cam);if(C&&!shown){shown=true;requestAnimationFrame(()=>document.documentElement.classList.add('ready'))}}
+  if(run)t=(t+dt*speed)%T;if(C){try{pose(progress(t))}catch(e){console.error(e)}try{rigFx()}catch(e){}}placeCam();renderer.render(scene,cam);if(C&&!shown){shown=true;requestAnimationFrame(()=>document.documentElement.classList.add('ready'))}}
 (window.__fbx||Promise.reject()).catch(()=>fetch('modelos/'+MOD+'.fbx').then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer()})).then(buf=>{
-  const m=buildModel(new THREE.FBXLoader().parse(buf,''),HGT[MOD],Object.keys(ex.musc||{pec:1}));C=m;G.add(m.root);
+  const m=buildModel(new THREE.FBXLoader().parse(buf,''),HGT[MOD],Object.keys(ex.musc||{pec:1}));C=m;G.add(m.root);try{loadNormalMap()}catch(e){}
   placeBody();placeEquipStatic();setMuscles(ex.musc||{pec:1});setCam();statusEl.hidden=true;
 }).catch(e=>{console.error(e);fail('No se pudo cargar el personaje. Revisa tu conexión.')});
 requestAnimationFrame(loop);
