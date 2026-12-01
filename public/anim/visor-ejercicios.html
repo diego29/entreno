@@ -57,6 +57,8 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outlin
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/curves/NURBSUtils.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/curves/NURBSCurve.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/environments/RoomEnvironment.js"></script>
 <script>
 (function(){
 const stage=document.getElementById('stage'),statusEl=document.getElementById('status');
@@ -1633,8 +1635,8 @@ function mhAfter(p){const phi=hmPhi(p),G0=EQ.mhip.position,l=v=>v.clone().sub(G0
     S.pad.position.copy(l(pc));S.pad.rotation.set(0,yaw,0);S.peg.position.copy(l(A));S.peg.rotation.set(0,yaw,0)})}
 
 /* ---- 3) Prensa 45° Cybex de discos (marco café, cojines crema) ---- */
-EQ.m45=new THREE.Group();scene.add(EQ.m45);
-const LPQ={};{const g=EQ.m45,u=V(0,Math.SQRT1_2,-Math.SQRT1_2),n=V(0,Math.SQRT1_2,Math.SQRT1_2),xr=.32,R0=y=>V(0,0,0),r0=V(0,.44,.6),L=1.95;
+EQ.m45=new THREE.Group();scene.add(EQ.m45);const M45DY=.27;   // v105: todo el aparato 27 cm más bajo, asiento casi al piso
+const LPQ={};{const g=EQ.m45,u=V(0,Math.SQRT1_2,-Math.SQRT1_2),n=V(0,Math.SQRT1_2,Math.SQRT1_2),xr=.32,R0=y=>V(0,0,0),r0=V(0,.44-M45DY,.6),L=1.95;
   LPQ.u=u;LPQ.n=n;LPQ.r0=r0;
   const rp=s=>r0.clone().addScaledVector(u,s);
   [-1,1].forEach(sd=>{const X=V(sd*xr,0,0);
@@ -1651,7 +1653,7 @@ const LPQ={};{const g=EQ.m45,u=V(0,Math.SQRT1_2,-Math.SQRT1_2),n=V(0,Math.SQRT1_
   qT(g,MBRZ,V(-xr,.05,rp(L).z-.08),V(xr,.05,rp(L).z-.08),.045);qT(g,MBRZ,V(-xr,.05,1.25),V(xr,.05,1.25),.045);qT(g,MBRZ,V(-xr,.05,.45),V(xr,.05,.45),.045);
   // asiento y respaldo
   const sp=mk(B(.46,.09,.34),MCRM,g);sp.position.set(0,.5,.88);sp.rotation.x=.3;LPQ.sp=sp;LPQ.spost=mk(CY(.045,1,16),MBRZ,g);
-  const ba=42*D2R,b0=V(0,.56,1.04),bd=V(0,Math.sin(ba),Math.cos(ba)),bp=mk(B(.48,.09,.78),MCRM,g);bp.position.copy(b0.clone().addScaledVector(bd,.39));bp.rotation.x=-ba;
+  const ba=42*D2R,b0=V(0,.56-M45DY,1.04),bd=V(0,Math.sin(ba),Math.cos(ba)),bp=mk(B(.48,.09,.78),MCRM,g);bp.position.copy(b0.clone().addScaledVector(bd,.39));bp.rotation.x=-ba;
   [-1,1].forEach(sd=>{qT(g,MBRZ,V(sd*.16,.05,1.45),b0.clone().addScaledVector(bd,.6).add(V(sd*.16,-.07,.06)),.04);qJ(g,MBRZ,b0.clone().addScaledVector(bd,.6).add(V(sd*.16,-.07,.06)),.04)});qSQ(g,MBRZ,b0.clone().addScaledVector(bd,.05).add(V(-.16,-.07,.06)),b0.clone().addScaledVector(bd,.7).add(V(-.16,-.07,.06)),.05);qSQ(g,MBRZ,b0.clone().addScaledVector(bd,.05).add(V(.16,-.07,.06)),b0.clone().addScaledVector(bd,.7).add(V(.16,-.07,.06)),.05);qT(g,MBRZ,V(-xr,.05,1.45),V(xr,.05,1.45),.045);qT(g,MBRZ,V(0,.05,.85),V(0,.05,1.45),.045);
   // carro con plataforma, rodamientos y cuernos de carga
   const s=new THREE.Group();g.add(s);LPQ.sled=s;s.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(1,0,0),u,n));
@@ -1661,14 +1663,27 @@ const LPQ={};{const g=EQ.m45,u=V(0,Math.SQRT1_2,-Math.SQRT1_2),n=V(0,Math.SQRT1_
   qSQ(s,MBRZ,V(-xr,0,.06),V(xr,0,.06),.07);qSQ(s,MBRZ,V(-xr,.06,.5),V(xr,.06,.5),.06);
   const fp=mk(B(.76,.035,.64),MRUB,s);fp.position.set(0,-.06,.32);for(let i=0;i<11;i++)qBX(s,M.dark,.72,.008,.012,0,-.08,.06+i*.052);
   LPQ.L=L}
+/* v105: máquinas detalladas hechas en Blender (.glb). Si el archivo no carga, se queda la versión de cajas. */
+let ENVQ=null;const envQ=()=>{if(ENVQ===null){ENVQ=false;try{if(THREE.RoomEnvironment){const pm=new THREE.PMREMGenerator(renderer);ENVQ=pm.fromScene(new THREE.RoomEnvironment(),.04).texture;pm.dispose()}}catch(e){}}return ENVQ||null};
+const MBLK=new THREE.MeshStandardMaterial({color:0x1d1f22,roughness:.42,metalness:.55});
+function loadGLB(file,cb){if(!THREE.GLTFLoader)return;new THREE.GLTFLoader().load('modelos/'+file,gl=>{const env=envQ(),part={};
+  gl.scene.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;if(env&&o.material){o.material.envMap=env;o.material.envMapIntensity=.8;o.material.needsUpdate=true}}});
+  if(env){MBLK.envMap=env;MBLK.envMapIntensity=.8;MBLK.needsUpdate=true}
+  gl.scene.children.slice().forEach(c=>part[c.name]=c);try{cb(part)}catch(e){console.error(e)}},undefined,e=>console.warn('glb',file,e))}
+loadGLB('m45.glb',P=>{const g=EQ.m45,keep=new Set([LPQ.sp,LPQ.spost,LPQ.sled,...LPQ.hd,...LPQ.hb]);
+  g.children.slice().forEach(c=>{if(!keep.has(c))g.remove(c)});g.add(P.frame);
+  LPQ.sled.children.slice().forEach(c=>LPQ.sled.remove(c));LPQ.sled.add(P.sled);
+  LPQ.sp.geometry=new THREE.BufferGeometry();LPQ.sp.add(P.seat);
+  LPQ.hd.forEach((h,i)=>{h.geometry=new THREE.BufferGeometry();h.add(i?P.grip.clone():P.grip)});
+  LPQ.hb.forEach(b=>b.material=MBLK);LPQ.spost.material=MBLK});
 // el aparato se gira 180° para que los rieles suban hacia los pies del usuario; el carro sigue a los pies
-const LPC={r:V(0,Math.SQRT1_2,Math.SQRT1_2),n:V(0,Math.SQRT1_2,-Math.SQRT1_2),H:V(0,0,0),k:.13,flex:95,rx:-48,GZ:.4,corner:V(0,.596,1.013)};
+const LPC={r:V(0,Math.SQRT1_2,Math.SQRT1_2),n:V(0,Math.SQRT1_2,-Math.SQRT1_2),H:V(0,0,0),k:.13,flex:95,rx:-48,GZ:.4,corner:V(0,.596-M45DY,1.013)};
 function placeM45(){const g=EQ.m45;g.rotation.set(0,Math.PI,0);g.position.set(0,0,LPC.GZ);g.updateMatrixWorld(true);
   const H=G.localToWorld(C.rest.Hips.p.clone()),Q=g.localToWorld(LPQ.r0.clone().addScaledVector(LPQ.n,.44).addScaledVector(LPQ.u,-.0775));
   LPC.H=H;LPC.k=LPC.n.dot(Q.addScaledVector(LPC.r,-footY()).sub(H.clone().add(hipOff(LPC.rx))));
   const gq=g.quaternion.clone().invert(),Wl=g.worldToLocal(G.localToWorld(V(0,C.met.seatY,C.rest.Hips.p.z+.03))),up=V(0,1,0).applyQuaternion(G.quaternion).applyQuaternion(gq);
   LPQ.sp.quaternion.copy(gq).multiply(G.quaternion);LPQ.sp.position.copy(Wl).addScaledVector(up,-.047);between(LPQ.spost,V(0,.05,Wl.z+.05),Wl.clone().addScaledVector(up,-.09));   // asiento bajo el glúteo
-  [-1,1].forEach((sd,i)=>{const gl=g.worldToLocal(pressGrip(LPC,sd));LPQ.hd[i].position.copy(gl);LPQ.hd[i].rotation.set(Math.PI/2,0,0);between(LPQ.hb[i],gl.clone().add(V(0,0,.06)),V(gl.x*.6,.42,.86))})}
+  [-1,1].forEach((sd,i)=>{const gl=g.worldToLocal(pressGrip(LPC,sd));LPQ.hd[i].position.copy(gl);LPQ.hd[i].rotation.set(Math.PI/2,0,0);between(LPQ.hb[i],gl.clone().add(V(0,0,.06)),V(gl.x*.6,.42-M45DY,.86))})}
 function m45After(p){const S=pressFoot(LPC,0,p).addScaledVector(LPC.r,footY()),Sl=EQ.m45.worldToLocal(S);LPQ.sled.position.copy(Sl).addScaledVector(LPQ.u,.0775).addScaledVector(LPQ.n,-.32)}
 
 /* ---- 4) Rear delt / pec fly Precor: se arma alrededor del usuario (columna detrás de la espalda o enfrente del pecho) ---- */
@@ -1713,7 +1728,7 @@ Object.assign(EX,{
     after:()=>{const b=G.localToWorld(barBack());SMQ.bar.position.set(0,b.y,b.z)}},
   'prensa-inclinada':{...EX['prensa-inclinada'],nombre:'Prensa inclinada 45°',equip:'m45',show:['m45'],
     body:{rx:LPC.rx,anchor:()=>({local:V(0,C.met.seatY,C.met.backZ),world:V(0,LPC.corner.y,LPC.GZ-LPC.corner.z)})},leg:pressLeg(LPC),hand:pressHand(LPC),
-    place:placeM45,after:m45After,cam:{t:V(0,.85,.1),yaw:1.25,pitch:.2,dist:4.6}},
+    place:placeM45,after:m45After,cam:{t:V(0,.62,.1),yaw:1.25,pitch:.2,dist:4.6}},
   'aductores-maquina':{...EX['aductores-maquina'],equip:'mhip',show:['mhip'],body:{rx:-14,seat:.565},hand:(s,sd)=>handAt(V(sd*.28,.6,EQ.mhip.position.z+.1)),place:placeMH,after:mhAfter,cam:{t:V(0,.75,.4),yaw:-2.05,pitch:.25,dist:4.2}},
   'abductores-maquina':{...EX['abductores-maquina'],equip:'mhip',show:['mhip'],body:{rx:-14,seat:.565},hand:(s,sd)=>handAt(V(sd*.28,.6,EQ.mhip.position.z+.1)),place:placeMH,after:mhAfter,cam:{t:V(0,.75,.4),yaw:-2.05,pitch:.25,dist:4.2}},
   'pec-fly-maquina':{...EX['pec-fly-maquina'],show:['mfly'],
