@@ -25,9 +25,22 @@ service cloud.firestore {
       allow read: if signedIn();
       allow write: if isTrainer();
     }
+    // v99: los usuarios que entrenan solos (sin coach) tienen su propio "cliente" s_{uid}, creado con su cuenta de Google
+    function soloDoc(id) { return signedIn() && id == 's_' + request.auth.uid; }
     match /clients/{id} {
-      allow read: if isTrainer() || (linked() && myClient() == id);
-      allow write: if isTrainer();
+      allow read: if isTrainer() || (linked() && myClient() == id) || (soloDoc(id) && resource.data.self == request.auth.uid);
+      allow create: if isTrainer() || (soloDoc(id)
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.resource.data.self == request.auth.uid && request.resource.data.solo == true);
+      allow update: if isTrainer() || (soloDoc(id) && resource.data.self == request.auth.uid
+        && request.resource.data.self == request.auth.uid && request.resource.data.solo == true);
+      allow delete: if isTrainer();
+    }
+    // v99: coaches nuevos que quieren usar Reps (lista de espera)
+    match /waitlist/{uid} {
+      allow read, delete: if isTrainer();
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
     }
     match /privnotes/{id} {
       allow read, write: if isTrainer();
