@@ -197,7 +197,8 @@ async function start() {
   };
   let current = null; const subs = new Set();
   A.onAuthStateChanged(auth, u => { current = u; subs.forEach(f => f(u)); });
-  await auth.authStateReady?.();
+  // v100: nunca esperar más de 5 s a que Firebase diga si hay sesión (en Chrome a veces no contesta)
+  await Promise.race([auth.authStateReady?.(), new Promise(r => setTimeout(r, 5000))]);
   const api = {
     configured: true, db, assets, push,
     auth: {
@@ -214,7 +215,7 @@ async function start() {
         try { const r = await A.signInWithPopup(auth, p); return A.GoogleAuthProvider.credentialFromResult(r)?.idToken || ""; }
         catch (e) { if (e?.code === "auth/popup-blocked" || e?.code === "auth/operation-not-supported-in-this-environment") { await A.signInWithRedirect(auth, p); return ""; } throw e; }
       },
-      redirectToken: async () => { try { const r = await A.getRedirectResult(auth); return r ? (A.GoogleAuthProvider.credentialFromResult(r)?.idToken || "") : ""; } catch (e) { return ""; } },
+      redirectToken: async () => { try { const r = await Promise.race([A.getRedirectResult(auth), new Promise(r => setTimeout(() => r(null), 5000))]); return r ? (A.GoogleAuthProvider.credentialFromResult(r)?.idToken || "") : ""; } catch (e) { return ""; } },
       withGoogleToken: async t => { const c = await A.signInWithCredential(auth, A.GoogleAuthProvider.credential(t)); if (c?.user) current = c.user; return c?.user || null; },
       // En iPhone el aviso de sesión puede llegar después: usamos el usuario que devuelve el inicio de sesión
       anon: async () => { const c = await A.signInAnonymously(auth); if (c?.user) current = c.user; return c; },
