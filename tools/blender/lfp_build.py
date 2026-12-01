@@ -13,7 +13,7 @@ def mat(name, col, rough, metal):
     b = m.node_tree.nodes['Principled BSDF']
     b.inputs['Base Color'].default_value = (*col, 1); b.inputs['Roughness'].default_value = rough; b.inputs['Metallic'].default_value = metal
     return m
-TITAN = mat('gris_titanio', (.30, .315, .33), .38, .7)    # gris Life Fitness
+TITAN = mat('gris_titanio', (.26, .27, .285), .5, .3)    # gris Life Fitness
 DARK = mat('gris_oscuro', (.05, .052, .056), .45, .5)
 CHROME = mat('cromo', (.92, .93, .95), .12, 1.0)
 UPH = mat('vinil_negro', (.018, .018, .02), .62, 0.0)
@@ -61,23 +61,19 @@ def plate_profile(part, m, pts, thick, x, rad=.03, bevel=.004):
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     return obj_from_bm(bm, part, m, Matrix.Translation(V(x, 0, 0)), bevel, 2)
 
-# --- placa de pies (.56 x .6 x .05); la cara de los pies mira a -z ---
-box('foot', TITAN, (.56, .60, .03), V(0, 0, .01), bevel=.008)
-box('foot', RUB, (.50, .54, .012), V(0, 0, -.009), bevel=.004)
-for i in range(13):
-    box('foot', DARK, (.46, .012, .006), V(0, -.24 + i * .04, -.017), bevel=.002, seg=1)
-box('foot', TITAN, (.56, .04, .05), V(0, -.31, 0), bevel=.008)      # talonera
+# --- placa de pies alta (.46 x .72), cojín negro en marco gris; la cara de los pies mira a -z ---
+box('foot', TITAN, (.46, .72, .03), V(0, 0, .012), bevel=.008)
+box('foot', UPH, (.40, .66, .03), V(0, 0, -.012), bevel=.012, seg=3)
 for sd in (-1, 1):
-    box('foot', TITAN, (.03, .60, .05), V(sd * .265, 0, 0), bevel=.006)
-box('foot', RED, (.12, .025, .004), V(0, .27, -.016), bevel=.002)
-
+    box('foot', TITAN, (.035, .72, .05), V(sd * .2125, 0, 0), bevel=.006)
+box('foot', TITAN, (.46, .035, .05), V(0, .3425, 0), bevel=.006)
+box('foot', TITAN, (.46, .035, .05), V(0, -.3425, 0), bevel=.006)
 # --- asiento (.42 x .07 x .4): cojín arriba, concha gris abajo ---
 box('seat', UPH, (.42, .055, .40), V(0, .008, 0), bevel=.022, seg=4)
-box('seat', TITAN, (.36, .018, .34), V(0, -.027, 0), bevel=.005)
+box('seat', DARK, (.36, .018, .34), V(0, -.027, 0), bevel=.005)
 # --- respaldo (.4 x .78 x .08): cojín al frente (+z), concha atrás ---
 box('back', UPH, (.40, .78, .06), V(0, 0, .01), bevel=.024, seg=4)
-box('back', TITAN, (.34, .72, .022), V(0, 0, -.03), bevel=.006)
-box('back', RED, (.006, .2, .004), V(0, .25, -.042), bevel=.001, seg=1)
+box('back', DARK, (.34, .72, .022), V(0, 0, -.03), bevel=.006)
 # --- placa lateral del carro (.03 x .24 x .46): perfil Life Fitness ---
 pts = [(-.10, -.23), (-.10, .23), (.03, .23), (.12, .08), (.12, -.05), (.02, -.20)]
 plate_profile('side', TITAN, pts, .022, 0, rad=.035)

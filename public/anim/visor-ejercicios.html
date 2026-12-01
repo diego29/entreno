@@ -986,18 +986,19 @@ loadGLB('lfp.glb',P=>{const sw=(m,part)=>{m.geometry=new THREE.BufferGeometry();
   sw(lf.foot,P.foot);sw(lf.seat,P.seat);sw(lf.back,P.back);
   lf.side.forEach((m,i)=>sw(m,i?P.side.clone():P.side));lf.sl.forEach((m,i)=>sw(m,i?P.slide.clone():P.slide));lf.hd.forEach((m,i)=>sw(m,i?P.grip.clone():P.grip));
   const env=envQ(),mm=(c,r,me,ei)=>{const m=new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:me});if(env){m.envMap=env;m.envMapIntensity=ei}return m};
-  const MTI=mm(0x5b6066,.5,.35,.2),MTD=mm(0x34373c,.45,.5,.5),MCH=mm(0xe6e9ed,.14,1,1);
+  const MTI=mm(0x666a70,.55,.25,.12),MTD=mm(0x34373c,.45,.5,.5),MCH=mm(0xe6e9ed,.14,1,1);
   EQ.lfp.traverse(o=>{if(!o.isMesh)return;if(o.material===MFR)o.material=MTI;else if(o.material===MLV)o.material=MTD;else if(o.material===M.bar)o.material=MCH});});
 function placeLF(){const P=lf.pool;P.reset();const F=LF.F,r=lfDir();
-  lf.foot.position.set(0,LF.ay+.06,F+.025);
-  [-1,1].forEach(sd=>P.BR(V(sd*.31,.03,F+.08),V(sd*.31,LF.ay+.36,F+.08),.06));P.BR(V(-.31,LF.ay+.36,F+.08),V(.31,LF.ay+.36,F+.08),.06);P.BR(V(-.31,LF.ay-.22,F+.08),V(.31,LF.ay-.22,F+.08),.05);
-  const tz=F+.36;lf.tower.position.set(0,.975,tz);lf.win.position.set(0,1.0,tz-.176);
-  lf.rods.forEach((m,i)=>m.position.set(i?.08:-.08,1.0,tz-.19));
+  lf.foot.position.set(0,LF.ay+.1,F+.025);   // v109: placa alta y angosta en marco gris (como Life Fitness / Hammer)
+  [-1,1].forEach(sd=>P.BR(V(sd*.27,.03,F+.08),V(sd*.27,LF.ay+.5,F+.08),.065));P.BR(V(-.27,LF.ay+.5,F+.08),V(.27,LF.ay+.5,F+.08),.065);P.BR(V(-.27,LF.ay-.27,F+.08),V(.27,LF.ay-.27,F+.08),.055);
+  const TX=-.66,tz=F-.02;lf.tower.position.set(TX,.975,tz);lf.win.position.set(TX,1.0,tz);   // v109: torre de placas al costado (lado izquierdo del usuario), no enfrente
+  P.BR(V(TX+.2,.03,tz),V(-.27,.03,tz),.075);P.BR(V(TX+.2,.03,tz+.1),V(-.27,.03,F+.08),.06);
+  lf.rods.forEach((m,i)=>m.position.set(TX,1.0,tz+(i?.08:-.08)));
   const a=lfRail(0).addScaledVector(r,-.55),b=lfRail(1).addScaledVector(r,.5);
   [-1,1].forEach((sd,i)=>{const A=a.clone().add(V(sd*.2,0,0)),Bq=b.clone().add(V(sd*.2,0,0));between(lf.rails[i],A,Bq);
     P.BR(V(sd*.2,.03,A.z),A,.07);P.BR(V(sd*.26,.03,Bq.z-.05),Bq.clone().add(V(sd*.06,.04,0)),.08)});
   P.BR(V(-.26,b.y+.04,b.z-.05),V(.26,b.y+.04,b.z-.05),.08);
-  P.BR(V(0,.03,F+.5),V(0,.03,b.z-.1),.09);P.BR(V(-.34,.03,F+.3),V(.34,.03,F+.3),.08);P.BR(V(-.34,.03,b.z-.05),V(.34,.03,b.z-.05),.08);
+  P.BR(V(0,.03,F+.12),V(0,.03,b.z-.1),.09);P.BR(V(-.34,.03,F+.12),V(.34,.03,F+.12),.08);P.BR(V(-.34,.03,b.z-.05),V(.34,.03,b.z-.05),.08);
   P.BR(V(-.2,.03,a.z),V(.2,.03,a.z),.06);P.done()}
 function lfAfter(p,hf){const r=lfDir(),c=hf?hf(p).add(V(0,-.34,.02)):lfRail(p),m=C.met,Sy=C.rest.RightArm.p.y,Hy=C.rest.Hips.p.y,Hz=C.rest.Hips.p.z,L=v=>G.localToWorld(v),hw=L(C.rest.Hips.p.clone());
   lf.back.position.copy(L(V(0,(Hy+Sy)/2+.03,m.backZ-.045)));lf.back.quaternion.copy(G.quaternion);
@@ -1007,9 +1008,9 @@ function lfAfter(p,hf){const r=lfDir(),c=hf?hf(p).add(V(0,-.34,.02)):lfRail(p),m
     lf.sl[i].position.copy(c.clone().add(V(sd*.2,0,0)));lf.sl[i].rotation.set(LF.th,0,0);
     const g=hw.clone().add(V(sd*.3,0,.12));lf.hd[i].position.copy(g);lf.hd[i].rotation.set(Math.PI/2,0,0);M2.BR(g.clone().add(V(0,0,-.07)),c.clone().add(V(sd*.24,.12,-.05)),.04)});
   M2.BR(gB.clone().add(V(0,-.13,0)),c.clone().add(V(0,.05,0)),.08);M2.BR(L(V(0,Hy+.1,m.backZ-.1)),c.clone().add(V(0,.08,-.15)),.07);M2.BR(c.clone().add(V(-.24,.075,0)),c.clone().add(V(.24,.075,0)),.06);M2.done();
-  const lift=Math.max(0,c.distanceTo(lfRail(0)))*.9,tz=LF.F+.36;
-  lf.stack.forEach((s,i)=>s.position.set(0,.4+i*.031+(i>=12?lift:0),tz-.19));
-  between(lf.cab,c.clone().add(V(0,-.05,.2)),V(0,.15,tz-.17))}
+  const lift=Math.max(0,c.distanceTo(lfRail(0)))*.9,TX=-.66,tz=LF.F-.02;
+  lf.stack.forEach((s,i)=>s.position.set(TX,.4+i*.031+(i>=12?lift:0),tz));
+  between(lf.cab,c.clone().add(V(-.2,-.05,.2)),V(TX+.2,.15,tz))}
 
 Object.assign(EX,{
   'sentadilla-smith':{nombre:'Sentadilla en Smith',grupo:'Pierna',equip:'sq',show:['smith','barbell'],musc:{cuadriceps:1,gluteo:.7,aductores:.45},
@@ -2078,7 +2079,7 @@ let exId='press-pecho-maquina',ex=EX[exId];
 const TWU={
   lmach:{o:()=>lm,hide:['panel'],face:[0,-1],up:p=>.16*p},
   lat:{o:()=>lt,hide:['panel'],face:[0,-1],up:p=>.3*p},
-  lfp:{o:()=>lf,hide:['win','rods'],face:[0,-1]},
+  lfp:{o:()=>lf,hide:['win','rods'],face:[1,0]},
   lext:{o:()=>le,hide:['win'],face:[1,0]},
   scurl:{o:()=>sc,hide:['win'],face:[1,0]},
   prea:{o:()=>pr,hide:['win'],face:[0,-1],up:p=>.15*p}};
