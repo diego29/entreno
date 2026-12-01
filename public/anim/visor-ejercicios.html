@@ -981,6 +981,13 @@ const lf={pool:barPool(EQ.lfp,24),mv:barPool(EQ.lfp,10,MLV),foot:mk(B(.56,.6,.05
   stack:[...Array(16)].map(()=>mk(B(.26,.028,.05),M.plate,EQ.lfp)),rods:[0,1].map(()=>mk(CY(.01,1.3,8),M.bar,EQ.lfp)),rails:[0,1].map(()=>mk(CY(.032,1),M.bar,EQ.lfp)),
   seat:mk(B(.42,.07,.4),MP,EQ.lfp),back:mk(B(.4,.78,.08),MP,EQ.lfp),side:[0,1].map(()=>mk(B(.03,.24,.46),MFR,EQ.lfp)),sl:[0,1].map(()=>mk(B(.09,.09,.16),M.dark,EQ.lfp)),
   hd:[0,1].map(()=>mk(CY(.02,.14),MP,EQ.lfp)),cab:mk(CY(.004,1,8),M.bar,EQ.lfp)};
+/* v108: piezas detalladas de la prensa horizontal (Blender, lfp.glb) sobre las cajas que el código sigue moviendo; marco gris titanio y cromo con reflejos */
+loadGLB('lfp.glb',P=>{const sw=(m,part)=>{m.geometry=new THREE.BufferGeometry();m.add(part)};
+  sw(lf.foot,P.foot);sw(lf.seat,P.seat);sw(lf.back,P.back);
+  lf.side.forEach((m,i)=>sw(m,i?P.side.clone():P.side));lf.sl.forEach((m,i)=>sw(m,i?P.slide.clone():P.slide));lf.hd.forEach((m,i)=>sw(m,i?P.grip.clone():P.grip));
+  const env=envQ(),mm=(c,r,me,ei)=>{const m=new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:me});if(env){m.envMap=env;m.envMapIntensity=ei}return m};
+  const MTI=mm(0x5b6066,.5,.35,.2),MTD=mm(0x34373c,.45,.5,.5),MCH=mm(0xe6e9ed,.14,1,1);
+  EQ.lfp.traverse(o=>{if(!o.isMesh)return;if(o.material===MFR)o.material=MTI;else if(o.material===MLV)o.material=MTD;else if(o.material===M.bar)o.material=MCH});});
 function placeLF(){const P=lf.pool;P.reset();const F=LF.F,r=lfDir();
   lf.foot.position.set(0,LF.ay+.06,F+.025);
   [-1,1].forEach(sd=>P.BR(V(sd*.31,.03,F+.08),V(sd*.31,LF.ay+.36,F+.08),.06));P.BR(V(-.31,LF.ay+.36,F+.08),V(.31,LF.ay+.36,F+.08),.06);P.BR(V(-.31,LF.ay-.22,F+.08),V(.31,LF.ay-.22,F+.08),.05);
