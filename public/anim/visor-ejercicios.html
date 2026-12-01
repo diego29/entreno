@@ -1064,19 +1064,24 @@ EQ.lext=new THREE.Group();scene.add(EQ.lext);
 const le={pool:barPool(EQ.lext,22),mv:barPool(EQ.lext,6,MLV),seat:mk(B(.42,.08,.5),MP,EQ.lext),back:mk(B(.4,.62,.08),MP,EQ.lext),hub:mk(CY(.045,.09,24),M.red,EQ.lext),
   cam:mk(CY(.15,.03,40),MFR,EQ.lext),roll:mk(CY(.055,.42,24),MP,EQ.lext),tower:mk(B(.36,1.55,.3),MFR,EQ.lext),win:mk(B(.01,1.1,.2),M.dark,EQ.lext),
   stack:[...Array(14)].map(()=>mk(B(.05,.028,.22),M.plate,EQ.lext)),hd:[0,1].map(()=>mk(CY(.02,.13),MP,EQ.lext))};
+/* v110: extensión de cuádriceps Life Fitness Pro2 (lext.glb): cojines, rodillo, leva en gota y eje; marco champaña */
+loadGLB('lext.glb',P=>{const sw=(m,part)=>{m.geometry=new THREE.BufferGeometry();m.add(part)};
+  sw(le.seat,P.seat);sw(le.back,P.back);sw(le.roll,P.roll);sw(le.cam,P.cam);sw(le.hub,P.hub);le.hd.forEach((m,i)=>sw(m,i?P.grip.clone():P.grip));
+  const env=envQ(),MCP=new THREE.MeshStandardMaterial({color:0xc4bba8,roughness:.5,metalness:.3});if(env){MCP.envMap=env;MCP.envMapIntensity=.15}
+  EQ.lext.traverse(o=>{if(o.isMesh&&(o.material===MFR||o.material===MLV))o.material=MCP});le.tower.material=MCP});
 const leKnee=sd=>{const s=sd>0?'Left':'Right',J=jointW(s);return J.add(V(0,-.01,C.L.thigh*.99))};
 const leAng=p=>(-4+80*p)*D2R;                                                         // 0° = espinilla vertical; arriba casi extendida
 const LEX=-.3;                                                                        // palanca del lado derecho del usuario
 function placeLE(){const P=le.pool;P.reset();const kR=leKnee(-1),J=jointW('Right'),m=C.met,Hy=C.rest.Hips.p.y,Sy=C.rest.RightArm.p.y,L=v=>G.localToWorld(v);
   const st=ex.body.seat,z0=J.z-.14,z1=kR.z-.1;le.seat.position.set(0,st-.04,(z0+z1)/2);le.seat.scale.z=(z1-z0)/.5;   // termina antes de la rodilla
   le.back.position.copy(L(V(0,(Hy+Sy)/2,m.backZ-.045)));le.back.quaternion.copy(G.quaternion);
-  const bk=L(V(0,Hy+.1,m.backZ-.1)),tz=J.z-.05,tx=-.62;
+  const bk=L(V(0,Hy+.1,m.backZ-.1)),tz=J.z-.05,tx=.62;   // v110: torre del lado izquierdo del usuario (detrás del asiento visto desde la palanca), como Life Fitness Pro2
   P.BR(V(0,.03,J.z),V(0,st-.08,J.z),.08);P.BR(V(0,st-.08,bk.z),bk,.07);P.BR(V(0,st-.08,bk.z),V(0,st-.08,kR.z-.22),.07);
   P.BR(V(-.3,.03,kR.z+.28),V(.3,.03,kR.z+.28),.07);P.BR(V(-.3,.03,bk.z-.05),V(.3,.03,bk.z-.05),.07);P.BR(V(0,.03,bk.z-.05),V(0,.03,kR.z+.28),.08);
   P.BR(V(tx,.03,tz-.3),V(tx,.03,tz+.3),.07);P.BR(V(tx,.03,tz),V(0,.03,tz),.07);
-  le.tower.position.set(tx,.8,tz);le.win.position.set(tx+.181,.85,tz);le.stack.forEach((b,i)=>b.position.set(tx+.19,.3+i*.031,tz));
+  le.tower.position.set(tx,.8,tz);le.win.position.set(tx-.181,.85,tz);le.stack.forEach((b,i)=>b.position.set(tx-.19,.3+i*.031,tz));
   le.hub.position.set(LEX,kR.y,kR.z);le.hub.rotation.set(0,0,Math.PI/2);le.cam.position.set(LEX-.06,kR.y,kR.z);le.cam.rotation.set(0,0,Math.PI/2);
-  P.BR(V(LEX-.04,kR.y-.02,kR.z),V(tx+.12,kR.y+.25,tz+.1),.06);P.BR(V(LEX-.04,kR.y,kR.z),V(LEX-.04,st-.12,kR.z-.22),.06);P.BR(V(LEX-.04,st-.12,kR.z-.22),V(0,st-.12,kR.z-.22),.06);
+  P.BR(V(LEX-.04,kR.y-.04,kR.z),V(LEX-.04,.03,kR.z+.12),.065);P.BR(V(-.3,.03,kR.z+.12),V(.3,.03,kR.z+.12),.065);P.BR(V(LEX-.04,kR.y,kR.z),V(LEX-.04,st-.12,kR.z-.22),.06);P.BR(V(LEX-.04,st-.12,kR.z-.22),V(0,st-.12,kR.z-.22),.06);
   [-1,1].forEach((sd,i)=>{const g=sideGrip(sd,-.02);le.hd[i].position.copy(g);le.hd[i].rotation.set(Math.PI/2,0,0);P.BR(g.clone().add(V(0,-.02,-.07)),V(sd*.24,st-.08,g.z-.07),.04)});
   P.done();LEX0=kR}
 let LEX0=null;
@@ -1164,7 +1169,7 @@ let LFC_T0=0;
 Object.assign(EX,{
   'extension-cuadriceps':{nombre:'Extensión de cuádriceps en máquina',grupo:'Pierna',equip:'lext',show:['lext'],musc:{cuadriceps:1},
     body:{rx:-16,seat:.5},leg:(sd,p)=>{const a=leAng(p),k=leKnee(sd);return{ankle:k.addScaledVector(V(0,-Math.cos(a),Math.sin(a)),C.L.shin*.99),floor:'abs',pole:V(0,1,.15),fwd:V(sd*.12,Math.sin(a),Math.cos(a)),up:V(0,Math.cos(a),-Math.sin(a))}},
-    arm:SEAT_ARM,hand:(s,sd)=>handAt(sideGrip(sd,-.02)),clear:.03,place:placeLE,after:p=>leAfter(p),cam:{t:V(0,.7,.2),yaw:1.2,pitch:.18,dist:3.6}},
+    arm:SEAT_ARM,hand:(s,sd)=>handAt(sideGrip(sd,-.02)),clear:.03,place:placeLE,after:p=>leAfter(p),cam:{t:V(0,.7,.2),yaw:-1.05,pitch:.18,dist:3.6}},
   'aductores-maquina':{nombre:'Aductores en máquina (hacia adentro)',grupo:'Pierna',equip:'hipm',show:['hipm'],musc:{aductores:1},hip:{a0:40,a1:10,out:false},
     body:{rx:-14,seat:.5},leg:hmLeg,arm:SEAT_ARM,hand:(s,sd)=>handAt(sideGrip(sd,-.04)),clear:.03,place:placeHM,after:p=>hmAfter(p),cam:{t:V(0,.7,.25),yaw:.35,pitch:.35,dist:3.6}},
   'abductores-maquina':{nombre:'Abductores en máquina (hacia afuera)',grupo:'Pierna',equip:'hipm',show:['hipm'],musc:{gluteoMed:1,gluteo:.4},hip:{a0:4,a1:38,out:true},
@@ -2080,7 +2085,7 @@ const TWU={
   lmach:{o:()=>lm,hide:['panel'],face:[0,-1],up:p=>.16*p},
   lat:{o:()=>lt,hide:['panel'],face:[0,-1],up:p=>.3*p},
   lfp:{o:()=>lf,hide:['win','rods'],face:[1,0]},
-  lext:{o:()=>le,hide:['win'],face:[1,0]},
+  lext:{o:()=>le,hide:['win'],face:[-1,0]},
   scurl:{o:()=>sc,hide:['win'],face:[1,0]},
   prea:{o:()=>pr,hide:['win'],face:[0,-1],up:p=>.15*p}};
 let TWA=[];
