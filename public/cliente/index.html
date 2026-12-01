@@ -1698,9 +1698,9 @@ function coachLogin(err){const RN=window.RepsNative;
   gate(`<div class="eyebrow">Reps · Entrenador</div><h1>Entrar con Google</h1><p class="muted" style="margin:0">${RN?"Se abre Chrome para que elijas tu cuenta de Google y luego regresas aquí.":"Usa la misma cuenta de Google de Tempo."}</p>
     ${err?`<div style="color:var(--accent);font-weight:600;font-size:14px">${esc(err)}</div>`:""}
     <button class="go" id="coach-google">Entrar con Google</button><button class="btn ghost" id="coach-back" style="align-self:center">Volver</button>`)}
-async function coachGoogle(){const RN=window.RepsNative,b=$("#coach-google");
+async function coachGoogle(){const RN=window.RepsNative,b=$("#coach-google");if(!b?.dataset.intent)setIntent("");
   if(RN){RN.openLogin(location.origin+"/entrar/?app=reps");if(b)b.textContent="Abriendo Chrome…";setTimeout(()=>{const x=$("#coach-google");if(x)x.textContent="Entrar con Google"},4000);return}
-  try{history.replaceState(history.state,"",location.pathname+"?coach=1");if(b){b.disabled=true;b.textContent="Abriendo Google…"}await FB.auth.google();if(FB.auth.user&&!FB.auth.user.isAnonymous)await coachEnter()}
+  try{history.replaceState(history.state,"",location.pathname+(getIntent()?"?nuevo=1":"?coach=1"));if(b){b.disabled=true;b.textContent="Abriendo Google…"}await FB.auth.google();if(FB.auth.user&&!FB.auth.user.isAnonymous)await coachEnter()}
   catch(e){coachLogin(e?.code==="auth/popup-closed-by-user"?"Cerraste la ventana de Google antes de terminar.":"No se pudo entrar ("+(e?.code||"error")+").")}}
 /* v95: cerrar sesión (cambiar de cuenta o entrar como entrenador). Las series ya guardadas siguen en la base. */
 async function signOutReps(){
@@ -1712,7 +1712,7 @@ function newCodeC(){const A="ABCDEFGHJKMNPQRSTUVWXYZ23456789";let s="";crypto.ge
 async function coachEnter(){const u=FB.auth.user;
   gate(`<div class="eyebrow">Reps · Entrenador</div><h1>Un momento…</h1><p class="muted" style="margin:0">Preparando tu entreno.</p>`);
   try{const t=await FB.db.doc("meta/trainer").get();
-    if(!t||t.uid!==u.uid){try{await FB.auth.out()}catch(e){}return coachLogin("Esa cuenta de Google no es la del entrenador. Si eres cliente, toca «Volver».")}
+    if(!t||t.uid!==u.uid)return notTrainer(u);
     const link=await FB.db.doc("links/"+u.uid).get().catch(()=>null);let id=link?.clientId||"",c=id?await FB.db.doc("clients/"+id).get().catch(()=>null):null;
     if(!c){const p=await FB.db.doc("meta/profile").get().catch(()=>null);id="c"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
       c={name:p?.name||u.displayName||"Yo",goal:"",note:"",anim:"hombre",age:"",code:newCodeC(),routine:{},createdAt:Date.now(),self:u.uid};
@@ -1725,17 +1725,19 @@ async function coachEnter(){const u=FB.auth.user;
    Barra: Hoy · Clientes · En vivo · Más. "Hoy" es tu entreno (Reps tal cual); "Clientes" es la cuadrícula de tus clientes;
    las pantallas de detalle (rutina de un cliente, en vivo, rutinas, biblioteca, progreso) son el panel de siempre, cargado
    una sola vez dentro de la app y escondido/mostrado al instante (sin recargar ni cambiar de página). */
-let COACH=false,CF=null,CL={},LV={},SW={},coachSubs=false;
+let COACH=false,CF=null,CL={},LV={},SW={},WAIT=[],coachSubs=false;
 const CTABS=[["hoy","Hoy",'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>'],["clientes","Clientes",'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.5 3.3-5.5 6.5-5.5s5.9 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c2 .6 3.3 2.6 3.5 5.5"/>'],
   ["vivo","En vivo",'<circle cx="12" cy="12" r="3"/><path d="M6.3 6.3a8 8 0 0 0 0 11.4M17.7 6.3a8 8 0 0 1 0 11.4"/>'],["mas","Más",'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>']];
-function setupCoach(){const u=FB?.auth?.user;if(!u||u.isAnonymous||COACH)return;COACH=true;document.documentElement.classList.add("coach");
+async function setupCoach(){const u=FB?.auth?.user;if(!u||u.isAnonymous||COACH)return;
+  try{const t=await FB.db.doc("meta/trainer").get();if(!t||t.uid!==u.uid)return}catch(e){return}if(COACH)return;COACH=true;document.documentElement.classList.add("coach");
   const nav=document.querySelector(".tabs > div");if(nav){nav.querySelectorAll(".tab").forEach(t=>t.remove());
     CTABS.forEach(([k,l,ic])=>{const b=document.createElement("button");b.className="tab"+(k===S.tab?" on":"");b.dataset.tab=k;
       b.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ic}</svg>${l}`;nav.appendChild(b)});
     document.querySelector(".tabs").classList.add("many")}
   coachData();setTimeout(coachFrame,2500)}
 function coachData(){if(coachSubs)return;coachSubs=true;const db=FB.db;
-  db.collection("clients").onSnapshot(sn=>{CL={};sn.docs.forEach(d=>CL[d.id]={id:d.id,...d.data()});coachRedraw()},()=>{});
+  db.collection("clients").onSnapshot(sn=>{CL={};sn.docs.forEach(d=>{const x=d.data();if(!x?.solo)CL[d.id]={id:d.id,...x}});coachRedraw()},()=>{});
+  db.collection("waitlist").onSnapshot(sn=>{WAIT=sn.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.at||0)-(a.at||0));if(S.tab==="mas"&&!CF&&!pOpen())render()},()=>{});
   db.collection("live").onSnapshot(sn=>{LV={};sn.docs.forEach(d=>{const x=d.data();if(x&&x.startedAt&&x.exercises)LV[x.clientId||d.id]=x});coachRedraw()},()=>{});
   DAYS.forEach((_,i)=>{const d=new Date(monday);d.setDate(monday.getDate()+i);const date=iso(d);
     db.query("sessions","date",date).onSnapshot(sn=>{SW[date]=sn.docs.map(x=>x.data());coachRedraw()},()=>{})})}
@@ -1779,6 +1781,7 @@ function viewMas(){const it=(attr,ic,t,s)=>`<button class="mrow" ${attr}><span c
     ${it('data-cgo="biblioteca"','<path d="M2 12h3M19 12h3M5 8v8M19 8v8M8 6v12M16 6v12M8 12h8"/>',"Biblioteca","Ejercicios, fotos y 3D")}
     ${it('data-cgo="progreso"','<path d="M3 20h18M5 16l4-5 4 3 6-8"/>',"Progreso de clientes","Gráficas por cliente y ejercicio")}
     ${it('data-cgo="settings"','<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',"Ajustes del panel","Tu nombre, teléfono y avisos")}</div>
+    ${WAIT.length?`<div class="eyebrow" style="margin:18px 0 8px">Coaches en espera · ${WAIT.length}</div><div class="card mlist">${WAIT.map(w=>`<a class="mrow" style="text-decoration:none;color:inherit" ${w.phone?`href="https://wa.me/${esc(String(w.phone).replace(/\D/g,""))}" target="_blank"`:w.email?`href="mailto:${esc(w.email)}"`:""}><span class="grow"><b>${esc(w.name||"Coach")}</b><small>${esc([w.clients?w.clients+" clientes":"",w.phone||w.email||""].filter(Boolean).join(" · "))}</small></span>${w.phone||w.email?'<span class="mch">›</span>':""}</a>`).join("")}</div>`:""}
     <div class="card mlist" style="margin-top:18px">${it('id="profile"','<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/>',"Perfil y avisos","Tema, letra grande y cerrar sesión")}</div>`}
 document.addEventListener("click",e=>{
   const ccl=e.target.closest("[data-cli]");if(ccl){coachGo({tab:"clientes",clientId:ccl.dataset.cli,cf:"cliente"});return}
@@ -1794,7 +1797,7 @@ async function boot(){
   if(!FB.configured&&FB.error){gate(`<h1>Sin conexión</h1><p class="muted" style="margin:0">Necesitas internet para abrir la app la primera vez.</p><button class="go" onclick="location.reload()">Reintentar</button>`);return}
   if(!FB.configured){gate(`<h1>Falta configurar</h1><p class="muted" style="margin:0">La app todavía no está conectada. Avísale a tu entrenador.</p>`);return}
   {const t=takeLogin();if(t)return googleLogin(t)}   // v94: regresó de Chrome con el inicio de sesión de Google
-  if(params.get("coach")){const u=FB.auth.user;if(u&&!u.isAnonymous)return coachEnter();return coachLogin()}
+  if(params.get("coach")||params.get("nuevo")){const u=FB.auth.user;if(u&&!u.isAnonymous)return coachEnter();return params.get("nuevo")?newUser():coachLogin()}
   let saved={};try{saved=JSON.parse(localStorage.getItem("mi-entreno")||"{}")}catch(e){}
   CID=params.get("id")||saved.clientId||null;
   if(!CID){welcome();return}
@@ -1814,8 +1817,99 @@ function welcome(){document.querySelector(".tabs").hidden=true;
     ${o("w-code",WI.codigo,"Tengo un código","Me lo mandó mi entrenador",true)}
     ${o("w-coach",WI.coach,"Soy coach","Ya tengo cuenta")}</div>`}
 const WBACK=`<button class="btn ghost wback" id="w-back"><span style="font-size:20px;line-height:1">‹</span> Inicio</button>`;
-function newUser(){gate(`${WBACK}<div class="eyebrow">Reps</div><h1>Muy pronto</h1><p class="muted" style="margin:0">Aquí vas a poder crear tu cuenta y registrar tus entrenamientos sin entrenador.</p>
-    <p class="muted" style="margin:0">Por ahora, pídele tu código a tu entrenador.</p><button class="go" id="w-tocode">Tengo un código</button>`)}
+function getIntent(){try{return localStorage.getItem("reps-signup")||""}catch(e){return""}}
+function setIntent(v){try{v?localStorage.setItem("reps-signup",v):localStorage.removeItem("reps-signup")}catch(e){}}
+function newUser(){setIntent("");const o=(id,ic,t,sub)=>`<button class="wopt" id="${id}"><span class="wi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ic}</svg></span><span><b>${t}</b><small>${sub}</small></span><span class="mch">›</span></button>`;
+  gate(`${WBACK}<div class="eyebrow">Soy nuevo</div><h1>¿Cómo vas a usar Reps?</h1>
+    ${o("n-solo",'<path d="M6.5 6.5h11M6.5 17.5h11M4 9v6M20 9v6M2 11v2M22 11v2M6.5 6.5v11M17.5 6.5v11"/>',"Entreno solo","Arma mi rutina y registra mis series")}
+    ${o("n-coach",WI.coach,"Soy coach","Quiero darle Reps a mis clientes")}`)}
+function signupGoogle(intent){setIntent(intent);const solo=intent==="solo";
+  gate(`<button class="btn ghost wback" id="w-new2"><span style="font-size:20px;line-height:1">‹</span> Atrás</button><div class="eyebrow">${solo?"Entreno solo":"Coach nuevo"}</div><h1>Crea tu cuenta</h1>
+    <p class="muted" style="margin:0">${solo?"Con tu cuenta de Google guardamos tu rutina y tu progreso.":"Con tu cuenta de Google te apartamos un lugar."}</p>
+    <button class="go" id="coach-google" data-intent="1">Continuar con Google</button>`)}
+/* Después de Google, si la cuenta no es la del entrenador */
+async function notTrainer(u){const intent=getIntent();
+  try{const ln=await FB.db.doc("links/"+u.uid).get().catch(()=>null);
+    if(ln?.clientId){setIntent("");try{localStorage.setItem("mi-entreno",JSON.stringify({clientId:ln.clientId}))}catch(e){}return location.replace(location.pathname+"?id="+encodeURIComponent(ln.clientId))}
+    if(intent==="solo")return quiz(u);
+    if(intent==="coach"){const w=await FB.db.doc("waitlist/"+u.uid).get().catch(()=>null);return w?waitDone():waitForm(u)}
+  }catch(e){}
+  try{await FB.auth.out()}catch(e){}
+  gate(`${WBACK}<div class="eyebrow">Reps</div><h1>No encontré tu cuenta</h1><p class="muted" style="margin:0">Esa cuenta de Google todavía no está en Reps.</p>
+    <button class="go" id="w-new">Soy nuevo</button><button class="btn ghost" id="w-code" style="align-self:center">Tengo un código</button>`)}
+/* Cuestionario corto → semana armada con la biblioteca */
+let QZ={};
+const QSTEPS=[
+  ["dias","¿Cuántos días a la semana?","",[["2","2 días"],["3","3 días"],["4","4 días"],["5","5 días"]]],
+  ["meta","¿Qué buscas?","",[["musculo","Ganar músculo"],["grasa","Bajar grasa"],["salud","Fuerza y salud"]]],
+  ["nivel","¿Cómo vas?","",[["nuevo","Empezando","Nunca o casi nunca he entrenado"],["base","Ya entreno","Conozco las máquinas"]]],
+  ["edad","¿Qué edad tienes?","Ajusta cómo sube tu peso.",[["30","Menos de 40"],["45","40 a 49"],["55","50 o más"]]],
+  ["anim","Tu animación","Quién hace los ejercicios en pantalla.",[["hombre","Hombre"],["mujer","Mujer"]]]];
+function quiz(u){QZ={uid:u.uid,name:(u.displayName||"").trim(),step:-1};quizStep()}
+function quizStep(){const i=QZ.step,dots=`<div style="display:flex;gap:5px">${[-1,...QSTEPS.keys()].map(k=>`<i style="height:4px;flex:1;border-radius:2px;background:${k<=i?"var(--accent)":"var(--line)"}"></i>`).join("")}</div>`;
+  const back=`<button class="btn ghost wback" id="qz-back"><span style="font-size:20px;line-height:1">‹</span> Atrás</button>`;
+  if(i<0)return gate(`${dots}<div class="eyebrow">Tu rutina</div><h1>¿Cómo te llamas?</h1>
+    <input class="inp" id="qz-name" autocomplete="name" autocapitalize="words" value="${esc(QZ.name)}" placeholder="Tu nombre"><button class="go" id="qz-next">Siguiente</button>`);
+  const [k,t,sub,ops]=QSTEPS[i];
+  gate(`${back}${dots}<h1>${t}</h1>${sub?`<p class="muted" style="margin:0">${sub}</p>`:""}
+    ${ops.map(([v,l,d])=>`<button class="wopt${QZ[k]===v?" main":""}" data-qz="${k}" data-v="${v}"><span><b>${l}</b>${d?`<small>${d}</small>`:""}</span></button>`).join("")}`)}
+document.addEventListener("click",e=>{
+  if(e.target.closest("#n-solo"))return signupGoogle("solo");
+  if(e.target.closest("#n-coach"))return signupGoogle("coach");
+  if(e.target.closest("#w-new2"))return newUser();
+  if(e.target.closest("#qz-next")){const n=($("#qz-name")?.value||"").trim();if(!n){$("#qz-name").classList.add("need");return}QZ.name=n;QZ.step=0;return quizStep()}
+  if(e.target.closest("#qz-back")){QZ.step--;return quizStep()}
+  const q=e.target.closest("[data-qz]");if(q){QZ[q.dataset.qz]=q.dataset.v;q.classList.add("main");
+    setTimeout(()=>{QZ.step++;QZ.step>=QSTEPS.length?buildSolo():quizStep()},140)}});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="qz-name")$("#qz-next")?.click()});
+/* Plantillas por número de días: cada día es una lista de patrones de movimiento (los mismos de la biblioteca) */
+const SPLITS={
+  2:[["Cuerpo completo A",["sentadilla","empuje_h","remo","bisagra","hombro_lat","core_estab"]],["Cuerpo completo B",["prensa|sentadilla","jalon_v","empuje_v","curl_fem","flex_codo","core_flex"]]],
+  3:[["Cuerpo completo A",["sentadilla","empuje_h","remo","curl_fem","hombro_lat","core_estab"]],["Cuerpo completo B",["bisagra","jalon_v","empuje_v","zancada","ext_codo","core_flex"]],["Cuerpo completo C",["sentadilla","empuje_h","jalon_v","ext_cadera","flex_codo","pantorrilla"]]],
+  4:[["Superior A",["empuje_h","remo","empuje_v","jalon_v","hombro_lat","ext_codo"]],["Inferior A",["sentadilla","curl_fem","zancada","ext_rodilla","pantorrilla","core_estab"]],["Superior B",["jalon_v","empuje_h","remo","hombro_post","flex_codo","apertura|hombro_lat"]],["Inferior B",["bisagra","sentadilla","ext_cadera","abd_cadera","pantorrilla","core_flex"]]],
+  5:[["Empuje",["empuje_h","empuje_v","apertura|empuje_h","hombro_lat","ext_codo","core_estab"]],["Jalón",["jalon_v","remo","remo","hombro_post","flex_codo","core_flex"]],["Pierna A",["sentadilla","sentadilla","zancada","ext_rodilla","pantorrilla","core_estab"]],["Superior",["empuje_h","jalon_v","empuje_v","remo","hombro_lat","flex_codo"]],["Pierna B",["bisagra","ext_cadera","curl_fem","abd_cadera","zancada","pantorrilla"]]]};
+const SDAYS={2:["lun","jue"],3:["lun","mie","vie"],4:["lun","mar","jue","vie"],5:["lun","mar","mie","jue","vie"]};
+const SDOSE={musculo:{reps:"8-12",rest:"90"},grasa:{reps:"12-15",rest:"60"},salud:{reps:"10-12",rest:"75"}};
+const ISOL=/hombro_lat|hombro_post|ext_codo|flex_codo|pantorrilla|core|apertura|abd_cadera|ext_rodilla|curl_fem/;
+function libOnce(){return new Promise(r=>{let un=null,done=false;const fin=v=>{if(done)return;done=true;try{un&&un()}catch(e){}r(v)};
+  un=FB.db.collection("library").onSnapshot(sn=>{const o={};sn.docs.forEach(d=>o[d.id]={id:d.id,...d.data()});if(Object.keys(o).length)fin(o)},()=>fin({}));setTimeout(()=>fin({}),12000)})}
+function makeWeek(lib,qz){const all=Object.values(lib),nuevo=qz.nivel==="nuevo",dose=SDOSE[qz.meta]||SDOSE.salud,used=new Set(),week={};
+  const machine=x=>/m[aá]quina|polea|prensa|smith|hack|jal[oó]n/i.test(x.name||"");
+  const pick=pats=>{for(const pat of pats.split("|")){const o=all.filter(x=>x.pattern===pat);if(!o.length)continue;
+    o.sort((a,b)=>(used.has(a.id)-used.has(b.id))||(nuevo?(machine(b)-machine(a)):0)||(a.name||"").localeCompare(b.name||""));return o[0]}return null};
+  const n=+qz.dias||3;(SPLITS[n]||SPLITS[3]).forEach(([title,pats],di)=>{const ex=[];
+    pats.slice(0,nuevo?5:6).forEach(pt=>{const L=pick(pt);if(!L)return;used.add(L.id);const iso=ISOL.test(L.pattern||"");
+      ex.push({name:L.name,pattern:L.pattern||"",libId:L.id,sets:nuevo?(iso?"2":"3"):(iso?"3":"4"),reps:/core_estab/.test(L.pattern)?(L.reps||"30"):dose.reps,rest:iso?String(Math.min(+dose.rest,60)):dose.rest,
+        weight:"",unit:"lb",media:L.media||"",notes:L.notes||"",...(L.img?{img:L.img}:{}),load:L.load||"",bar:L.bar??"",equip:L.equip||"",uni:!!L.uni,barType:L.barType||"",ss:false})});
+    if(ex.length)week[SDAYS[n][di]]={title,exercises:ex}});
+  return week}
+async function buildSolo(){gate(`<div class="eyebrow">Tu rutina</div><h1>Armando tu semana…</h1><p class="muted" style="margin:0">Un momento.</p>`);
+  const u=FB.auth.user;if(!u||u.isAnonymous)return newUser();const id="s_"+u.uid,code=newCodeC();
+  const goal={musculo:"Ganar músculo",grasa:"Bajar grasa",salud:"Fuerza y salud"}[QZ.meta]||"";
+  try{await FB.db.doc("clients/"+id).set({name:QZ.name,goal,note:"",anim:QZ.anim||"hombre",age:QZ.edad||"",code,routine:{},createdAt:Date.now(),self:u.uid,solo:true,
+      quiz:{dias:QZ.dias,meta:QZ.meta,nivel:QZ.nivel,edad:QZ.edad},email:u.email||""},{confirm:true});
+    await FB.db.doc("links/"+u.uid).set({clientId:id,code,at:Date.now()},{confirm:true});
+    const week=makeWeek(await libOnce(),QZ);
+    await FB.db.doc("clients/"+id).update({routine:week},{confirm:true});
+    setIntent("");try{localStorage.setItem("mi-entreno",JSON.stringify({clientId:id}))}catch(e){}
+    location.replace(location.pathname+"?id="+encodeURIComponent(id))}
+  catch(e){gate(`<h1>No se pudo crear</h1><p class="muted" style="margin:0">Revisa tu internet e intenta otra vez.<br><small>${esc(e?.code||e?.message||"")}</small></p><button class="go" id="qz-retry">Reintentar</button>`)}}
+document.addEventListener("click",e=>{if(e.target.closest("#qz-retry"))buildSolo()});
+/* Coach nuevo: por ahora lista de espera (la base todavía es de un solo entrenador) */
+function waitForm(u){gate(`<div class="eyebrow">Coach nuevo</div><h1>Te apartamos un lugar</h1><p class="muted" style="margin:0">Estamos abriendo Reps para más coaches. Déjanos tus datos y te escribimos.</p>
+    <input class="inp" id="wl-name" autocomplete="name" value="${esc(u.displayName||"")}" placeholder="Tu nombre">
+    <input class="inp" id="wl-phone" inputmode="tel" autocomplete="tel" placeholder="WhatsApp">
+    <input class="inp" id="wl-n" inputmode="numeric" placeholder="¿Cuántos clientes tienes?">
+    <button class="go" id="wl-go">Apartar lugar</button>`)}
+function waitDone(){setIntent("");gate(`<div class="eyebrow">Coach nuevo</div><h1>Ya estás en la lista</h1><p class="muted" style="margin:0">Te escribimos por WhatsApp en cuanto abramos tu cuenta de coach.</p>
+    <button class="btn ghost" id="wl-out" style="align-self:center">Salir</button>`)}
+document.addEventListener("click",async e=>{
+  if(e.target.closest("#wl-out")){try{await FB.auth.out()}catch(x){}return welcome()}
+  if(!e.target.closest("#wl-go"))return;const u=FB.auth.user,name=$("#wl-name").value.trim(),phone=$("#wl-phone").value.trim();
+  if(!name||!phone){(!name?$("#wl-name"):$("#wl-phone")).classList.add("need");return}
+  const b=$("#wl-go");b.disabled=true;b.textContent="Guardando…";
+  try{await FB.db.doc("waitlist/"+u.uid).set({name,phone,clients:$("#wl-n").value.trim(),email:u.email||"",at:Date.now()},{confirm:true});waitDone()}
+  catch(x){b.disabled=false;b.textContent="Apartar lugar";toast("No se pudo guardar ("+(x?.code||"error")+")")}});
 /* Solo con el código (sin link): codes/{código} → cliente. También acepta que peguen el link completo. */
 function codeOnly(err,val){gate(`${WBACK}<div class="eyebrow">Reps</div><h1>Tu código</h1><p class="muted" style="margin:0">Las 6 letras y números que te mandó tu entrenador.</p>
     <input class="inp" id="code1-in" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" style="font-family:var(--display);font-size:34px;letter-spacing:.3em;text-align:center;text-transform:uppercase" value="${esc(val||"")}">
@@ -1836,7 +1930,7 @@ async function tryCodeOnly(){const raw=($("#code1-in")?.value||"").trim();
     e?.code==="auth/admin-restricted-operation"||e?.code==="auth/operation-not-allowed"?"Tu entrenador debe activar el acceso Anónimo en Firebase.":
     "No se pudo conectar ("+(e?.code||e?.message||"error")+"). Revisa tu internet.",code)}}
 document.addEventListener("click",e=>{
-  if(e.target.closest("#w-code,#w-tocode"))return codeOnly();
+  if(e.target.closest("#w-code"))return codeOnly();
   if(e.target.closest("#w-new"))return newUser();
   if(e.target.closest("#w-coach"))return coachLogin();
   if(e.target.closest("#w-back"))return welcome();
