@@ -1210,7 +1210,7 @@ function nextCardC(s,trans,big){const e=P.ex[s.ei],u=uOf(e),cp=curPlan(s.ei,s.si
     <div class="sub">Serie ${s.si+1} de ${e.sets} · meta ${esc(cp.range||e.reps)} reps</div></div>
     ${w?`<div class="nc-w">${fmtN(w)}<small>${u}${e.equip==="db"?" c/u":""}${cap?" · "+esc(cap):""}</small></div>`:""}</div>
     ${g?`<div class="nc-g">${g}</div>`:""}${cp.why&&!cp.first?`<div class="nc-why">${esc(cp.why)}</div>`:""}</div>`}
-function drawUI(){drawUI0();if(P)try{phaseFx(P.phase+"|"+(P.phase==="set"||P.phase==="rest"||P.phase==="alarm"?P.plan[P.i]?.ei:""))}catch(e){}}
+function drawUI(){drawUI0();document.querySelectorAll("iframe.anim3d[data-discos]").forEach(sendDiscos);if(P)try{phaseFx(P.phase+"|"+(P.phase==="set"||P.phase==="rest"||P.phase==="alarm"?P.plan[P.i]?.ei:""))}catch(e){}}
 /* v91: el visor 3D se conserva entre redibujos. Antes cada redibujo (discos, notas, cambios del entrenador, fin del descanso)
    destruía el iframe y volvía a cargar three.js + el personaje (1-5 s de congelón). Ahora, si el nuevo contenido trae el mismo
    visor, se reemplaza todo lo de alrededor y el iframe se queda tal cual (moverlo de lugar también lo recargaría). */
@@ -1269,7 +1269,7 @@ function drawUI0(){
     <div class="exhero"><div class="p-set">Serie ${s.si+1} de ${e.sets}</div><div class="p-name">${esc(e.name)}</div>
     <div class="goal"><span>Meta <b>${esc(tgt)}</b> reps</span>${num(w)||pw||e.weight?`<span><b>${fmtN(num(w)||pw||e.weight)} ${u}${e.equip==="db"?" c/u":""}</b></span>`:""}${e.load?`<span>${LOADNAME[e.load]}</span>`:""}${e.equip&&!(e.equip==="db"&&!e.uni)?`<span>${eqCaption(e)}</span>`:""}</div>
     <div class="sdots">${Array.from({length:e.sets},(_,i)=>{const r=P.res[s.ei][i];const k=P.plan.findIndex(x=>x.ei===s.ei&&x.si===i);return r&&i!==s.si&&k>=0?`<button class="sdv" data-jump="${k}" style="--fc:${FEEL[r.feel]?.c||"#fff"}" aria-label="Corregir serie ${i+1}">${esc(r.reps)}×${fmtN(r.w)}</button>`:`<i class="${r?"done":i===s.si?"cur":""}"></i>`}).join("")}</div>${P.res[s.ei].some((r,i)=>r&&i!==s.si)?`<div class="sdhint">Toca una serie hecha para corregirla</div>`:""}</div>
-    ${e.img?`<div class="pmedia">${animOf(e.img)?animFrame(animOf(e.img),e.name):`<img src="${esc(e.img)}" alt="${esc(e.name)}">`}</div>`:""}
+    ${e.img?`<div class="pmedia">${animOf(e.img)?animFrame(animOf(e.img),e.name,false,discOf(e,s.ei)):`<img src="${esc(e.img)}" alt="${esc(e.name)}">`}</div>`:""}
     ${P.dl?`<div class="dlbar">↻ Semana de recuperación: 20% menos peso. Que todo se sienta Fácil.</div>`:""}
     ${lastWhyHTML}
     ${e.notes?`<div class="card" style="padding:10px 12px;font-size:14px"><b>${esc(ME.trainer)}:</b> ${esc(e.notes)}</div>`:""}
@@ -1636,7 +1636,10 @@ function animOf(src){const m=/anim\/posters\/([a-z0-9-]+)\.svg$/.exec(src||"");r
 /* visor 3D: abre directo la página correcta (sin redirección) y muestra el póster mientras carga */
 const animSrc=id=>(id==="elevacion-frontal-polea"?"../anim/visor.html":"../anim/visor-ejercicios.html")+"?ej="+encodeURIComponent(id);
 const animBg=id=>/^[a-z0-9-]+$/.test(id)?`background:#15181E url(../anim/posters/${id}.svg) center/cover no-repeat`:"background:#15181E";
-function animFrame(id,name,eager){const mo=CLIENT&&CLIENT.anim==="mujer"?"mujer":"hombre";return `<iframe class="anim3d"${eager?"":' loading="lazy"'} style="${animBg(id)}" src="${animSrc(id)}&modelo=${mo}&compact=1" title="Técnica 3D: ${esc(name||"")}"></iframe>`}
+function animFrame(id,name,eager,disc){const mo=CLIENT&&CLIENT.anim==="mujer"?"mujer":"hombre";return `<iframe class="anim3d"${eager?"":' loading="lazy"'} style="${animBg(id)}" src="${animSrc(id)}&modelo=${mo}&compact=1"${disc!=null?` data-discos="${esc(disc)}" onload="sendDiscos(this)"`:""} title="Técnica 3D: ${esc(name||"")}"></iframe>`}
+/* v106: el visor carga en la máquina los discos por lado de la serie actual (tamaño y color de la app) */
+function sendDiscos(f){try{if(f&&f.contentWindow&&f.dataset.discos!=null)f.contentWindow.postMessage({t:"discos",d:f.dataset.discos},"*")}catch(e){}}
+const discOf=(e,ei)=>e&&e.load&&P&&P.plates?(P.plates[ei]||[]).join(","):null;
 /* el máximo de la máquina se toma de la biblioteca si la rutina no lo trae */
 function xfLib(e){const im=String(e.img||libImgRef(e.name)||"");const L=Object.values(LIB).find(x=>exKey(x.name)===exKey(e.name))||(im.startsWith("anim:")?Object.values(LIB).find(x=>x.img===im&&num(x.maxW)):null);return{...(L&&L.maxW?{maxW:L.maxW}:{}),...xf(e)}}
 /* v92: rutinas viejas guardaban una foto/GIF propia (a veces ya borrada); si la biblioteca ya tiene animación 3D para ese ejercicio, se usa la 3D.

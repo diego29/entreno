@@ -133,7 +133,7 @@ for sd in (-1, 1):
         p0 = SL(sd * (xr + .06), yy, zz)
         cyl(S, FRAME, p0, p0 + SL(sd * .035, 0, 0), .045, 28, .004)
         cyl(S, CHROME, p0 + SL(sd * .035, 0, 0), SL(sd * (xr + .38), yy, zz), .025, 24, .002)
-        plate(S, p0 + SL(sd * .085, 0, 0), V(1, 0, 0), R=.155, t=.04)
+        plate('sledplates', p0 + SL(sd * .085, 0, 0), V(1, 0, 0), R=.155, t=.04)
     lv = SL(sd * (xr + .02), -.15, .1); cyl(S, FRAME2, lv, lv + SL(sd * .09, -.02, 0), .012, 12)  # palanca del tope
     box(S, RED, (.03, .05, .03), lv + SL(sd * .1, -.03, 0), bevel=.008)
 sq(S, FRAME, SL(-xr, 0, .06), SL(xr, 0, .06), .08, .07, hint=V(0, 0, 1))
@@ -154,7 +154,7 @@ cyl('grip', RED, V(0, .065, 0), V(0, .075, 0), .024, 24, .002)
 for o in bpy.data.objects: o.select_set(False)
 roots = {}
 dg = bpy.context.evaluated_depsgraph_get()
-for part in ('frame', 'sled', 'seat', 'grip'):
+for part in ('frame', 'sled', 'sledplates', 'seat', 'grip'):
     objs = [o for o in bpy.data.objects if o.get('part') == part]
     for o in objs:
         o.select_set(True)
