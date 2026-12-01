@@ -124,6 +124,7 @@ function buildModel(obj,height,only){   // only: músculos a pintar en este ejer
   const L={arm:len('RightArm','RightForeArm'),fore:len('RightForeArm','RightHand'),thigh:len('RightUpLeg','RightLeg'),shin:len('RightLeg','RightFoot')};
   /* zonas de músculo (en pose T, marco del cuerpo) */
   const REG={pec:[],deltAnt:[],deltLat:[],deltPost:[],espalda:[],triceps:[],dorsal:[],cuadriceps:[],gluteo:[],isquios:[],aductores:[],gluteoMed:[],gemelos:[],soleo:[],biceps:[],braquiorradial:[],abdomen:[],oblicuos:[]};
+  const secZ=(y0,x0,sd)=>{let a=9,b=-9;const v=new THREE.Vector3();meshes.forEach(m=>{if(/joint/i.test(m.name)||!m.isSkinnedMesh)return;m.skeleton.update();const p=m.geometry.attributes.position;for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);m.boneTransform(i,v);v.applyMatrix4(m.matrixWorld);if(Math.abs(v.y-y0)<.02&&v.x*sd>0&&Math.abs(v.x-x0)<.15){a=Math.min(a,v.z);b=Math.max(b,v.z)}}});return a<b?(a+b)/2:null};   // centro (eje z) de la sección del cuerpo a esa altura
   const KEYS=Object.keys(REG).filter(k=>!only||only.includes(k));   // solo se calcula lo que se va a pintar (la parte más lenta de la carga)
   SIDES.forEach(([s,sd])=>{const J=rest[s+'Arm'].p;
     REG.pec.push({c:V(J.x*0.5,J.y-0.09,J.z+0.08),r:V(Math.abs(J.x)*0.78,.125,.12),front:J.z-0.01});        // pectoral mayor
@@ -134,7 +135,7 @@ function buildModel(obj,height,only){   // only: músculos a pintar en este ejer
     REG.braquiorradial.push({c:V(J.x+sd*(L.arm+.07),J.y+.01,J.z+.025),r:V(.085,.045,.045),front:J.z});         // braquiorradial (antebrazo, lado del pulgar)
     REG.triceps.push({c:V(J.x+sd*.17,J.y-.01,J.z-.035),r:V(.13,.055,.055),back:J.z+.01});              // tríceps (parte de atrás del brazo en pose T)
     REG.dorsal.push({c:V(J.x*.78,J.y-.2,J.z-.035),r:V(.085,.19,.1),back:J.z+.03});                  // dorsal ancho (costado y espalda bajo la axila)
-    {const Hj=rest[s+'UpLeg'].p,Kj=rest[s+'Leg'].p,ty=(Hj.y+Kj.y)/2,ry=(Hj.y-Kj.y)/2;
+    {const H0=rest[s+'UpLeg'].p,Kj=rest[s+'Leg'].p,ty=(H0.y+Kj.y)/2,ry=(H0.y-Kj.y)/2,hz=secZ(ty,H0.x,sd),Hj=hz==null?H0:V(H0.x,H0.y,hz);   // centro real del muslo (en MPFB la cadera va más atrás que en Mixamo)
       REG.cuadriceps.push({c:V(Hj.x+sd*.01,ty+.03,Hj.z+.03),r:V(.085,ry+.04,.08),front:Hj.z-.005});              // cuádriceps (frente del muslo)
       REG.isquios.push({c:V(Hj.x,ty,Hj.z-.03),r:V(.08,ry,.075),back:Hj.z-.005});                              // isquiotibiales
       REG.gluteo.push({c:V(Hj.x*.9,Hj.y+.01,Hj.z-.06),r:V(.105,.12,.09),back:Hj.z-.025});                     // glúteo mayor
