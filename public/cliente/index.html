@@ -595,6 +595,7 @@ function nextWorkout(){
   return null;
 }
 function render(){
+  if(window.__waitClient&&!CLIENT)return;   // v101: nunca pintar una sesión vacía mientras llegan tus datos
   const navTab=COACH&&(S.tab==="semana"||S.tab==="progreso")?"mas":S.tab;
   document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("on",t.dataset.tab===navTab));
   {const f=$("#coachf"),on=COACH&&!!CF;if(f)f.hidden=!on;$("#app").hidden=on;if(!on)document.documentElement.classList.remove("cfull");if(on)return}
@@ -646,7 +647,7 @@ function viewHoy(){
    if(ns!=="ok")h+=`<div class="banner row" style="margin-bottom:12px;align-items:center;gap:10px"><span class="grow"><b>${ns==="off"?"Activa los avisos":"Que los avisos lleguen a tiempo"}</b><br><span class="muted" style="font-size:13px">${ns==="off"?"Para que te avisemos cuando termine cada descanso.":"Tu cel puede retrasar el aviso del descanso para ahorrar batería."}</span></span><button class="btn primary" id="nat-fix">Activar</button></div>`}
   {let ds=null;try{ds=deloadState(CLIENT,SESSIONS,planned,new Date())}catch(e){}
    if(ds?.on)h+=`<div class="dlbar" style="margin-bottom:12px">↻ <b>Esta semana es de recuperación</b>${ds.src==="auto"?` (${esc(ds.why)})`:""}: mismos ejercicios con 20% menos peso. Que todo se sienta Fácil.</div>`}
-  if(!Object.keys(WEEK).length)h+=`<div class="hero"><div class="eyebrow">Tu plan</div><h2>Muy pronto</h2><p style="margin:0;opacity:.85">${CLIENT?.self?"Arma tu rutina en Coach → Clientes → tu nombre. Aparecerá aquí al guardarla.":`${esc(ME.trainer)} todavía no te asigna rutina. En cuanto lo haga aparecerá aquí.`}</p></div>`;
+  if(!Object.keys(WEEK).length)h+=`<div class="hero"><div class="eyebrow">Tu plan</div><h2>Muy pronto</h2><p style="margin:0;opacity:.85">${CLIENT?.solo?`Todavía no tienes rutina.</p><button class="go" id="solo-quiz" style="margin-top:12px">Armar mi rutina</button><p style="display:none">`:CLIENT?.self?"Arma tu rutina en Coach → Clientes → tu nombre. Aparecerá aquí al guardarla.":`${esc(ME.trainer)} todavía no te asigna rutina. En cuanto lo haga aparecerá aquí.`}</p></div>`;
   const tkey=dayKeyOf(TODAY),trainedToday=SESSIONS.some(x=>x.date===iso(TODAY));
   if(P&&P.paused)h+=pausedHTML(true);
   else if(planned&&!WEEK[tkey]&&!trainedToday){const dn=nx?DAYS.find(x=>x[0]===nx.k)[2]:"";
@@ -812,8 +813,8 @@ document.documentElement.classList.toggle("bigtext",BIG);
 document.addEventListener("change",e=>{if(e.target.id==="pf-big"){BIG=e.target.checked;try{localStorage.setItem("entreno-big",BIG?"1":"0")}catch(x){}document.documentElement.classList.toggle("bigtext",BIG)}});
 function profileSheet(){
   openSheet(`<div class="row" style="margin-bottom:14px"><div class="avatar" style="width:56px;height:56px;font-size:28px">${esc(ME.name[0])}</div><div><h2>${esc(ME.full)}</h2><div class="sub">Objetivo: ${esc(ME.goal)}</div></div></div>
-    <div class="card stack"><div class="eyebrow">Tu entrenador</div><div class="row"><div class="avatar" style="background:var(--hero);color:var(--hero-ink)">${esc(ME.trainer[0])}</div><div class="grow"><b>${esc(ME.trainer)}</b><div class="sub" style="user-select:all">WhatsApp ${esc(ME.trainerPhone)}</div></div>
-    <button class="btn" id="copy-phone">Copiar</button></div></div>
+    ${CLIENT?.solo?"":`<div class="card stack"><div class="eyebrow">Tu entrenador</div><div class="row"><div class="avatar" style="background:var(--hero);color:var(--hero-ink)">${esc(ME.trainer[0])}</div><div class="grow"><b>${esc(ME.trainer)}</b><div class="sub" style="user-select:all">WhatsApp ${esc(ME.trainerPhone)}</div></div>
+    <button class="btn" id="copy-phone">Copiar</button></div></div>`}
     <label class="check bigtoggle" style="margin-top:12px"><input type="checkbox" id="pf-big" ${BIG?"checked":""}> <span><b>Letra grande</b><br><small class="muted">Más grande y con más contraste, ideal si usas lentes</small></span></label>
     <label class="check bigtoggle" style="margin-top:4px"><input type="checkbox" id="pf-awake" ${WAKE_ON?"checked":""}> <span><b>Pantalla siempre encendida</b><br><small class="muted">No se apaga mientras la app esté abierta, aunque no la toques. Gasta un poco más de batería.</small></span></label>${notifRow()}<div style="margin-top:12px">${themeCard()}</div>
     <button class="btn block" id="pf-out" style="margin-top:14px;color:var(--accent)">Cerrar sesión</button>
@@ -1681,7 +1682,7 @@ function checkPing(){const pg=CLIENT?.ping;if(!pg?.id||pg.id===pingSeen()||$("#p
     <div class="msg">${esc(pg.text)}</div><button class="go" id="ping-ok">Entendido</button></div>`;
   document.body.appendChild(el);try{navigator.vibrate?.([250,100,250,100,250])}catch(e){}try{beep(880,.12,.25);beep(1175,.16,.25,.16)}catch(e){}
   $("#ping-ok").onclick=()=>{try{localStorage.setItem("reps-ping-seen",pg.id)}catch(e){}el.remove();if(P){P.ack=pg.id;pushLive();saveP()}}}
-function apply(){if(!CLIENT)return;setTimeout(checkPing,300);
+function apply(){if(!CLIENT)return;if(window.__waitClient){window.__waitClient=false;clearTimeout(window.__waitT);document.querySelector(".tabs").hidden=false}setTimeout(checkPing,300);
   ME.full=CLIENT.name||"";ME.name=(CLIENT.name||"").split(" ")[0];ME.goal=CLIENT.goal||"";ME.note=CLIENT.note||"";
   WEEK=mapRoutine(effRoutineC(CLIENT));rebuildUnits();syncP();if(!pOpen())render();warm3D()}
 /* ===== v94: el entrenador también entra a Reps (Mi entreno) y desde aquí abre su panel (pestaña Coach).
@@ -1894,7 +1895,7 @@ async function buildSolo(){gate(`<div class="eyebrow">Tu rutina</div><h1>Armando
     setIntent("");try{localStorage.setItem("mi-entreno",JSON.stringify({clientId:id}))}catch(e){}
     location.replace(location.pathname+"?id="+encodeURIComponent(id))}
   catch(e){gate(`<h1>No se pudo crear</h1><p class="muted" style="margin:0">Revisa tu internet e intenta otra vez.<br><small>${esc(e?.code||e?.message||"")}</small></p><button class="go" id="qz-retry">Reintentar</button>`)}}
-document.addEventListener("click",e=>{if(e.target.closest("#qz-retry"))buildSolo()});
+document.addEventListener("click",e=>{if(e.target.closest("#qz-retry"))buildSolo();if(e.target.closest("#solo-quiz")){const u=FB?.auth?.user;if(u){window.__waitClient=false;quiz(u);QZ.name=CLIENT?.name||QZ.name;quizStep()}}});
 /* Coach nuevo: por ahora lista de espera (la base todavía es de un solo entrenador) */
 function waitForm(u){gate(`<div class="eyebrow">Coach nuevo</div><h1>Te apartamos un lugar</h1><p class="muted" style="margin:0">Estamos abriendo Reps para más coaches. Déjanos tus datos y te escribimos.</p>
     <input class="inp" id="wl-name" autocomplete="name" value="${esc(u.displayName||"")}" placeholder="Tu nombre">
@@ -1962,14 +1963,20 @@ addEventListener("fb-write-error",e=>toast("No se pudo enviar: "+(e.detail?.code
 document.addEventListener("click",e=>{if(e.target.closest("#code-go"))tryCode()});
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="code-in")tryCode()});
 let started=false;
+/* v101: si tus datos no llegan, en lugar de una pantalla vacía: reintentar o salir */
+function noClient(){if(CLIENT)return;gate(`<div class="eyebrow">Reps</div><h1>No cargó tu plan</h1><p class="muted" style="margin:0">Revisa tu internet e intenta otra vez.</p>
+    <button class="go" onclick="location.reload()">Reintentar</button><button class="btn ghost" id="nc-out" style="align-self:center">Cerrar sesión</button>`)}
+document.addEventListener("click",e=>{if(e.target.closest("#nc-out"))signOutReps()});
 function startData(){if(started)return;started=true;try{setupCoach()}catch(e){}setTimeout(()=>FB?.push?.refresh?.(CID),4000);
   try{localStorage.setItem("mi-entreno",JSON.stringify({clientId:CID}))}catch(e){}
   try{const want=location.pathname+"?id="+encodeURIComponent(CID);if(location.pathname+location.search!==want)history.replaceState(history.state,"",want)}catch(e){}
   restoreP();
   setTimeout(()=>FB.push?.refresh(CID),3000);
-  document.querySelector(".tabs").hidden=false;$("#app").innerHTML=`<div class="preview" style="margin-top:30vh">Cargando tu plan…</div>`;
-  const lost=e=>{if(e?.code==="permission_denied"){try{localStorage.removeItem("mi-entreno")}catch(x){}started=false;askCode("Tu acceso cambió. Pide el código nuevo a tu entrenador.")}};
-  FB.db.doc("clients/"+CID).onSnapshot(c=>{if(!c)return lost({code:"permission_denied"});CLIENT=c;apply()},lost);
+  window.__waitClient=true;document.querySelector(".tabs").hidden=true;$("#app").innerHTML=`<div class="preview" style="margin-top:30vh">Cargando tu plan…</div>`;
+  clearTimeout(window.__waitT);window.__waitT=setTimeout(()=>{if(!CLIENT)noClient()},12000);
+  const lost=e=>{if(e?.code==="permission_denied"){try{localStorage.removeItem("mi-entreno")}catch(x){}started=false;window.__waitClient=false;clearTimeout(window.__waitT);
+    const u=FB?.auth?.user;if(u&&!u.isAnonymous)return noClient();askCode("Tu acceso cambió. Pide el código nuevo a tu entrenador.")}};
+  FB.db.doc("clients/"+CID).onSnapshot(c=>{if(!c)return lost({code:"permission_denied"});CLIENT=c;apply()},e=>{if(e?.code==="permission_denied")return lost(e);if(!CLIENT)noClient()});
   FB.db.collection("media").onSnapshot(snap=>{MEDIA={};snap.docs.forEach(d=>MEDIA[d.id]=d.data().data);apply();if(P&&!P.paused&&pOpen())drawUI()},()=>{});
   FB.db.collection("library").onSnapshot(snap=>{LIB={};snap.docs.forEach(d=>LIB[d.id]=d.data());apply()},()=>{});
   FB.db.query("logs","clientId",CID).onSnapshot(snap=>{LOGS=snap.docs.map(d=>{const x=d.data();return{date:x.date,day:x.day,exName:x.exName,createdAt:x.createdAt||0,base:x.base||null,dl:!!x.dl,en:x.en||"",sets:(x.sets||[]).map(z=>{const w0=z.w??num(String(z.weight||"").match(/\d+(?:[.,]\d+)?/)?.[0]||0);const kg=z.unit==="kg"||(!z.unit&&!/lb/i.test(z.weight||""));return{reps:z.reps,w:kg?Math.round(w0/LB*10)/10:w0,unit:"lb",feel:z.feel,plates:z.plates,tgt:z.tgt||""}})}});rebuildUnits();if(!pOpen())render()},lost);
