@@ -1690,6 +1690,9 @@ function apply(){if(!CLIENT)return;if(window.__waitClient){window.__waitClient=f
 const COACH_BTN=`<button class="btn ghost" id="coach-go" style="align-self:center;color:var(--muted)">Soy entrenador</button>`;
 function takeLogin(){try{return window.RepsNative?.takeLogin?.()||""}catch(e){return""}}
 window.__repsLoginPending=()=>{const t=takeLogin();if(t)googleLogin(t)};
+window.__repsLoginError=(code,msg)=>{const b=$("#coach-google");if(b){b.disabled=false;b.textContent=b.dataset.intent?"Continuar con Google":"Entrar con Google"}
+  if(code==="cancel")return;console.warn("google nativo:",code,msg);
+  window.RepsNative?.openLogin?.(location.origin+"/entrar/?app=reps"+(getIntent()?"&nuevo=1":""))};
 async function googleLogin(t){gate(`<div class="eyebrow">Reps · Entrenador</div><h1>Entrando…</h1><p class="muted" style="margin:0">Revisando tu cuenta de Google.</p>`);
   try{FB=FB||window.__fbApi||await window.FBready;await FB.auth.withGoogleToken(t);await coachEnter()}
   catch(e){coachLogin("No se pudo entrar ("+(e?.code||"error")+"). Intenta otra vez.")}}
@@ -1700,6 +1703,8 @@ function coachLogin(err){const RN=window.RepsNative;
     ${err?`<div style="color:var(--accent);font-weight:600;font-size:14px">${esc(err)}</div>`:""}
     <button class="go" id="coach-google">Entrar con Google</button><button class="btn ghost" id="coach-back" style="align-self:center">Volver</button>`)}
 async function coachGoogle(){const RN=window.RepsNative,b=$("#coach-google");if(!b?.dataset.intent)setIntent("");
+  // v102: Reps 1.5+ abre el selector de cuentas de Google de Android sin salir de la app; si falla, Chrome como antes
+  if(RN?.googleLogin){if(b){b.disabled=true;b.textContent="Abriendo Google…"}RN.googleLogin();return}
   if(RN){RN.openLogin(location.origin+"/entrar/?app=reps"+(getIntent()?"&nuevo=1":""));if(b)b.textContent="Abriendo Chrome…";setTimeout(()=>{const x=$("#coach-google");if(x)x.textContent="Entrar con Google"},4000);return}
   try{history.replaceState(history.state,"",location.pathname+(getIntent()?"?nuevo=1":"?coach=1"));if(b){b.disabled=true;b.textContent="Abriendo Google…"}await FB.auth.google();if(FB.auth.user&&!FB.auth.user.isAnonymous)await coachEnter()}
   catch(e){coachLogin(e?.code==="auth/popup-closed-by-user"?"Cerraste la ventana de Google antes de terminar.":"No se pudo entrar ("+(e?.code||"error")+").")}}
