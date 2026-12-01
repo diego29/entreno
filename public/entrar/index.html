@@ -35,6 +35,10 @@ button:disabled{opacity:.6}
 <script>
 (function(){
   var q=new URLSearchParams(location.search),APP=q.get("app")==="reps";
+  // v100: alta de usuario nuevo (no es el entrenador): otro texto
+  if(q.get("nuevo")){document.querySelector(".ey").textContent="Reps · Cuenta nueva";document.querySelector("main p").textContent="Elige la cuenta de Google con la que vas a guardar tu entreno."}
+  // v100: si en 10 s no cargó, dejar el botón listo para intentar de todos modos
+  setTimeout(function(){var b=document.getElementById("go");if(b&&b.disabled&&b.textContent==="Cargando…"){b.disabled=false;b.textContent="Reintentar";b.onclick=function(){location.reload()}}},10000);
   var $=function(id){return document.getElementById(id)};
   function back(tok){
     // Regreso a la app de Android con el token (solo vive en el teléfono; no viaja a ningún servidor)

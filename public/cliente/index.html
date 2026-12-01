@@ -1699,7 +1699,7 @@ function coachLogin(err){const RN=window.RepsNative;
     ${err?`<div style="color:var(--accent);font-weight:600;font-size:14px">${esc(err)}</div>`:""}
     <button class="go" id="coach-google">Entrar con Google</button><button class="btn ghost" id="coach-back" style="align-self:center">Volver</button>`)}
 async function coachGoogle(){const RN=window.RepsNative,b=$("#coach-google");if(!b?.dataset.intent)setIntent("");
-  if(RN){RN.openLogin(location.origin+"/entrar/?app=reps");if(b)b.textContent="Abriendo Chrome…";setTimeout(()=>{const x=$("#coach-google");if(x)x.textContent="Entrar con Google"},4000);return}
+  if(RN){RN.openLogin(location.origin+"/entrar/?app=reps"+(getIntent()?"&nuevo=1":""));if(b)b.textContent="Abriendo Chrome…";setTimeout(()=>{const x=$("#coach-google");if(x)x.textContent="Entrar con Google"},4000);return}
   try{history.replaceState(history.state,"",location.pathname+(getIntent()?"?nuevo=1":"?coach=1"));if(b){b.disabled=true;b.textContent="Abriendo Google…"}await FB.auth.google();if(FB.auth.user&&!FB.auth.user.isAnonymous)await coachEnter()}
   catch(e){coachLogin(e?.code==="auth/popup-closed-by-user"?"Cerraste la ventana de Google antes de terminar.":"No se pudo entrar ("+(e?.code||"error")+").")}}
 /* v95: cerrar sesión (cambiar de cuenta o entrar como entrenador). Las series ya guardadas siguen en la base. */
