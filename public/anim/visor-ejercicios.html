@@ -2656,19 +2656,33 @@ mkJalon('jalon-pecho-cerrado-prono','Jalón al pecho con agarre cerrado prono','
 mkJalon('jalon-pecho-doble-d','Jalón al pecho con agarre doble D','ag_doble_d','Doble D');
 mkJalon('jalon-pecho-soga','Jalón al pecho con soga','ag_soga','Soga');
 // el triángulo pasa a la máquina de jalón nueva (ya no usa la columna vieja); conserva su id
-mkJalon('jalon-pecho-cerrado-triangulo',EX['jalon-pecho-cerrado-triangulo'].nombre,'tri','Triángulo');EX['jalon-pecho-cerrado-triangulo'].show=['lat','tri'];
+// v130: el jalón cerrado con triángulo se quita de la biblioteca; su id se queda (lo usan rutinas guardadas) y muestra el doble D
+EX['jalon-pecho-cerrado-triangulo']={...EX['jalon-pecho-doble-d'],oculto:true};
 // tríceps en polea con los agarres cerrados
 const TRB=EX['extension-triceps-polea-barra'];
 function mkTri(id,nombre,k,v){const W=AGD[k].g;EX[id]={...TRB,nombre,var:v,ag:k,show:['cable','cross','ag'],arm:Object.assign(armOf(k),{pole:sd=>V(sd*.15,0,-1)}),
   hand:(s,sd,p)=>pushdown(s,sd,p,W,W),
   after:(p,gw)=>{cb.ropes.forEach(r=>r.visible=false);cb.ends.forEach(r=>r.visible=false);cb.sleeve.visible=false;EQ.tbar.visible=false;
     const e=agAt(k,gw);cb.clip.position.copy(e);cb.clip.lookAt(CB.P);between(cb.cab,e,CB.P);cxUp(p)}}}
-mkTri('extension-triceps-polea-w','Extensión de tríceps en polea con barra W','ag_angosta','Barra W');
 mkTri('extension-triceps-polea-neutro','Extensión de tríceps en polea con agarre neutro','ag_neutro','Agarre neutro');
 mkTri('extension-triceps-polea-prono','Extensión de tríceps en polea con agarre prono','ag_prono','Agarre prono');
 mkTri('extension-triceps-polea-doble-d','Extensión de tríceps en polea con doble D','ag_doble_d','Doble D');
 TSP(Object.keys(EX).filter(k=>/^jalon-pecho-/.test(k)&&k!=='jalon-pecho-abierto-barra'),{torsoHands:true,spine:JAL.spine,scap:JAL.scap});
 
+/* v130: postura de press en banco (foto de Diego): pies abiertos y jalados hacia atrás, casi debajo de las rodillas (rodilla bien doblada),
+   rodillas hacia afuera y un arco ligero de la espalda baja con glúteo y hombros en el banco. */
+['press-pecho-barra','press-pecho-mancuernas'].forEach(k=>{EX[k].leg=sd=>({ankle:V(sd*.38,0,.36),pole:V(sd*.45,.35,1),fwd:V(sd*.3,0,1)})});
+TSP(['press-pecho-barra','press-pecho-mancuernas'],{spine:p=>({x:-9,w:[.6,.3,.1],head:3})});
+/* v130: elevación lateral con grillete en el crossover (ya no usa su columna propia). La polea baja de la torre a la izquierda del
+   usuario queda donde estaba la de la columna vieja; el cable cruza por delante hasta el grillete del brazo derecho y la pila sube. */
+function placeCrossLat(){EQ.cross.position.set(0,0,0);placeCross();crossParts(true);
+  const hp=C.rest.Hips.p,hw=G.localToWorld(hp.clone()),tgt=V(hw.x+.63,.2,hw.z+.42),rx=CXQ.TX-CX_IN,wl=V(rx-.11,.2,CXQ.zc),sh=tgt.clone().sub(wl);sh.y=0;
+  EQ.cross.position.copy(sh);EQ.cross.updateMatrixWorld(true);
+  cxq.car[1].position.set(rx-.05,.23,CXQ.zc);cxq.wheel[1].position.copy(wl);CXQ.P[1]=wl.clone().add(sh);
+  const y0=G.localToWorld(C.rest.RightArm.p.clone()).y-.03;cxq.car[0].position.set(-rx+.05,y0+.03,CXQ.zc);cxq.wheel[0].position.set(-rx+.11,y0,CXQ.zc);
+  CXQ.P[0]=cxq.wheel[0].position.clone().add(sh);cxSync()}
+Object.assign(EX['elevacion-lateral-polea-grillete'],{equip:'cross',show:['cross'],place:placeCrossLat,after:p=>rearAfterUni(p),
+  cam:{t:V(.25,1.05,.1),yaw:.3,pitch:.12,dist:4.6}});
 TSP(['face-pull-polea','face-pull-sentado','deltoides-posterior-polea'],{torsoHands:true,spine:p=>({x:-6*p,w:[.1,.35,.55],head:-3*p})});
 TSP(['apertura-posterior-maquina'],{spine:p=>({x:-5*p,w:[0,.35,.65],head:-2*p})});                                           // pecho contra el cojín: solo se arquea la dorsal alta
 TSP(['elevacion-piernas-maquina','elevacion-piernas-colgado'],{torsoHands:true,spine:p=>({x:3+17*p,w:[.5,.3,.2],keepChest:true})});

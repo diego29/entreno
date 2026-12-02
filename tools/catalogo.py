@@ -22,7 +22,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(args=['--use-gl=swiftshader','--enable-webgl','--ignore-gpu-blocklist']);pg=b.new_page();pg.route('**/*',route)
     pg.goto(f'http://127.0.0.1:{PORT}/anim/visor-ejercicios.html?ej=press-pecho-maquina&compact=1')
     pg.wait_for_function("document.documentElement.classList.contains('ready')",timeout=90000)
-    ex=pg.evaluate("Object.entries(__EX).filter(([k,e])=>!e.soloEquipo).map(([k,e])=>({id:k,nombre:e.nombre,grupo:e.grupo,musc:Object.entries(e.musc||{}).sort((a,b)=>b[1]-a[1]).map(([m,v])=>({m:__MN[m]||m,p:v>=1?1:0}))}))")
+    ex=pg.evaluate("Object.entries(__EX).filter(([k,e])=>!e.soloEquipo&&!e.oculto).map(([k,e])=>({id:k,nombre:e.nombre,grupo:e.grupo,musc:Object.entries(e.musc||{}).sort((a,b)=>b[1]-a[1]).map(([m,v])=>({m:__MN[m]||m,p:v>=1?1:0}))}))")
     b.close()
 srv.shutdown()
 t=open(os.path.join(ROOT,'entrenador/index.html')).read();lib={}
@@ -41,18 +41,18 @@ PAT_DEF={'face-pull-polea':'hombro_post','elevacion-lateral-mancuernas':'hombro_
   'bulgara-mancuernas':'zancada','plancha-lateral-derecha':'core_estab','elevacion-piernas-acostado':'core_flex',
   # v128: variantes por agarre
   **{k:'jalon_v' for k in ('jalon-pecho-w-ancha','jalon-pecho-w-media','jalon-pecho-w-cerrada','jalon-pecho-cerrado-neutro','jalon-pecho-cerrado-prono','jalon-pecho-doble-d','jalon-pecho-soga')},
-  **{k:'ext_codo' for k in ('extension-triceps-polea-w','extension-triceps-polea-neutro','extension-triceps-polea-prono','extension-triceps-polea-doble-d')}}
+  **{k:'ext_codo' for k in ('extension-triceps-polea-neutro','extension-triceps-polea-prono','extension-triceps-polea-doble-d')}}
 # v128: nombre corto de cada variante dentro de su patrón (lo que sale en los botones del ejercicio)
 VAR={'press-pecho-maquina':'Máquina','press-pecho-mancuernas':'Mancuernas','press-pecho-barra':'Barra','pec-fly-maquina':'Pec fly en máquina','cruce-poleas-abajo':'Poleas desde abajo',
   'fondos-maquina-hammer':'Máquina Hammer','elevacion-frontal-mancuernas':'Mancuernas','elevacion-frontal-barra-fija':'Barra fija','press-hombro-maquina-hammer':'Máquina Hammer',
   'press-hombro-mancuernas-banco':'Mancuernas','face-pull-polea':'Face pull de pie','face-pull-sentado':'Face pull sentado','apertura-posterior-maquina':'Pec fly invertido',
   'apertura-unilateral-pec-fly':'Pec fly a una mano','deltoides-posterior-polea':'Polea a una mano','elevacion-lateral-mancuernas':'Mancuernas de pie',
   'elevacion-lateral-mancuernas-sentado':'Mancuernas sentado','elevacion-lateral-polea-grillete':'Polea con grillete','elevacion-lateral-maquina':'Máquina',
-  'extension-triceps-polea-soga':'Soga','extension-triceps-polea-barra':'Barra recta','extension-triceps-maquina':'Máquina','extension-triceps-polea-w':'Barra W',
+  'extension-triceps-polea-soga':'Soga','extension-triceps-polea-barra':'Barra recta','extension-triceps-maquina':'Máquina',
   'extension-triceps-polea-neutro':'Agarre neutro','extension-triceps-polea-prono':'Agarre prono','extension-triceps-polea-doble-d':'Doble D',
   'jalon-pecho-abierto-barra':'Barra abierta','jalon-pecho-w-ancha':'W ancha','jalon-pecho-w-media':'W media','jalon-pecho-w-cerrada':'W cerrada',
   'jalon-pecho-cerrado-neutro':'Cerrado neutro','jalon-pecho-cerrado-prono':'Cerrado prono','jalon-pecho-doble-d':'Doble D','jalon-pecho-soga':'Soga',
-  'jalon-pecho-cerrado-triangulo':'Triángulo','jalon-nautilus':'Nautilus a una mano','remo-t':'Remo T','remo-abierto-polea-sentado':'Polea con agarres D largos',
+  'jalon-nautilus':'Nautilus a una mano','remo-t':'Remo T','remo-abierto-polea-sentado':'Polea con agarres D largos',
   'sentadilla-smith':'Smith','sentadilla-libre':'Barra libre','sentadilla-hack':'Hack','prensa-inclinada':'Prensa 45°','prensa-horizontal':'Prensa horizontal','sentadilla-goblet':'Goblet',
   'extension-cuadriceps':'Máquina','aductores-maquina':'Aductores','abductores-maquina':'Abductores','pantorrilla-de-pie':'De pie','pantorrilla-sentado':'Sentado',
   'pantorrilla-prensa':'En prensa','curl-femoral-acostado':'Acostado','curl-femoral-sentado':'Sentado','peso-muerto-mancuernas':'Mancuernas','peso-muerto-barra':'Barra',
