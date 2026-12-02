@@ -1772,7 +1772,14 @@ function rackPick(){if(!RKQ)return;[['sqrack',placeSqRack],['hbar',placeHB]].for
   if(k==='sqrack'){g.position.set(0,0,ex.sq.loadZ+.42);g.rotation.set(0,0,0);g.userData.j.forEach(j=>{j.visible=true;j.position.y=sr.j[0].position.y+.03})}
   else{g.position.set(0,HB.y-2.28,0);g.rotation.set(0,Math.PI,0);g.userData.j.forEach(j=>j.visible=false)}})}
 loadGLB('rack.glb',P=>{RKQ=P;if(C)rackPick()});
-function setDiscos(list){DISCOS=list;barDiscos();if(!LPQ.sled)return;if(LPQ.pl){LPQ.sled.remove(LPQ.pl);LPQ.pl=null}
+/* v123: Smith hecho en Blender (smith.glb), como el Taurus de la foto: patas en arco, postes con escalera de pernos, guías cromadas,
+   arco arriba y porta-discos atrás. La barra (con carros) sube y baja con el ejercicio; discos según la serie (sin datos: un 25 por lado). */
+var SMG=null;
+function smDiscos(){if(!SMG||!SMG.bar)return;if(SMG.pl)SMG.bar.remove(SMG.pl);const g=new THREE.Group();SMG.pl=g;SMG.bar.add(g);
+  [-1,1].forEach(sd=>{let off=.79;(DISCOS||[25]).slice().sort((a,b)=>b-a).forEach(w=>{const t=PLT[w][1];if(off+t>1.09)return;const m=plateMesh(w);m.position.set(sd*(off+t/2),0,0);g.add(m);off+=t+.003})})}
+loadGLB('smith.glb',P=>{const b=P.smith_base,r=P.smith_barra;[b,r].forEach(o=>{o.position.set(0,0,0);o.quaternion.identity()});
+  EQ.msmith.children.forEach(c=>{if(c!==SMQ.bar)c.visible=false});SMQ.bar.children.forEach(c=>c.visible=false);EQ.msmith.add(b);SMQ.bar.add(r);SMG={bar:r};smDiscos()});
+function setDiscos(list){DISCOS=list;barDiscos();smDiscos();if(!LPQ.sled)return;if(LPQ.pl){LPQ.sled.remove(LPQ.pl);LPQ.pl=null}
   if(LPQ.defPl)LPQ.defPl.visible=!list;if(!list)return;
   const g=new THREE.Group();LPQ.pl=g;LPQ.sled.add(g);const xr=.32,Hy=.03,Hz=.30,end=xr+.425;   // un cuerno por lado
   [-1,1].forEach(sd=>{let off=xr+.098;list.slice().sort((a,b)=>b-a).forEach(w=>{const t=PLT[w][1];if(off+t>end)return;
