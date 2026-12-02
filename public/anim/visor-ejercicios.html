@@ -78,9 +78,16 @@ new ResizeObserver(resize).observe(stage);resize();
 scene.add(new THREE.HemisphereLight(0xffffff,0x5a5f68,0.75));
 const key=new THREE.DirectionalLight(0xffffff,0.95);key.position.set(-2.5,4.5,3);key.castShadow=true;key.shadow.mapSize.set(1024,1024);
 Object.assign(key.shadow.camera,{left:-2.2,right:2.2,top:2.6,bottom:-1.5,near:.5,far:14});key.shadow.bias=-0.0004;key.shadow.normalBias=0.02;scene.add(key);
-const rim=new THREE.DirectionalLight(0xffffff,0.7);rim.position.set(2.5,3,-3);scene.add(rim);
-const floor=new THREE.Mesh(new THREE.CircleGeometry(2.2,64),new THREE.MeshStandardMaterial({color:0x2B3039,roughness:1}));
-floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+const rim=new THREE.DirectionalLight(0xdfe8ff,0.95);rim.position.set(2.5,3,-3);scene.add(rim);
+const rim2=new THREE.DirectionalLight(0xffe6dc,0.45);rim2.position.set(-3,2.2,-2.5);scene.add(rim2);   /* v114: segunda luz de contorno: separa la silueta del fondo oscuro */
+/* v114: piso que se desvanece hacia el fondo (sin el borde duro del disco) + sombra suave de contacto bajo el cuerpo */
+function radTex(stops){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d'),gr=x.createRadialGradient(128,128,0,128,128,128);
+  stops.forEach(([o,col])=>gr.addColorStop(o,col));x.fillStyle=gr;x.fillRect(0,0,256,256);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return t}
+const floor=new THREE.Mesh(new THREE.CircleGeometry(3.4,64),new THREE.MeshStandardMaterial({color:0xffffff,roughness:.95,transparent:true,depthWrite:false,
+  map:radTex([[0,'rgba(92,98,108,1)'],[.35,'rgba(76,82,92,1)'],[.65,'rgba(48,53,62,.7)'],[1,'rgba(30,34,41,0)']])}));
+floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;floor.renderOrder=-2;scene.add(floor);
+const blob=new THREE.Mesh(new THREE.PlaneGeometry(1.5,1.5),new THREE.MeshBasicMaterial({map:radTex([[0,'rgba(0,0,0,.42)'],[.5,'rgba(0,0,0,.16)'],[1,'rgba(0,0,0,0)']]),transparent:true,depthWrite:false}));
+blob.rotation.x=-Math.PI/2;blob.position.y=.003;blob.renderOrder=-1;scene.add(blob);
 
 const M={
   metal:new THREE.MeshStandardMaterial({color:0xb7bbc1,roughness:.35,metalness:.6}),
@@ -2151,6 +2158,36 @@ function upgradeTowers(){TWA=[];(ex.show||[]).forEach(k=>{const c=TWU[k];if(!c)r
   const os=o.stack||null;if(os)os.forEach(m=>m.visible=false);TWA.push({T,os,up:c.up})})}
 function liftTowers(p){TWA.forEach(({T,os,up})=>{let u=0;if(up)u=up(p);else if(os&&os.length>2){const n=os.length;u=os[n-1].position.y-os[0].position.y-(n-1)*(os[1].position.y-os[0].position.y)}T.lift(u)})}
 
+/* v114: PRESS DE PECHO EN MÁQUINA más real
+   · torre Life Fitness (marco curvo, vidrio, guías) con la pila que SUBE en cada repetición
+   · eje que une las dos palancas y una leva al centro; el cable sale de la leva, corre por el piso con poleas y entra a la torre
+   · palancas de tubo redondo con codo suave, empuñaduras de hule con tapón; asiento y respaldo redondeados */
+const PCQ={};
+function chestV2(tx,tz,Pz,Py,xL){
+  if(!PCQ.g){PCQ.g=new THREE.Group();EQ.machine.add(PCQ.g);
+    seat.geometry=RB(.4,.09,.36);back.geometry=RB(.36,.8,.09);
+    const MH=new THREE.MeshStandardMaterial({color:0x141518,roughness:.85});
+    levers.forEach(g=>{const u=g.userData;u.a.geometry=CY(.03,1,18);u.b.geometry=CY(.03,1,18);u.h.geometry=CY(.027,.17,20);u.h.material=MH;
+      u.cap.geometry=CY(.032,.014,20);u.j=mk(new THREE.SphereGeometry(.03,16,12),MF,g);u.e=mk(new THREE.SphereGeometry(.03,16,12),MF,g)});
+    pivotPosts.forEach(p=>p.geometry=RB(.09,1,.12))}
+  const g=PCQ.g;while(g.children.length)g.remove(g.children[0]);
+  tower.visible=false;baseTower.visible=false;
+  levers.forEach(L=>{const u=L.userData,Rr=MACH.R;u.j.position.set(0,Rr*.52,-.12);u.e.position.set(0,Rr,0)});
+  // torre Life Fitness, mirando al usuario; la pila sube con la extensión de los brazos
+  const dum=new THREE.Mesh(B(.36,2.02,.56));dum.position.set(tx,1.01,tz);g.add(dum);
+  const T=openTower(dum,[-1,0],MF,1);g.remove(dum);TWA.push({T,up:p=>.2*p});
+  // eje entre las palancas y leva al centro (gira con las palancas)
+  const sh=mk(CY(.028,2*xL+.02,20),MF,g);sh.rotation.z=Math.PI/2;sh.position.set(0,Py,Pz);
+  const cam=new THREE.Group();g.add(cam);cam.position.set(0,Py,Pz);PCQ.cam=cam;
+  const cm=mk(CY(.085,.03,32),M.dark,cam);cm.rotation.z=Math.PI/2;const cs=mk(B(.03,.05,.12),M.dark,cam);cs.position.set(0,.06,.03);
+  // cable: baja de la leva, corre por el piso y entra a la base de la torre
+  const MC=new THREE.MeshStandardMaterial({color:0x0e0f11,roughness:.6}),r=.0065,yF=.075,xT=tx-.2;
+  const pts=[V(0,Py-.085,Pz),V(0,yF,Pz),V(xT,yF,Pz),V(xT,yF,tz),V(xT+.03,.16,tz)];
+  for(let i=0;i<pts.length-1;i++)qT(g,MC,pts[i],pts[i+1],r);
+  [[pts[1],1],[pts[2],1],[pts[3],0]].forEach(([p,ax])=>{const w=mk(CY(.04,.024,20),M.dark,g);w.position.copy(p);if(ax)w.rotation.x=Math.PI/2;else w.rotation.z=Math.PI/2;
+    const bk=qBX(g,MF,.06,.05,.06,p.x,.025,p.z)});
+}
+
 // banco plano de verdad para el hip thrust (antes era un bloque macizo): cojín redondeado, larguero y dos patas en "T" con tapones de hule
 let HTBq=null;
 function htBench(){if(HTBq)return;const g=HTBq=new THREE.Group();EQ.htb.add(g);g.position.copy(ht.bench.position).setY(0);ht.bench.visible=false;ht.legs.forEach(l=>l.visible=false);
@@ -2493,6 +2530,7 @@ function placeEquipStatic(){
     const z0=back.position.z-.2,z1=Pz+.08;baseLong.position.set(0,.03,(z0+z1)/2);baseLong.scale.z=z1-z0;
     baseCross.position.set(0,.03,Pz);baseCross.scale.x=2*xL+.12;
     const tz=hw.z-.25,tx=.8;tower.position.set(tx,0,tz);baseTower.position.set(tx/2,.03,tz);baseTower.scale.x=tx;
+    try{chestV2(tx,tz,Pz,Py,xL)}catch(e){console.error(e)}
   }
 }
 function armTargets(s,sd){const A=ex.arm,S=C.rest[s+'Arm'].p,reach=0.96*(C.L.arm+C.L.fore);
@@ -2504,6 +2542,8 @@ function armTargets(s,sd){const A=ex.arm,S=C.rest[s+'Arm'].p,reach=0.96*(C.L.arm
 const T_HOLD=500,T_DOWN=2000,T_PAUSE=300,T_UP=1200,T=T_HOLD+T_DOWN+T_PAUSE+T_UP;
 const ease=x=>x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2;
 function progress(t){if(t<T_HOLD)return 1;t-=T_HOLD;if(t<T_DOWN)return 1-ease(t/T_DOWN);t-=T_DOWN;if(t<T_PAUSE)return 0;t-=T_PAUSE;return ease(t/T_UP)}
+/* v114: el músculo se enciende al empujar (fase concéntrica) y baja un poco al regresar: se ve que trabaja, no un parche fijo */
+function EFF(){if(/^plancha/.test(exId))return .95;let x=t;if(x<T_HOLD)return 1-.16*ease(x/T_HOLD);x-=T_HOLD;if(x<T_DOWN)return .84-.12*ease(x/T_DOWN);x-=T_DOWN;if(x<T_PAUSE)return .72;x-=T_PAUSE;return .72+.28*ease(Math.min(1,x/T_UP))}
 
 function pose(p){
   if(ex.soloEquipo){if(ex.anim)ex.anim(p);return}
@@ -2526,20 +2566,25 @@ function pose(p){
   if(ex.equip==='barbell'){const a=gw('Right'),b=gw('Left');EQ.barbell.position.copy(a.add(b).multiplyScalar(.5))}
   if(ex.equip==='dumbbell'){EQ.dbR.position.copy(gw('Right'));alignY(EQ.dbR,gax('Right'));EQ.dbL.position.copy(gw('Left'));alignY(EQ.dbL,gax('Left'))}
   if(ex.equip==='machine'&&MACH){['Right','Left'].forEach((s,i)=>{const g=gw(s);levers[i].rotation.x=Math.atan2(g.z-MACH.Pz,g.y-MACH.Py)})}
+  if(ex.equip==='machine'&&PCQ.cam)PCQ.cam.rotation.x=(levers[0].rotation.x+levers[1].rotation.x)/2;
   if(ex.after)ex.after(p,gw,grips);
   liftTowers(p);
-  paint(.88+.12*(1-p));
+  paint(EFF());
   torsoPost();
 }
 
 /* ---------- cámara ---------- */
 let yaw=0,pitch=.2,dist=4,yawGoal=0,target=V(0,1,0),vi=0;
 function setCam(){yaw=yawGoal=ex.cam.yaw;pitch=ex.cam.pitch;dist=ex.cam.dist;target=ex.cam.t.clone();vi=0}
-function placeCam(){yaw+=(yawGoal-yaw)*.12;cam.position.set(target.x+dist*Math.sin(yaw)*Math.cos(pitch),target.y+dist*Math.sin(pitch),target.z+dist*Math.cos(yaw)*Math.cos(pitch));cam.lookAt(target)}
+/* v114: cámara viva: se mece despacio (±7°) para que se note la profundidad; se detiene mientras el usuario gira y retoma suave 2.5 s después */
+let swayT=0,swayK=1,touchAt=-1e9,camLast=0;
+function placeCam(){yaw+=(yawGoal-yaw)*.12;const now=performance.now(),want=(reduce||now-touchAt<2500)?0:1;swayK+=(want-swayK)*.03;if(run&&!reduce)swayT+=Math.min(100,now-(camLast||now));camLast=now;
+  const yw=yaw+swayK*.12*Math.sin(swayT/9000*2*Math.PI);
+  cam.position.set(target.x+dist*Math.sin(yw)*Math.cos(pitch),target.y+dist*Math.sin(pitch),target.z+dist*Math.cos(yw)*Math.cos(pitch));cam.lookAt(target)}
 let drag=false,px=0,py=0;
-stage.addEventListener('pointerdown',e=>{drag=true;px=e.clientX;py=e.clientY;stage.style.cursor='grabbing'});
+stage.addEventListener('pointerdown',e=>{drag=true;touchAt=performance.now();px=e.clientX;py=e.clientY;stage.style.cursor='grabbing'});
 window.addEventListener('pointerup',()=>{drag=false;stage.style.cursor='grab'});
-window.addEventListener('pointermove',e=>{if(!drag)return;yawGoal-=(e.clientX-px)*.01;pitch=Math.max(-.05,Math.min(1.2,pitch+(e.clientY-py)*.005));px=e.clientX;py=e.clientY});
+window.addEventListener('pointermove',e=>{if(!drag)return;touchAt=performance.now();yawGoal-=(e.clientX-px)*.01;pitch=Math.max(-.05,Math.min(1.2,pitch+(e.clientY-py)*.005));px=e.clientX;py=e.clientY});
 document.getElementById('view').onclick=()=>{vi=(vi+1)%4;yawGoal=ex.cam.yaw+[0,.75,1.6,-.9][vi];pitch=[ex.cam.pitch,.25,.3,.9][vi]};
 
 /* ---------- visor ---------- */
@@ -2557,9 +2602,10 @@ playBtn.addEventListener('pointerdown',e=>e.stopPropagation());playBtn.onclick=(
 document.getElementById('speed').onchange=e=>{speed=parseFloat(e.target.value)||1};
 let visible=true,shown=false;new IntersectionObserver(es=>{visible=es[0].isIntersecting}).observe(stage);   // no dibuja si no se ve (ahorra batería)
 function loop(ts){requestAnimationFrame(loop);if(last===null)last=ts;if(document.hidden||!visible){last=ts;return}if(MOBILE&&ts-last<30)return;const dt=ts-last;last=ts;   /* v91: en cel ~30 cuadros por segundo (la mitad de trabajo, se ve igual de fluido) */
-  if(run)t=(t+dt*speed)%T;if(C){try{pose(progress(t))}catch(e){console.error(e)}try{rigFx()}catch(e){}}placeCam();renderer.render(scene,cam);if(C&&!shown){shown=true;requestAnimationFrame(()=>document.documentElement.classList.add('ready'))}}
+  if(run)t=(t+dt*speed)%T;if(C){try{pose(progress(t))}catch(e){console.error(e)}try{rigFx()}catch(e){}if(C.bones.Hips){const h=C.bones.Hips.getWorldPosition(V());blob.position.x=h.x;blob.position.z=h.z}}placeCam();renderer.render(scene,cam);if(C&&!shown){shown=true;requestAnimationFrame(()=>document.documentElement.classList.add('ready'))}}
 (window.__fbx||Promise.reject()).catch(()=>fetch('modelos/'+MOD+'.fbx').then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer()})).then(buf=>{
   const m=buildModel(new THREE.FBXLoader().parse(buf,''),HGT[MOD],Object.keys(ex.musc||{pec:1}));C=m;G.add(m.root);try{loadNormalMap()}catch(e){}
+  try{const env=envQ();if(env)C.bodyMats.forEach(mt=>{mt.envMap=env;mt.envMapIntensity=.22;mt.needsUpdate=true})}catch(e){}   /* v114: brillo suave tipo maniquí */
   placeBody();placeEquipStatic();setMuscles(ex.musc||{pec:1});setCam();statusEl.hidden=true;
 }).catch(e=>{console.error(e);fail('No se pudo cargar el personaje. Revisa tu conexión.')});
 requestAnimationFrame(loop);
