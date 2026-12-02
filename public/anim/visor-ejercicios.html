@@ -2093,6 +2093,34 @@ loadGLB('cross.glb',P=>{const hide=new Set([...EQ.cross.children].filter(c=>c.is
   const carro=[-1,1].map(sd=>{const c=P.cross_carro.clone();c.scale.set(sd,1,1);EQ.cross.add(c);return c});
   CXG={marco,carro,hide};cxSync();
   mat.geometry=new THREE.BufferGeometry();const tp=P.tapete;tp.position.set(0,0,0);tp.quaternion.identity();mat.add(tp)});   // tapete negro sencillo (mismo archivo)
+/* v127: jalón al pecho Life Fitness hecho en Blender (lat.glb): torre en "∩" con la esquina de atrás redondeada, placa negra sin imágenes,
+   viga con caja de polea, pila que sube con la repetición, asiento, rodillos sobre los muslos y barra con puntas dobladas y puños negros.
+   El modelo va en coordenadas del usuario: z = 0 en la cadera, la torre al frente (+z). */
+const LTB={TOP:2.30,TZ:.75,ZF:.55,PZ:.10,PY:2.095,n:14,y0:.24,pit:.032,sel:9};
+let LTG=null;
+loadGLB('lat.glb',P=>{const root=new THREE.Group();EQ.lat.add(root);const add=(o,par)=>{o.position.set(0,0,0);o.quaternion.identity();(par||root).add(o);return o};
+  const g={root,marco:add(P.lat_marco),seat:add(P.lat_asiento),rod:add(P.lat_rodillos),arm:add(P.lat_brazo),col:add(P.lat_collar),stack:[],
+    cab:[0,1].map(()=>mk(CY(.004,1,8),M.bar,root))};
+  for(let i=0;i<LTB.n;i++)g.stack.push(add(P.lat_placa.clone()));g.tapa=add(P.lat_tapa);
+  const bar=add(P.lat_barra,EQ.latbar);EQ.latbar.children.forEach(c=>{if(c!==bar)c.visible=false});g.bar=bar;
+  LTG=g;if(C&&ex&&ex.equip==='lat'&&ex.place)ex.place()});
+function latLift(u){if(!LTG)return;const B=LTB;LTG.stack.forEach((m,i)=>m.position.set(0,B.y0+i*B.pit+(i>=B.sel?u:0),B.TZ));
+  const ty=B.y0+(B.n-1)*B.pit+.015+u;LTG.tapa.position.set(0,ty,B.TZ);
+  between(LTG.cab[0],V(0,ty+.1,B.TZ),V(0,B.TOP-.16,B.TZ));between(LTG.cab[1],V(0,B.TOP-.11,B.TZ-.05),V(0,B.TOP-.11,B.PZ))}
+const placeLat0=placeLat;
+placeLat=function(){placeLat0();if(!LTG)return;const B=LTB;
+  [lt.tower,lt.panel,lt.wheel,lt.seat,...lt.stack,...lt.bars,...lt.pads].forEach(m=>m.visible=false);
+  const hw=G.localToWorld(C.rest.Hips.p.clone());LTG.root.position.set(0,0,hw.z);LTG.root.updateMatrixWorld(true);
+  LTG.seat.position.set(0,ex.body.seat,.02);latLift(0);
+  LT={P:LTG.root.localToWorld(V(0,B.PY+.045,B.PZ-.05))}};                 // el cable baja por el frente de la polea
+const latPads0=latPads;
+latPads=function(){latPads0();if(!LTG)return;lt.pads.forEach(m=>m.visible=false);lt.bars.forEach(m=>m.visible=false);
+  const c=LTG.root.worldToLocal(lt.pads[0].position.clone().add(lt.pads[1].position).multiplyScalar(.5)),B=LTG;
+  B.rod.position.set(0,c.y,c.z);const ya=c.y-.155,z0=c.z,z1=LTB.ZF-.015;
+  B.arm.position.set(0,ya,z0-.025);B.arm.scale.set(1,1,Math.max(.05,z1-z0+.025));B.col.position.set(0,ya,LTB.ZF+.015)};
+Object.assign(EX['jalon-pecho-abierto-barra'],{place:()=>placeLat(),
+  after:(p,gw)=>{latPads();const m=gw('Right').add(gw('Left')).multiplyScalar(.5);EQ.latbar.position.copy(m);cableTo(m.clone().add(V(0,.06,0)));latLift(.32*p)}});
+
 /* v125: face pull en el crossover: el usuario se para dentro del crossover de frente a la torre derecha (el crossover se gira 90°);
    el carro sube a la altura de la cara. Se queda la soga y el cable de la columna vieja; la columna se oculta. */
 function cxUp(p){if(CB&&CB.cx){const up=.16*p;cxq.stacks[1].forEach((pl,k)=>{if(k>=8)pl.position.y=CXY0+k*.038+up});cxCables()}}   // v126
@@ -2205,7 +2233,6 @@ let exId='press-pecho-maquina',ex=EX[exId];
 // barras guía, pila de placas con perno selector que sube y baja con la repetición, vidrio al frente. =====
 const TWU={
   lmach:{o:()=>lm,hide:['panel'],face:[0,-1],up:p=>.16*p},
-  lat:{o:()=>lt,hide:['panel'],face:[0,-1],up:p=>.3*p},
   lfp:{o:()=>lf,hide:['win','rods'],face:[1,0],lf:1},
   lext:{o:()=>le,hide:['win'],face:[-1,0],lf:1},
   scurl:{o:()=>sc,hide:['win'],face:[1,0]},
