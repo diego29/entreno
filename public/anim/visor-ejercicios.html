@@ -1753,6 +1753,14 @@ function benchMk(deg){const g=new THREE.Group(),u=g.userData;['b','r','p'].forEa
 function benchPick(){if(!BQ)return;const fb=EQ.bench.userData.nb;if(fb){const d=ex.bancoAng||0;if(fb.userData.deg!==d)benchAng(fb,d)}
   const ub=EQ.ubench.userData.nb;if(ub&&C&&ex.place===placeUBench){const k=G.localToWorld(V(0,0,C.met.backZ));ub.position.set(0,(ex.body.seat||.45)-.45,k.z+.25)}}
 loadGLB('banco.glb',P=>{BQ=P;[[EQ.bench,0],[EQ.ubench,90]].forEach(([g,d])=>{g.children.forEach(c=>c.visible=false);const nb=benchMk(d);if(!d)nb.position.z=.2;g.add(nb);g.userData.nb=nb});benchPick()});   // plano: glúteo en el asiento, espalda y cabeza en el respaldo
+/* v121: banco Scott (predicador) hecho en Blender (scott.glb): postes inclinados con ganchos en J, cojín en cuña y asiento ajustable.
+   La cara de pecho del cojín queda donde se apoya la espalda; el asiento sube o baja a la altura del ejercicio. */
+var SCQ=null;
+function scottPick(){const g=EQ.scottr.userData.nb;if(!g||!C||ex.place!==placeScottR)return;
+  const c=G.localToWorld(V(0,C.rest.Hips.p.y+.27,C.met.backZ-.005));g.position.set(0,0,c.z+(c.y-.92)*Math.tan(10*D2R));
+  g.userData.s.position.set(0,(ex.body.seat||.56)-.56,0);g.userData.s.position.z=0}
+loadGLB('scott.glb',P=>{SCQ=P;const g=new THREE.Group(),b=P.scott_base.clone(),s=P.scott_asiento.clone();[b,s].forEach(o=>{o.position.set(0,0,0);o.quaternion.identity();g.add(o)});
+  g.userData.s=s;EQ.scottr.children.forEach(c=>c.visible=false);EQ.scottr.add(g);EQ.scottr.userData.nb=g;scottPick()});
 function setDiscos(list){DISCOS=list;barDiscos();if(!LPQ.sled)return;if(LPQ.pl){LPQ.sled.remove(LPQ.pl);LPQ.pl=null}
   if(LPQ.defPl)LPQ.defPl.visible=!list;if(!list)return;
   const g=new THREE.Group();LPQ.pl=g;LPQ.sled.add(g);const xr=.32,Hy=.03,Hz=.30,end=xr+.425;   // un cuerno por lado
@@ -2543,7 +2551,7 @@ function placeBody(){
   G.position.copy(hipsW).sub(h);G.updateMatrixWorld(true);Ginv.copy(G.quaternion).invert();
 }
 function placeEquipStatic(){
-  Object.values(EQ).forEach(g=>g.visible=false);(ex.show||[]).forEach(k=>{if(EQ[k])EQ[k].visible=true});if(ex.equip==='fly')placeFly();if(ex.equip==='dip')placeDip();if(ex.place)ex.place();upgradeTowers();dbPick();benchPick();
+  Object.values(EQ).forEach(g=>g.visible=false);(ex.show||[]).forEach(k=>{if(EQ[k])EQ[k].visible=true});if(ex.equip==='fly')placeFly();if(ex.equip==='dip')placeDip();if(ex.place)ex.place();upgradeTowers();dbPick();benchPick();scottPick();
   if(ex.equip==='machine'){
     const loc=(x,y,z)=>G.localToWorld(V(x,y,z));const R=C.rest,hp=R.Hips.p,S=R.RightArm.p,hw=G.localToWorld(hp.clone()),st=ex.body.seat;
     seat.position.set(0,st-.045,hw.z+.02);
