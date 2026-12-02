@@ -1740,6 +1740,19 @@ function dbPick(){if(!MCQ)return;const t=dbTam(exId);['dbR','dbL','dbG'].forEach
   if(!g.userData.mc){g.children.forEach(c=>c.visible=false);g.scale.setScalar(1);g.userData.mc={}}
   Object.keys(MCQ).forEach(n=>{let o=g.userData.mc[n];if(!o&&n===t){o=g.userData.mc[n]=MCQ[n].clone();o.position.set(0,0,0);g.add(o)}if(o)o.visible=n===t})})}
 loadGLB('mancuernas.glb',P=>{MCQ={mc_chica:P.mc_chica,mc_mediana:P.mc_mediana,mc_grande:P.mc_grande};dbPick()});
+/* v120: banco ajustable hecho en Blender (banco.glb): base, respaldo con bisagra y puntal que se apoya en la escalera.
+   Plano (0°) en press de pecho; 90° en el banco vertical (press de hombro, laterales sentado). ex.bancoAng cambia la inclinación (p. ej. 30 o 45). */
+var BQ=null;const BNK={H:[.45,-.25],R0:[.07,-.98],R1:[.33,-.17],PV:[-.11,-.30],L:.46};
+function benchAng(g,deg){const u=g.userData,a=deg*D2R,c=Math.cos(a),s=Math.sin(a),[hy,hz]=BNK.H,[py0,pz0]=BNK.PV;
+  u.r.position.set(0,hy,hz);u.r.rotation.set(a,0,0);
+  const Py=hy+py0*c-pz0*s,Pz=hz+py0*s+pz0*c,dy=BNK.R1[0]-BNK.R0[0],dz=BNK.R1[1]-BNK.R0[1],ey=BNK.R0[0]-Py,ez=BNK.R0[1]-Pz;
+  const A=dy*dy+dz*dz,B=2*(ey*dy+ez*dz),Cc=ey*ey+ez*ez-BNK.L*BNK.L,D=Math.max(0,B*B-4*A*Cc),t=(-B-Math.sqrt(D))/(2*A),Fy=BNK.R0[0]+dy*t,Fz=BNK.R0[1]+dz*t;
+  u.p.position.set(0,Py,Pz);u.p.rotation.set(Math.atan2(-(Fz-Pz),-(Fy-Py)),0,0);u.deg=deg}
+function benchMk(deg){const g=new THREE.Group(),u=g.userData;['b','r','p'].forEach((k,i)=>{const o=BQ[['banco_base','banco_resp','banco_pata'][i]].clone();
+  o.position.set(0,0,0);o.quaternion.identity();g.add(o);u[k]=o});benchAng(g,deg);return g}
+function benchPick(){if(!BQ)return;const fb=EQ.bench.userData.nb;if(fb){const d=ex.bancoAng||0;if(fb.userData.deg!==d)benchAng(fb,d)}
+  const ub=EQ.ubench.userData.nb;if(ub&&C&&ex.place===placeUBench){const k=G.localToWorld(V(0,0,C.met.backZ));ub.position.set(0,(ex.body.seat||.45)-.45,k.z+.25)}}
+loadGLB('banco.glb',P=>{BQ=P;[[EQ.bench,0],[EQ.ubench,90]].forEach(([g,d])=>{g.children.forEach(c=>c.visible=false);const nb=benchMk(d);if(!d)nb.position.z=.2;g.add(nb);g.userData.nb=nb});benchPick()});   // plano: glúteo en el asiento, espalda y cabeza en el respaldo
 function setDiscos(list){DISCOS=list;barDiscos();if(!LPQ.sled)return;if(LPQ.pl){LPQ.sled.remove(LPQ.pl);LPQ.pl=null}
   if(LPQ.defPl)LPQ.defPl.visible=!list;if(!list)return;
   const g=new THREE.Group();LPQ.pl=g;LPQ.sled.add(g);const xr=.32,Hy=.03,Hz=.30,end=xr+.425;   // un cuerno por lado
@@ -2530,7 +2543,7 @@ function placeBody(){
   G.position.copy(hipsW).sub(h);G.updateMatrixWorld(true);Ginv.copy(G.quaternion).invert();
 }
 function placeEquipStatic(){
-  Object.values(EQ).forEach(g=>g.visible=false);(ex.show||[]).forEach(k=>{if(EQ[k])EQ[k].visible=true});if(ex.equip==='fly')placeFly();if(ex.equip==='dip')placeDip();if(ex.place)ex.place();upgradeTowers();dbPick();
+  Object.values(EQ).forEach(g=>g.visible=false);(ex.show||[]).forEach(k=>{if(EQ[k])EQ[k].visible=true});if(ex.equip==='fly')placeFly();if(ex.equip==='dip')placeDip();if(ex.place)ex.place();upgradeTowers();dbPick();benchPick();
   if(ex.equip==='machine'){
     const loc=(x,y,z)=>G.localToWorld(V(x,y,z));const R=C.rest,hp=R.Hips.p,S=R.RightArm.p,hw=G.localToWorld(hp.clone()),st=ex.body.seat;
     seat.position.set(0,st-.045,hw.z+.02);
