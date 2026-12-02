@@ -507,7 +507,7 @@ const cb={ups:[0,1].map(()=>mk(B(.07,2.1,.07),M.metal,EQ.cable)),top:mk(B(.5,.07
   clip:mk(new THREE.TorusGeometry(.022,.006,8,20),M.bar,EQ.cable),sleeve:mk(CY(.022,.05,16),M.metal,EQ.cable)};
 function plateM2(){return M.plate}
 let CB=null;
-function placeCable(){const R=C.rest,S=R.RightArm.p,loc=(x,y,z)=>G.localToWorld(V(x,y,z)),Sw=loc(0,S.y,S.z),zc=Sw.z+(ex.cable?ex.cable.dist:1.15);
+function placeCable(){[...cb.ups,cb.top,cb.base,cb.rail,cb.car,cb.wheel,...cb.stack].forEach(m=>m.visible=true);const R=C.rest,S=R.RightArm.p,loc=(x,y,z)=>G.localToWorld(V(x,y,z)),Sw=loc(0,S.y,S.z),zc=Sw.z+(ex.cable?ex.cable.dist:1.15);
   cb.ups.forEach((u,i)=>u.position.set((i?1:-1)*.2,1.05,zc+.12));cb.top.position.set(0,2.1,zc+.12);cb.base.position.set(0,.025,zc+.12);
   cb.rail.position.set(0,1.0,zc-.02);cb.stack.forEach((p,i)=>p.position.set(0,.1+i*.042,zc+.14));
   const py=ex.cable?ex.cable.y(Sw):Sw.y+.17;cb.car.position.set(0,py,zc-.02);cb.wheel.position.set(0,py,zc-.09);cb.wheel.rotation.set(0,Math.PI/2,0);CB={P:V(0,py,zc-.12)}}
@@ -553,15 +553,18 @@ Object.assign(EX,{
     hand:(s,sd,p)=>{const S=C.rest[s+'Arm'].p,sx=Math.abs(S.x),r=.95*(C.L.arm+C.L.fore),dxT=.02,dzT=.06,yt=S.y+Math.sqrt(Math.max(.01,r*r-dxT*dxT-dzT*dzT));
       const b=V(sd*(sx+.12),S.y+.06,S.z+.15),t=V(sd*(sx+.02),yt,S.z+dzT);return b.lerp(t,p)},     // abajo: mancuerna arriba del hombro y por delante de la cara
     cam:{t:V(0,1.15,0),yaw:-.75,pitch:.18,dist:4.2}},
-  'face-pull-polea':{nombre:'Face pull en polea',grupo:'Hombro',equip:'cable',show:['cable'],musc:{deltPost:1,espalda:.6},
-    body:{stand:true},arm:{pole:sd=>V(sd,-.1,-.5),ext:5,curl:[50,80,60],axis:sd=>V(0,-sd,0)},place:placeCable,
-    hand:(s,sd,p)=>{const S=C.rest[s+'Arm'].p,sx=Math.abs(S.x),r=.93*(C.L.arm+C.L.fore);
+  'face-pull-polea':{nombre:'Face pull en polea',grupo:'Hombro',equip:'cross',show:['cable','cross'],musc:{deltPost:1,espalda:.6},
+    body:{stand:true},arm:{pole:sd=>V(sd,.45,-.3),ext:5,curl:[50,80,60],axis:sd=>V(0,-sd,0)},place:()=>placeCrossFP(),
+    // v125: jala hacia la cara y abre al final: codos altos y abiertos, manos a los lados de las sienes (no detrás de la cabeza)
+    hand:(s,sd,p)=>{const S=C.rest[s+'Arm'].p,r=.93*(C.L.arm+C.L.fore);
       const b0=V(sd*.06,S.y+.1,0);b0.z=S.z+Math.sqrt(Math.max(.01,r*r-Math.pow(b0.x-S.x,2)-.01));
-      const t=V(sd*(sx+.03),S.y+.2,S.z+.06);return b0.lerp(t,p)},   // manos junto a las orejas
+      const t=V(sd*.17,S.y+.19,S.z+.07),q=p*p*(3-2*p),o=Math.pow(p,1.6);   // la soga se abre sobre todo en la segunda mitad
+      return V(b0.x+(t.x-b0.x)*o,b0.y+(t.y-b0.y)*q,b0.z+(t.z-b0.z)*q)},
     after:(p,gw)=>{cb.ropes.forEach(r=>r.visible=true);cb.ends.forEach(r=>r.visible=true);cb.sleeve.visible=true;const a=gw('Right'),b=gw('Left'),m=a.clone().add(b).multiplyScalar(.5),dir=CB.P.clone().sub(m).normalize(),att=m.clone().addScaledVector(dir,.3);
       [a,b].forEach((g,i)=>{const top=g.clone().add(V(0,.05,0)),knob=g.clone().add(V(0,-.07,0));   // la soga entra por arriba del puño y sale abajo con su tope
         bar3(cb.ropes[i*2],att,top,1);bar3(cb.ropes[i*2+1],top,knob,1);cb.ends[i].position.copy(knob).add(V(0,-.02,0))});
-      cb.sleeve.position.copy(att);alignY(cb.sleeve,dir);cb.clip.position.copy(att).addScaledVector(dir,.04);cb.clip.lookAt(CB.P);between(cb.cab,att.clone().addScaledVector(dir,.06),CB.P)},
+      cb.sleeve.position.copy(att);alignY(cb.sleeve,dir);cb.clip.position.copy(att).addScaledVector(dir,.04);cb.clip.lookAt(CB.P);between(cb.cab,att.clone().addScaledVector(dir,.06),CB.P);
+      if(CB.cx){const up=.16*p;cxq.stacks[1].forEach((pl,k)=>{if(k>=8)pl.position.y=CXY0+k*.038+up});cxCables()}},
     cam:{t:V(0,1.25,.45),yaw:-2.25,pitch:.18,dist:4.5}},
   'apertura-posterior-maquina':{nombre:'Apertura posterior en máquina pec fly',grupo:'Hombro',equip:'rfly',show:['rfly'],musc:{deltPost:1,espalda:.5},
     body:{rx:0,seat:.48},leg:sd=>({ankle:V(sd*.2,0,.42),pole:V(0,.6,1),fwd:V(0,0,1)}),
@@ -1944,27 +1947,28 @@ const cxq={pool:barPool(EQ.cross,24),
   cab:[0,1].map(()=>mk(CY(.004,1,8),M.bar,EQ.cross)),grip:[0,1].map(()=>mk(CY(.018,.12,16),MP,EQ.cross)),
   dh:[0,1,2,3].map(()=>mk(CY(.006,1,8),M.bar,EQ.cross)),clip:[0,1].map(()=>mk(new THREE.TorusGeometry(.016,.005,8,16),M.bar,EQ.cross))};
 let CXQ=null;
-function placeCross(){const Sw=G.localToWorld(C.rest.RightArm.p.clone()),zc=Sw.z-.12,P=cxq.pool,TX=1.08,TH=2.25;P.reset();
+const CX_IN=.27,CXY0=.175;   // v125: separación poste interior–pila y altura de la primera placa (cross.glb)
+function placeCross(){EQ.cross.rotation.set(0,0,0);const Sw=G.localToWorld(C.rest.RightArm.p.clone()),zc=Sw.z-.12,P=cxq.pool,TX=1.5,TH=2.25;P.reset();
   const pul=[];
   [-1,1].forEach((sd,i)=>{const X=sd*TX;
     P.BR(V(X,.03,zc-.2),V(X,TH,zc-.2),.07);P.BR(V(X,.03,zc+.2),V(X,TH,zc+.2),.07);          // postes de la torre
     P.BR(V(X,.03,zc-.34),V(X,.03,zc+.34),.08);P.BR(V(X,TH,zc-.2),V(X,TH,zc+.2),.08);          // base y tapa
     P.BR(V(X-.1,.03,zc),V(X+.1,.03,zc),.06);
-    const rx=X-sd*.14;P.BR(V(rx,.1,zc),V(rx,2.1,zc),.05);P.BR(V(rx,2.1,zc),V(X,2.1,zc),.045);P.BR(V(rx,.1,zc),V(X,.1,zc),.045);   // columna ajustable interior
-    cxq.stacks[i].forEach((pl,k)=>pl.position.set(X,.12+k*.038,zc));
+    const rx=X-sd*CX_IN;P.BR(V(rx,.1,zc),V(rx,2.1,zc),.05);P.BR(V(rx,2.1,zc),V(X,2.1,zc),.045);P.BR(V(rx,.1,zc),V(X,.1,zc),.045);   // columna ajustable interior
+    cxq.stacks[i].forEach((pl,k)=>pl.position.set(X,CXY0+k*.038,zc));
     [-1,1].forEach((o,j)=>between(cxq.rods[i*2+j],V(X,.08,zc+o*.05),V(X,TH-.05,zc+o*.05)));
     cxq.car[i].position.set(rx-sd*.05,.2,zc);
-    const w=V(rx-sd*.11,.17,zc);cxq.wheel[i].position.copy(w);cxq.wheel[i].rotation.set(0,0,0);pul.push(w.clone().add(V(0,.0,0)))});
+    const w=V(rx-sd*.11,.22,zc);cxq.wheel[i].position.copy(w);cxq.wheel[i].rotation.set(0,0,0);pul.push(w.clone().add(V(0,.0,0)))});
   P.BR(V(-TX,TH,zc+.2),V(TX,TH,zc+.2),.08);P.BR(V(-TX,TH,zc-.2),V(TX,TH,zc-.2),.07);          // viga superior
   P.BR(V(-.55,TH-.08,zc+.3),V(.55,TH-.08,zc+.3),.035);[-1,1].forEach(sd=>P.BR(V(sd*.55,TH-.08,zc+.3),V(sd*.55,TH,zc+.2),.04));   // barra de dominadas
-  P.done();CXQ={P:pul,zc,TX}}
+  P.done();CXQ={P:pul,zc,TX};cxSync()}
 function crossAfter(p,gw,grips){
   SIDES.forEach(([s,sd],i)=>{const g=gw(s),Pp=CXQ.P[i];let ax=grips[s].ax.clone().applyQuaternion(G.quaternion).normalize();
     cxq.grip[i].position.copy(g);alignY(cxq.grip[i],ax);
     const to=Pp.clone().sub(g);to.addScaledVector(ax,-to.dot(ax)).normalize();const apex=g.clone().addScaledVector(to,.1);   // asa en D: dos varillas al aro
     [-1,1].forEach((o,j)=>between(cxq.dh[i*2+j],g.clone().addScaledVector(ax,o*.065),apex));
     cxq.clip[i].position.copy(apex);cxq.clip[i].lookAt(Pp);between(cxq.cab[i],apex,Pp);
-    const up=.16*p;cxq.stacks[i].forEach((pl,k)=>{if(k>=8)pl.position.y=.12+k*.038+up})})}
+    const up=.16*p;cxq.stacks[i].forEach((pl,k)=>{if(k>=8)pl.position.y=CXY0+k*.038+up})});cxCables()}
 // trayectoria: brazo casi recto (codo suave) en arco desde abajo, a un lado de la cadera, hasta el frente a la altura de los hombros
 function crossHand(s,sd,p){const S=C.rest[s+'Arm'].p,r=.93*(C.L.arm+C.L.fore);
   const d0=V(sd*.42,-1,-.2).normalize();   // abajo: manos un poco por detrás de la cadera (estiramiento del pecho)
@@ -1977,7 +1981,7 @@ Object.assign(EX,{
     leg:sd=>{const pF=C.rest[(sd<0?'Right':'Left')+'Foot'].p;return{ankle:V(pF.x*.9,0,pF.z+(sd<0?.38:-.2)),pole:V(0,.2,1),fwd:V(sd*.12,0,1)}},   // pie derecho adelante
     arm:{pole:sd=>V(sd,-.5,-.35),ext:8,curl:[50,80,60],axis:sd=>V(1,0,0),palm:sd=>V(-sd*.5,.55,.7)},clear:.04,place:placeCross,
     hand:crossHand,after:crossAfter,
-    cam:{t:V(0,1.05,0),yaw:.5,pitch:.12,dist:5.4}}
+    cam:{t:V(0,1.1,0),yaw:.5,pitch:.12,dist:6.7}}
 });
 /* ===================== TRÍCEPS EN MÁQUINA ===================== */
 // banco en V invertida: cojín de pecho corto y empinado + cojín de brazos más largo que baja al frente;
@@ -2052,13 +2056,13 @@ const SUP_DIR=V(.3,-.45,.85).normalize();
 function placeCrossUni(){EQ.cross.position.set(0,0,0);placeCross();crossParts(true);
   const Sl=G.localToWorld(C.rest.LeftArm.p.clone()),reach=.95*(C.L.arm+C.L.fore);
   const fist=Sl.clone().addScaledVector(SUP_DIR,reach+.085);                    // centro del puño sobre el tubo
-  const colX=fist.x+.01,colZ=fist.z+.03,rx0=CXQ.TX-.14,sh=V(colX-rx0,0,colZ-CXQ.zc);
+  const colX=fist.x+.01,colZ=fist.z+.085,rx0=CXQ.TX-CX_IN,sh=V(colX-rx0,0,colZ-CXQ.zc);
   EQ.cross.position.copy(sh);EQ.cross.updateMatrixWorld(true);
   const y=G.localToWorld(C.rest.RightArm.p.clone()).y-.03;
-  [-1,1].forEach((sd,i)=>{const rx=sd*CXQ.TX-sd*.14;cxq.car[i].position.set(rx-sd*.05,y+.03,CXQ.zc);cxq.wheel[i].position.set(rx-sd*.11,y,CXQ.zc);
+  [-1,1].forEach((sd,i)=>{const rx=sd*CXQ.TX-sd*CX_IN;cxq.car[i].position.set(rx-sd*.05,y+.03,CXQ.zc);cxq.wheel[i].position.set(rx-sd*.11,y,CXQ.zc);
     CXQ.P[i]=cxq.wheel[i].position.clone().add(sh)});
   RD={wrist:toLocalP(Sl.clone().addScaledVector(SUP_DIR,reach))};
-  ex.cam.t=V(sh.x*.4,1.15,sh.z*.5)}
+  ex.cam.t=V(sh.x*.4,1.15,sh.z*.5);cxSync()}
 function rearHandUni(s,sd,p){
   if(sd<0){ex.arm.curl=[12,18,12];   // brazo que trabaja: mano relajada, el grillete jala de la muñeca
     const S=C.rest[s+'Arm'].p,r=.93*(C.L.arm+C.L.fore);
@@ -2072,7 +2076,30 @@ function rearAfterUni(p){const h=C.bones.RightHand.getWorldPosition(V()),f=C.bon
   const toP=P.clone().sub(cc);toP.addScaledVector(d,-toP.dot(d)).normalize();const rp=cc.clone().addScaledVector(toP,.058);
   rdq.ring.position.copy(rp).sub(EQ.cross.position);rdq.ring.quaternion.setFromUnitVectors(V(0,0,1),d);
   between(cxq.cab[1],rp.clone().sub(EQ.cross.position),P.clone().sub(EQ.cross.position));
-  const up=.16*p;cxq.stacks[1].forEach((pl,k)=>{if(k>=8)pl.position.y=.12+k*.038+up})}
+  const up=.16*p;cxq.stacks[1].forEach((pl,k)=>{if(k>=8)pl.position.y=CXY0+k*.038+up});cxCables()}
+/* v125: crossover tipo Body-Solid Pro Clubline hecho en Blender (cross.glb): marco plata en U con esquinas curvas, patas con regatones,
+   varillas cromadas, poleas arriba, viga con agarres de dominadas; placas y carro ajustable con perilla roja. El carro sigue a la polea
+   (altura según el ejercicio) y las placas de arriba suben con el cable. */
+var CXG=null;const cxc=[0,1,2,3].map(()=>mk(CY(.0035,1,8),M.bar,EQ.cross));cxc.forEach(m=>m.visible=false);
+function cxSync(){if(!CXG||!CXQ)return;const g=CXG;g.marco.position.set(0,0,CXQ.zc);
+  cxq.pool.done&&EQ.cross.children.forEach(c=>{if(g.hide.has(c))c.visible=false});
+  [0,1].forEach(i=>{const w=cxq.wheel[i].position;g.carro[i].position.copy(w)});cxCables()}
+function cxCables(){if(!CXG||!CXQ)return;[-1,1].forEach((sd,i)=>{const X=sd*CXQ.TX,xi=X-sd*CX_IN,z=CXQ.zc,top=cxq.stacks[i][11].position.y+.017+.09,w=cxq.wheel[i].position;
+  between(cxc[i*2],V(X,top,z),V(X,2.19,z));between(cxc[i*2+1],V(xi-sd*.065,2.08,z),V(xi-sd*.065,w.y,z));cxc[i*2].visible=cxc[i*2+1].visible=true})}
+loadGLB('cross.glb',P=>{const hide=new Set([...EQ.cross.children].filter(c=>c.isMesh&&!cxq.stacks.flat().includes(c)&&!cxq.cab.includes(c)&&!cxq.grip.includes(c)&&!cxq.dh.includes(c)&&!cxq.clip.includes(c)&&c!==rdq.cuff&&c!==rdq.ring&&!cxc.includes(c)));
+  const marco=P.cross_marco;marco.quaternion.identity();EQ.cross.add(marco);
+  cxq.stacks.forEach(st=>st.forEach((m,k)=>{m.geometry=new THREE.BufferGeometry();const c=P.cross_placa.clone();c.position.set(0,0,0);m.add(c);
+    if(k===11){const t=P.cross_tapa.clone();t.position.set(0,.017,0);m.add(t)}}));
+  const carro=[-1,1].map(sd=>{const c=P.cross_carro.clone();c.scale.set(sd,1,1);EQ.cross.add(c);return c});
+  CXG={marco,carro,hide};cxSync();
+  mat.geometry=new THREE.BufferGeometry();const tp=P.tapete;tp.position.set(0,0,0);tp.quaternion.identity();mat.add(tp)});   // tapete negro sencillo (mismo archivo)
+/* v125: face pull en el crossover: el usuario se para dentro del crossover de frente a la torre derecha (el crossover se gira 90°);
+   el carro sube a la altura de la cara. Se queda la soga y el cable de la columna vieja; la columna se oculta. */
+function placeCrossFP(){placeCable();[...cb.ups,cb.top,cb.base,cb.rail,cb.car,cb.wheel,...cb.stack].forEach(m=>m.visible=false);
+  EQ.cross.position.set(0,0,0);placeCross();crossParts(true);rdq.cuff.visible=rdq.ring.visible=false;cxq.cab.forEach(m=>m.visible=false);
+  const T=CB.P.clone(),w=cxq.wheel[1].position;w.y=T.y;cxq.car[1].position.y=T.y+.03;
+  EQ.cross.rotation.set(0,-Math.PI/2,0);EQ.cross.position.set(w.z,0,T.z-w.x);EQ.cross.updateMatrixWorld(true);
+  CB={P:EQ.cross.localToWorld(w.clone()),cx:1};cxSync()}
 Object.assign(EX,{
   'cruce-poleas-abajo':{...EX['cruce-poleas-abajo'],place:()=>{EQ.cross.position.set(0,0,0);placeCross();crossParts(false)}},
   'deltoides-posterior-polea':{nombre:'Deltoides posterior unilateral en polea con grillete',grupo:'Hombro',equip:'cross',show:['cross'],musc:{deltPost:1,espalda:.6},
@@ -2134,9 +2161,9 @@ function placeFRow(){const R=C.rest,hp=R.Hips.p,hw=G.localToWorld(hp.clone()),st
   bar3(b3,V(-.26,.03,z0+.08),V(.26,.03,z0+.08),.07);
   const pc=V(0,.27,fz+.07);frw.plate.position.copy(pc);frw.plate.rotation.set(.45,0,0);   // v73: plataforma inclinada hacia el frente; la planta del pie se apoya completa
   bar3(b4,V(0,.03,fz+.1),pc.clone().add(V(0,-.02,.05)),.06);bar3(b5,V(-.24,.03,fz),V(-.24,.415,fz+.184),.04);bar3(b6,V(.24,.03,fz),V(.24,.415,fz+.184),.04);
-  FRW={fz};placeCable()}
+  FRW={fz};placeCrossFP()}
 Object.assign(EX,{
-  'face-pull-sentado':{...EX['face-pull-polea'],nombre:'Face pull sentado en polea',show:['cable','frow'],
+  'face-pull-sentado':{...EX['face-pull-polea'],nombre:'Face pull sentado en polea',show:['cable','frow','cross'],
     body:{rx:-12,seat:.46},
     leg:sd=>({ankle:V(sd*.15,.26,FRW?FRW.fz-.05:.9),floor:'abs',up:V(0,.42,-.9),fwd:V(sd*.1,.9,.42),pole:V(sd*.2,1,.2)}),
     cable:{dist:1.55,y:Sw=>Sw.y+.08},place:placeFRow,
