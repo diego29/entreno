@@ -1731,6 +1731,15 @@ function barDiscos(){[['barbell',.688,1.095,[45]],['ez',.41,.595,[25]]].forEach(
     const c=BARQ.clip.clone();c.position.set(sd*(off+.0235),0,0);g.add(c)})})}
 loadGLB('barras.glb',P=>{const sw=(g,part)=>{g.children.forEach(c=>c.visible=false);part.position.set(0,0,0);g.add(part)};
   BARQ.clip=P.clip;BARQ.barbell={};BARQ.ez={};sw(EQ.barbell,P.olimpica);sw(EQ.ez,P.ez);sw(EQ.fbar,P.fija);barDiscos()});
+/* v119: mancuernas hechas en Blender (mancuernas.glb), 3 tamaños: chica (laterales, frontales, curl), mediana (martillo, press de hombro),
+   grande (peso muerto, búlgara, goblet, press de pecho). Si el archivo no carga, se quedan las de antes. */
+var MCQ=null;
+function dbTam(id){id=id||'';if(/lateral|frontal|curl-biceps|curl-mancuerna|concentrad/.test(id))return 'mc_chica';
+  if(/martillo|hombro|arnold/.test(id))return 'mc_mediana';return 'mc_grande'}
+function dbPick(){if(!MCQ)return;const t=dbTam(exId);['dbR','dbL','dbG'].forEach(k=>{const g=EQ[k];if(!g)return;
+  if(!g.userData.mc){g.children.forEach(c=>c.visible=false);g.scale.setScalar(1);g.userData.mc={}}
+  Object.keys(MCQ).forEach(n=>{let o=g.userData.mc[n];if(!o&&n===t){o=g.userData.mc[n]=MCQ[n].clone();o.position.set(0,0,0);g.add(o)}if(o)o.visible=n===t})})}
+loadGLB('mancuernas.glb',P=>{MCQ={mc_chica:P.mc_chica,mc_mediana:P.mc_mediana,mc_grande:P.mc_grande};dbPick()});
 function setDiscos(list){DISCOS=list;barDiscos();if(!LPQ.sled)return;if(LPQ.pl){LPQ.sled.remove(LPQ.pl);LPQ.pl=null}
   if(LPQ.defPl)LPQ.defPl.visible=!list;if(!list)return;
   const g=new THREE.Group();LPQ.pl=g;LPQ.sled.add(g);const xr=.32,Hy=.03,Hz=.30,end=xr+.425;   // un cuerno por lado
@@ -2521,7 +2530,7 @@ function placeBody(){
   G.position.copy(hipsW).sub(h);G.updateMatrixWorld(true);Ginv.copy(G.quaternion).invert();
 }
 function placeEquipStatic(){
-  Object.values(EQ).forEach(g=>g.visible=false);(ex.show||[]).forEach(k=>{if(EQ[k])EQ[k].visible=true});if(ex.equip==='fly')placeFly();if(ex.equip==='dip')placeDip();if(ex.place)ex.place();upgradeTowers();
+  Object.values(EQ).forEach(g=>g.visible=false);(ex.show||[]).forEach(k=>{if(EQ[k])EQ[k].visible=true});if(ex.equip==='fly')placeFly();if(ex.equip==='dip')placeDip();if(ex.place)ex.place();upgradeTowers();dbPick();
   if(ex.equip==='machine'){
     const loc=(x,y,z)=>G.localToWorld(V(x,y,z));const R=C.rest,hp=R.Hips.p,S=R.RightArm.p,hw=G.localToWorld(hp.clone()),st=ex.body.seat;
     seat.position.set(0,st-.045,hw.z+.02);
