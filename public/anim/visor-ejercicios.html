@@ -777,8 +777,10 @@ Object.assign(EX,{
   'jalon-pecho-abierto-barra':{nombre:'Jalón al pecho con agarre abierto',grupo:'Espalda',equip:'lat',show:['lat','latbar'],musc:{dorsal:1,espalda:.5},
     body:{rx:-12,seat:.48},leg:sd=>({ankle:V(sd*.2,0,.45),pole:V(0,.6,1),fwd:V(0,0,1)}),
     arm:{pole:sd=>V(sd,-.4,-.3),ext:10,curl:[45,75,50],axis:sd=>V(1,0,0)},place:placeLat,
-    hand:(s,sd,p)=>{const S=C.rest[s+'Arm'].p,L1=C.L.arm*.99,L2=C.L.fore*.98,dx=.14,zEnd=.17,yE=Math.sqrt(Math.max(0,L1*L1-dx*dx-zEnd*zEnd));
-      const y=yE-2*yE*p,z=Math.sqrt(Math.max(0,L1*L1-dx*dx-y*y));                 // el codo baja por un arco con 45° hacia el frente
+    hand:(s,sd,p)=>{const S=C.rest[s+'Arm'].p,L1=C.L.arm*.99,L2=C.L.fore*.98,dx=Math.min(.12,.5*L1),r=Math.sqrt(L1*L1-dx*dx);
+      // v127: rango completo. El codo gira en el plano y-z desde casi vertical arriba (brazo estirado) hasta abajo y un poco al frente
+      // (la barra llega a la parte alta del pecho). Antes el arco salía casi nulo en la mujer (brazo corto) y la barra se quedaba en la frente.
+      const f0=10*D2R,f1=Math.PI-Math.asin(Math.min(.9,(L1<.235?.085:.105)/r)),f=f0+(f1-f0)*p,y=r*Math.cos(f),z=r*Math.sin(f);
       const E=S.clone().add(V(sd*dx,y,z));ex.arm.pole=()=>V(sd*dx,y,z);
       return E.add(V(0,L2,0))},                                                  // la mano siempre encima del codo: antebrazo vertical; abajo la barra queda a la altura de la barbilla
     after:(p,gw)=>{latPads();const m=gw('Right').add(gw('Left')).multiplyScalar(.5);EQ.latbar.position.copy(m);cableTo(m.clone().add(V(0,.06,0)))},
