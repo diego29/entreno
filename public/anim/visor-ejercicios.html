@@ -75,8 +75,8 @@ stage.prepend(renderer.domElement);
 const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(32,1,0.05,50);
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
 new ResizeObserver(resize).observe(stage);resize();
-scene.add(new THREE.HemisphereLight(0xffffff,0x5a5f68,0.75));
-const key=new THREE.DirectionalLight(0xffffff,0.95);key.position.set(-2.5,4.5,3);key.castShadow=true;key.shadow.mapSize.set(1024,1024);
+scene.add(new THREE.HemisphereLight(0xf2f5ff,0x1c1f25,0.5));   /* v115: menos luz de relleno = más sombra y volumen */
+const key=new THREE.DirectionalLight(0xfff6ee,1.25);key.position.set(-2.5,4.5,3);key.castShadow=true;key.shadow.mapSize.set(1024,1024);
 Object.assign(key.shadow.camera,{left:-2.2,right:2.2,top:2.6,bottom:-1.5,near:.5,far:14});key.shadow.bias=-0.0004;key.shadow.normalBias=0.02;scene.add(key);
 const rim=new THREE.DirectionalLight(0xdfe8ff,0.95);rim.position.set(2.5,3,-3);scene.add(rim);
 const rim2=new THREE.DirectionalLight(0xffe6dc,0.45);rim2.position.set(-3,2.2,-2.5);scene.add(rim2);   /* v114: segunda luz de contorno: separa la silueta del fondo oscuro */
@@ -188,7 +188,7 @@ function buildModel(obj,height,only){   // only: músculos a pintar en este ejer
   if(met.seatY>Hp.y)met.seatY=Hp.y-.1;if(met.chestZ<-1)met.chestZ=rest.RightArm.p.z+.12;if(met.backZ>1)met.backZ=Hp.z-.11;if(!met.torsoW)met.torsoW=.16;if(met.thighZ<-1)met.thighZ=Hp.z+.09;if(met.bellyZ<-1)met.bellyZ=Hp.z+.1;
   return{root,bones,rest,chain,L,colorSets,met,restL,bodyMats,morphMesh};
 }
-const BASE=[.82,.82,.81],RED=[.75,.015,.008];
+const BASE=[.40,.42,.46],RED=[.75,.015,.008];
 /* ===== Rig v2 (dic 2026): huesos de apoyo en hombro y codo, torsión en brazo/antebrazo/muslo y correctivos por ángulo.
    Los huesos de apoyo giran la mitad que su hueso, los de torsión reparten el giro a lo largo del brazo o del muslo,
    y los correctivos (shape keys) se encienden según el ángulo de hombro, codo y cadera. Si el modelo no los trae, no hace nada. */
