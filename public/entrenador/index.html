@@ -382,7 +382,7 @@ details.adv summary{cursor:pointer;font-weight:600;font-size:14px}
 .exthumb img{width:100%;height:100%;object-fit:contain;display:block}
 .pmedia{background:var(--mat);border-radius:16px;overflow:hidden;display:grid;place-items:center}
 .pmedia img{display:block;max-height:32vh;max-width:100%;object-fit:contain}
-.pmedia:has(.poster3d){background:#15181E}
+.pmedia:has(.poster3d){background:#15181E} .pmedia:has(iframe){background:#15181E} .pmedia iframe.anim3d{display:block;width:100%;height:max(240px,34vh);border:0}
 .pmedia img.poster3d{display:block;width:100%;height:max(240px,34vh);object-fit:contain;background:#15181E}
 .mediabox{background:var(--mat);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:grid;place-items:center;min-height:150px}
 .mediabox img{display:block;max-height:260px;max-width:100%;object-fit:contain}
@@ -1203,7 +1203,24 @@ function imgFor(e){if(e?.noImg)return"";const k=exKey(e?.name),l=k?Object.values
 /* Imágenes subidas: se guardan comprimidas en media/{id} y el ejercicio guarda "media:{id}" */
 const ANIMS={"elevacion-frontal-polea": "Elevación frontal en polea con grillete", "press-pecho-maquina": "Press de pecho en máquina", "press-pecho-mancuernas": "Press de pecho con mancuernas", "press-pecho-barra": "Press de pecho con barra", "pec-fly-maquina": "Pec fly en máquina", "fondos-maquina-hammer": "Fondos en máquina tipo Hammer", "cruce-poleas-abajo": "Cruce de poleas desde abajo", "extension-triceps-maquina": "Extensión de tríceps en máquina", "deltoides-posterior-polea": "Deltoides posterior unilateral en polea con grillete", "elevacion-frontal-mancuernas": "Elevación frontal con mancuernas", "elevacion-frontal-barra-fija": "Elevación frontal con barra fija", "press-hombro-maquina-hammer": "Press de hombro Hammer Strength (Iso-Lateral)", "press-hombro-mancuernas-banco": "Press de hombro con mancuernas en banco", "face-pull-polea": "Face pull en polea", "apertura-posterior-maquina": "Apertura posterior en máquina pec fly", "elevacion-lateral-mancuernas": "Elevación lateral con mancuernas", "elevacion-lateral-polea-grillete": "Elevación lateral con grillete en polea", "elevacion-lateral-maquina": "Elevación lateral en máquina", "extension-triceps-polea-soga": "Extensión de tríceps en polea con soga", "extension-triceps-polea-barra": "Extensión de tríceps en polea con barra", "jalon-pecho-abierto-barra": "Jalón al pecho con agarre abierto", "jalon-pecho-cerrado-triangulo": "Jalón al pecho con agarre cerrado (triángulo)", "remo-t": "Remo T con soporte de pecho", "jalon-nautilus": "Jalón unilateral en máquina Nautilus", "sentadilla-smith": "Sentadilla en Smith", "sentadilla-libre": "Sentadilla libre con barra", "sentadilla-hack": "Sentadilla en máquina hack", "prensa-inclinada": "Prensa inclinada 45°", "prensa-horizontal": "Prensa horizontal (asiento en riel, peso integrado)", "sentadilla-goblet": "Sentadilla goblet con mancuerna", "extension-cuadriceps": "Extensión de cuádriceps en máquina", "aductores-maquina": "Aductores en máquina (hacia adentro)", "abductores-maquina": "Abductores en máquina (hacia afuera)", "pantorrilla-de-pie": "Pantorrilla de pie en máquina", "pantorrilla-sentado": "Pantorrilla sentado (costurera)", "pantorrilla-prensa": "Pantorrilla en prensa horizontal", "curl-femoral-acostado": "Curl femoral acostado", "curl-femoral-sentado": "Curl femoral sentado", "peso-muerto-mancuernas": "Peso muerto rumano con mancuernas", "peso-muerto-barra": "Peso muerto rumano con barra", "hip-thrust": "Hip thrust con barra", "bulgara-mancuernas": "Sentadilla búlgara con mancuernas", "prensa-una-pierna": "Prensa horizontal a una pierna", "curl-biceps-barra-z": "Curl de bíceps con barra Z", "curl-martillo-alterno": "Curl martillo alternado con mancuernas", "curl-martillo": "Curl martillo con mancuernas", "curl-predicador-maquina": "Curl de bíceps predicador en máquina", "curl-martillo-polea-soga": "Curl martillo en polea con soga", "plancha": "Plancha (posición de plancha para abdomen)", "plancha-lateral-derecha": "Plancha lateral derecha", "plancha-lateral-izquierda": "Plancha lateral izquierda", "elevacion-piernas-acostado": "Elevación de piernas estiradas acostado", "elevacion-piernas-maquina": "Elevación de piernas estiradas en máquina (silla de capitán)", "elevacion-piernas-colgado": "Elevación de piernas estiradas colgado de barra alta", "ab-coaster": "Ab Coaster de frente", "elevacion-lateral-mancuernas-sentado": "Elevación lateral con mancuernas sentado", "curl-martillo-scott-invertido": "Curl martillo sentado en banco Scott (al revés)", "apertura-unilateral-pec-fly": "Apertura posterior unilateral en pec fly", "face-pull-sentado": "Face pull sentado en polea", "remo-abierto-polea-sentado": "Remo abierto sentado en polea con agarres D largos"};
 function resolveImg(src){if(!src)return"";if(String(src).startsWith("media:"))return S.media?.[src.slice(6)]?.data||"";if(String(src).startsWith("anim:"))return ANIMS[src.slice(5)]?"../anim/fotos/"+src.slice(5)+".jpg":"";return String(src).replace(/(^|\/)gifs\/([a-z0-9-]+)\.gif$/,"$1gifs/$2.webp")}   // GIFs servidos como WebP animado (≈85% menos peso)
-function playerMedia(e,cid){const u=imgFor(e);return `<img class="${/anim\/fotos\//.test(u||"")?"poster3d":""}" src="${esc(u)}" alt="${esc(e.name)}" decoding="async">`}   // v69: en Tempo solo la imagen del diseño 3D (la animación queda en Reps)
+/* v113: Tempo también muestra la animación 3D (antes solo la imagen). Mismo visor que Reps, con el personaje del cliente,
+   los discos de la serie y el visor conservado entre redibujos (paint) para no volver a cargar el motor 3D. */
+function animOfE(e){const m=/anim\/fotos\/([a-z0-9-]+)\.jpg$/.exec(imgFor(e)||"");return m?m[1]:""}
+const animSrc=id=>(id==="elevacion-frontal-polea"?"../anim/visor.html":"../anim/visor-ejercicios.html")+"?ej="+encodeURIComponent(id);
+function animFrame(id,name,cid,disc){const mo=S.clients?.[cid]?.anim==="mujer"?"mujer":"hombre";
+  return `<iframe class="anim3d" style="background:#15181E url(../anim/fotos/${id}.jpg) center/contain no-repeat" src="${animSrc(id)}&modelo=${mo}&compact=1"${disc!=null?` data-discos="${esc(disc)}" onload="sendDiscos(this)"`:""} title="Técnica 3D: ${esc(name||"")}"></iframe>`}
+function sendDiscos(f){try{if(f&&f.contentWindow&&f.dataset.discos!=null)f.contentWindow.postMessage({t:"discos",d:f.dataset.discos},"*")}catch(e){}}
+function playerMedia(e,cid,disc){const id=animOfE(e);if(id)return animFrame(id,e.name,cid,disc);const u=imgFor(e);return `<img src="${esc(u)}" alt="${esc(e.name)}" decoding="async">`}
+function hold3d(e,cid){const id=animOfE(e);return id?`<div class="pmedia" hidden>${animFrame(id,e.name,cid)}</div>`:""}   // en descanso: el del ejercicio que sigue, oculto y ya cargado
+function paint(el,html){const old=el.querySelector("iframe.anim3d");if(!old){el.innerHTML=html;return}
+  const t=document.createElement("div");t.innerHTML=html;const nu=t.querySelector("iframe.anim3d");
+  const up=(n,r)=>{const a=[];for(;n&&n!==r;n=n.parentNode)a.unshift(n);return n===r?a:null},pn=nu&&up(nu,t),po=up(old,el);
+  if(!pn||!po||nu.getAttribute("src")!==old.getAttribute("src")||pn.length!==po.length||pn.some((x,i)=>x.tagName!==po[i].tagName)){el.innerHTML=html;return}
+  let O=el,N=t;
+  for(let i=0;i<pn.length;i++){const ko=po[i],kn=pn[i],kids=[...N.childNodes],k=kids.indexOf(kn);
+    [...O.childNodes].forEach(c=>{if(c!==ko)c.remove()});kids.slice(0,k).forEach(c=>O.insertBefore(c,ko));kids.slice(k+1).forEach(c=>O.appendChild(c));
+    [...ko.attributes].forEach(a=>{if(!kn.hasAttribute(a.name))ko.removeAttribute(a.name)});
+    [...kn.attributes].forEach(a=>{if(a.name!=="src"&&ko.getAttribute(a.name)!==a.value)ko.setAttribute(a.name,a.value)});O=ko;N=kn}}
 function mediaInner(src,empty){const u=resolveImg(src);if(String(src||"").startsWith("anim:")&&u)return `<img class="poster3d" src="${esc(u)}" alt="" decoding="async">`;return u?`<img src="${esc(u)}" alt="">`:`<div class="noimg">${ICON.img}<span>${empty}</span></div>`}
 function readFileURL(f){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f)})}
 async function compressImage(f){
@@ -2569,10 +2586,10 @@ function peekHTML(p){const k=PEEK.k,s=p.plan[k],e=p.exercises[s.ei],u=exUnit(e),
 function peekStep(p,k,d){const ei=p.plan[k].ei;let j=k;while(j>=0&&j<p.plan.length&&p.plan[j].ei===ei)j+=d;if(j<0||j>=p.plan.length)return-1;
   if(d<0){const e2=p.plan[j].ei;while(j>0&&p.plan[j-1].ei===e2)j--}return j}
 function firstOfEx(p,k){const ei=p.plan[k].ei;let j=k;while(j>0&&p.plan[j-1].ei===ei)j--;return j}
-function drawPlayer(){drawPlayer0();const p=W[CUR];if(p)phaseFx(CUR+"|"+p.phase+"|"+(p.phase==="set"||p.phase==="rest"?p.plan[p.k]?.ei:""))}
+function drawPlayer(){drawPlayer0();document.querySelectorAll("#player iframe.anim3d[data-discos]").forEach(sendDiscos);const p=W[CUR];if(p)phaseFx(CUR+"|"+p.phase+"|"+(p.phase==="set"||p.phase==="rest"?p.plan[p.k]?.ei:""))}
 function drawPlayer0(){
   const p=W[CUR];if(!p)return;const el=$("#player");
-  if(peekOn(p)){el.innerHTML=peekHTML(p);return}
+  if(peekOn(p)){paint(el,peekHTML(p));return}
   if(p.phase==="done"){el.innerHTML=`<div class="in">${switcherHTML()}${doneHTML(p)}</div>`;return}
   if(p.phase==="energy"){const first=p.exercises[p.plan[0].ei];
     el.innerHTML=`<div class="in">${headHTML(p,"Antes de empezar")}
@@ -2584,7 +2601,7 @@ function drawPlayer0(){
     return}
   if(p.phase==="rest"){
     const left=restLeft(p);const n=nextInfo(p);
-    el.innerHTML=`<div class="in restv">${headHTML(p,"Descanso")}
+    paint(el,`<div class="in restv">${headHTML(p,"Descanso")}${n?hold3d(n.e,p.clientId):""}
       <div class="card restcard"><div class="rt"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--line)" stroke-width="9"/>
       <circle id="ring" cx="60" cy="60" r="52" fill="none" stroke="${p.lastFeel&&FEEL[p.lastFeel]?FEEL[p.lastFeel].c:"var(--accent)"}" stroke-width="9" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="${326.7*(1-left/Math.max(1,p.restTotal))}"/></svg>
       <div class="t" id="t-left">${mmssDim(left)}</div></div>
@@ -2594,7 +2611,7 @@ function drawPlayer0(){
       ${n?nextCardHTML(p,n.s,restTrans(p,n),true):""}
       <div class="restfoot"><button class="btn ghost block" id="peek-open">👁 Ver la rutina sin parar el descanso</button>
       ${sessions().length>1?`<p class="muted" style="margin:0;text-align:center;font-size:12.5px">Mientras descansa, toca otro cliente arriba para registrar su serie.</p>`:""}
-      <button class="btn primary block done-btn" id="r-skip">Saltar descanso</button></div></div>`;
+      <button class="btn primary block done-btn" id="r-skip">Saltar descanso</button></div></div>`);
     return;
   }
   const s=step(p),e=p.exercises[s.ei],u=exUnit(e);
@@ -2619,13 +2636,13 @@ function drawPlayer0(){
   if(inGroup){const pos=grp.indexOf(s.ei);const nxt=grp[pos+1];
     partner=`<div class="ssbar"><b>${groupLabel(grp.length)} · ronda ${s.si+1}</b> ${grp.map((i,j)=>`<span class="${i===s.ei?"on":""}">${String.fromCharCode(97+j)}. ${esc(p.exercises[i].name)}</span>`).join("")}
       <small>${nxt!=null?`Después: ${esc(p.exercises[nxt].name)}, sin descanso`:`Después: descanso de ${esc(e.rest||"0")} s`}</small></div>`}
-  el.innerHTML=`<div class="in">${headHTML(p,`${doneSets(p)}/${totalSets(p)} series`)}
+  paint(el,`<div class="in">${headHTML(p,`${doneSets(p)}/${totalSets(p)} series`)}
     ${partner}
     ${own||wasSkipped?`<div class="editbar"><span>${own?"✓ Serie ya registrada · puedes corregirla":"Serie saltada · puedes registrarla"}</span><button class="btn" id="go-cur">Ir a la actual →</button></div>`:""}
     <div class="exhero"><div class="p-set">Serie ${s.si+1} de ${setsOf(e)}</div><div class="p-name">${esc(e.name)}</div>
     <div class="goal">${parseInt(e.tWork,10)>0?`<span>Por tiempo <b>${esc(e.tWork)} s</b> · ${esc(e.tRest||0)} s desc.</span>`:""}<span>Meta <b>${esc(tgt||"–")}</b> reps</span>${pw||e.weight?`<span><b>${esc(pw?fmtN(pw):firstNum(e.weight))} ${u}${e.equip==="db"?" c/u":""}</b></span>`:""}${e.equip&&!(e.equip==="db"&&!e.uni)?`<span>${eqCaption(e)}</span>`:""}${parseInt(e.rest,10)>0&&!(inGroup&&grp.indexOf(s.ei)<grp.length-1)?`<span>${esc(e.rest)} s desc.</span>`:""}</div>
     <div class="sdots" aria-hidden="true">${Array.from({length:setsOf(e)},(_,i)=>`<i class="${p.results[s.ei][i]?"done":i===s.si?"cur":""}"></i>`).join("")}</div></div>
-    ${imgFor(e)?`<div class="pmedia">${playerMedia(e,p.clientId)}</div>`:""}
+    ${imgFor(e)?`<div class="pmedia">${playerMedia(e,p.clientId,ld&&p.plates?.[s.ei]?p.plates[s.ei].join(","):null)}</div>`:""}
     ${p.dl?`<div class="dlbar">↻ Semana de recuperación: 20% menos peso, todo en Fácil.</div>`:""}
     ${upHTML||whyHTML}
     ${e.notes?`<div class="note" style="font-size:14px">${esc(e.notes)}</div>`:""}
@@ -2647,7 +2664,7 @@ ${ld?totalBoxHTML(p,s.ei):xpOn?xpBoxHTML(e,p.xp[s.ei]):`      <div class="steppe
     <div class="row" style="justify-content:space-between">
       <button class="btn ghost" id="ex-prev" ${prevK(p,p.k-1)<0?"disabled":""}>← Anterior</button>
       <button class="btn ghost" id="ex-skip" style="color:var(--muted)">Saltar ejercicio</button>
-      <button class="btn ghost" id="ex-next" ${peekStep(p,p.k,1)<0?"disabled":""}>Ver siguiente 👁</button></div></div>`;
+      <button class="btn ghost" id="ex-next" ${peekStep(p,p.k,1)<0?"disabled":""}>Ver siguiente 👁</button></div></div>`);
 }
 function advance(p,o={}){
   const cur=step(p),e=p.exercises[cur.ei];p.draft=null;
