@@ -96,6 +96,7 @@ h1{font-family:var(--display);font-weight:800;font-size:clamp(34px,6vw,52px);lin
 @media (min-width:900px){.sh-body{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}.stagebox{position:sticky;top:76px}}
 .stagebox{display:flex;flex-direction:column;gap:10px;min-width:0}
 .stage{position:relative;aspect-ratio:1;max-width:100%;width:100%;border-radius:20px;overflow:hidden;background:var(--stage) center/cover no-repeat}
+.vars{display:flex;flex-wrap:wrap;gap:6px}
 .stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
 .stage .ld{position:absolute;left:12px;bottom:12px;font-size:12px;font-weight:600;color:#C9CED6;background:rgba(0,0,0,.45);padding:4px 10px;border-radius:999px}
 .hint{font-size:12.5px;color:var(--muted)}
@@ -163,10 +164,22 @@ const GROUPS=["Pecho","Espalda","Hombro","Brazo","Pierna","Core"];
 const S={cat:[],pats:[],lib:{},notes:[],mod:"hombre",g:"Todos",q:"",st:"",cur:null,db:null,trainer:false,user:null};
 try{const m=localStorage.getItem("bib3d-mod");if(m==="mujer")S.mod="mujer"}catch(e){}
 let tT;function toast(t){const el=$("#toast");el.textContent=t;el.classList.add("on");clearTimeout(tT);tT=setTimeout(()=>el.classList.remove("on"),2400)}
-const imgOf=id=>ART?ART.imgs[id]:`../anim/fotos/${id}.jpg`;
+const imgOf=id=>ART?(ART.imgs[id]||ART.imgs[allVars(id)[0]?.id]||""):`../anim/fotos/${id}.jpg`;
 const libOf=id=>Object.values(S.lib).find(x=>x.img==="anim:"+id);
 const pend=id=>S.notes.filter(n=>!n.done&&n.ex===id);
 const fmtD=t=>new Date(t).toLocaleDateString("es-MX",{day:"numeric",month:"short"});
+/* v128: la biblioteca se acomoda por PATRÓN: una tarjeta por patrón (press de pecho, jalón al pecho, tríceps…) y dentro se cambia
+   de variante (máquina, mancuernas, agarre…) sin recargar el 3D. Cada variante conserva su id, sus valores y sus correcciones. */
+const PATN={sentadilla:"Sentadilla y prensa",bisagra:"Peso muerto rumano",zancada:"Pierna a una pierna",ext_rodilla:"Extensión de cuádriceps",curl_fem:"Curl femoral",
+  ext_cadera:"Hip thrust",abd_cadera:"Aductores y abductores",pantorrilla:"Pantorrilla",empuje_h:"Press de pecho",empuje_inc:"Press inclinado",apertura:"Aperturas de pecho",
+  fondos:"Fondos",empuje_v:"Press de hombro",hombro_ant:"Elevación frontal",hombro_lat:"Elevación lateral",hombro_post:"Deltoides posterior",jalon_v:"Jalón al pecho",
+  remo:"Remo",flex_codo:"Curl de bíceps",ext_codo:"Tríceps",core_flex:"Abdomen: elevación de piernas",core_estab:"Plancha"};
+const patOf=e=>e.lib?.pattern||e.id,varOf=e=>e.var||e.nombre;
+const PAT_LAST={};   // última variante vista de cada patrón
+function patList(list){const m=new Map();list.forEach(e=>{const k=patOf(e);if(!m.has(k))m.set(k,[]);m.get(k).push(e)});
+  const ord=S.pats.map(p=>p[0]);return [...m.entries()].sort((a,b)=>(ord.indexOf(a[0])+1||99)-(ord.indexOf(b[0])+1||99)).map(([k,v])=>({k,nom:PATN[k]||v[0].nombre,v,grupo:v[0].grupo}))}
+const leadOf=p=>p.v.find(e=>e.id===PAT_LAST[p.k])||p.v[0];
+const allVars=id=>{const e=S.cat.find(x=>x.id===id);return e?S.cat.filter(x=>patOf(x)===patOf(e)):[]};
 
 /* ---------- correcciones: en la base (sitio) o en este navegador (artefacto) ---------- */
 function loadLocalNotes(){try{S.notes=JSON.parse(localStorage.getItem("bib3d-notas")||"[]")}catch(e){S.notes=[]}}
@@ -177,27 +190,28 @@ async function saveNotes(){if(S.db&&S.trainer){try{await S.db.doc("privnotes/_an
 function filtered(){const q=S.q.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
   return S.cat.filter(e=>(S.g==="Todos"||e.grupo===S.g)&&(!q||(e.nombre+" "+e.id+" "+e.musc.map(m=>m.m).join(" ")).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").includes(q))
     &&(!S.st||(S.st==="lib"&&libOf(e.id))||(S.st==="falta"&&!libOf(e.id))||(S.st==="corr"&&pend(e.id).length)))}
-function drawGroups(){const c={};S.cat.forEach(e=>c[e.grupo]=(c[e.grupo]||0)+1);
-  $("#groups").innerHTML=["Todos",...GROUPS.filter(g=>c[g])].map(g=>`<button type="button" class="chip" data-g="${g}" aria-pressed="${S.g===g}">${g} ${g==="Todos"?S.cat.length:c[g]}</button>`).join("")}
-function drawGrid(){const list=filtered();const haveLib=!!S.trainer;
-  $("#grid").innerHTML=list.length?list.map(e=>{const L=libOf(e.id),p=pend(e.id).length;
+function drawGroups(){const c={};patList(S.cat).forEach(p=>c[p.grupo]=(c[p.grupo]||0)+1);
+  $("#groups").innerHTML=["Todos",...GROUPS.filter(g=>c[g])].map(g=>`<button type="button" class="chip" data-g="${g}" aria-pressed="${S.g===g}">${g} ${g==="Todos"?patList(S.cat).length:c[g]}</button>`).join("")}
+function drawGrid(){const list=patList(filtered());const haveLib=!!S.trainer;
+  $("#grid").innerHTML=list.length?list.map(pt=>{const e=leadOf(pt),n=pt.v.length,inL=pt.v.filter(x=>libOf(x.id)).length,L=inL===n,p=pt.v.reduce((a,x)=>a+pend(x.id).length,0);
     return `<button type="button" class="card" data-ex="${e.id}"><div class="ph"><img src="${imgOf(e.id)}" alt="" loading="lazy" decoding="async">
       <div class="flag">${p?`<span class="pill warn">${p} corrección${p>1?"es":""}</span>`:""}</div></div>
-      <div class="bd"><div class="nm">${esc(e.nombre)}</div><div class="meta"><span class="pill g">${esc(e.grupo)}</span>${haveLib?(L?`<span class="pill ok">En tu biblioteca</span>`:`<span class="pill add">Por agregar</span>`):""}</div></div></button>`}).join("")
+      <div class="bd"><div class="nm">${esc(pt.nom)}</div><div class="meta"><span class="pill g">${esc(e.grupo)}</span>${n>1?`<span class="pill g">${n} variantes</span>`:""}${haveLib?(L?`<span class="pill ok">En tu biblioteca</span>`:`<span class="pill add">${inL?inL+" de "+n+" en tu biblioteca":"Por agregar"}</span>`):""}</div></div></button>`}).join("")
     :`<div class="empty" style="grid-column:1/-1">Ningún ejercicio coincide. Prueba con otra palabra o quita el filtro.</div>`;
   const inLib=S.cat.filter(e=>libOf(e.id)).length,np=S.notes.filter(n=>!n.done).length;
-  $("#sum").textContent=`${S.cat.length} ejercicios con animación`+(S.trainer?` · ${inLib} en tu biblioteca`:"");
+  $("#sum").textContent=`${patList(S.cat).length} ejercicios · ${S.cat.length} variantes con animación`+(S.trainer?` · ${inLib} en tu biblioteca`:"");
   $("#dtxt").innerHTML=np?`<b>${np} pendiente${np>1?"s":""}</b> para corregir o crear. Cópialos y pégalos en el chat con Claude.`:"Toca un ejercicio para verlo en 3D, agregarlo o anotar una corrección.";
   $("#copyall").textContent=np?`Copiar pendientes (${np})`:"Copiar pendientes";$("#copyall").disabled=!np}
 function drawAll(){drawGroups();drawGrid();if(S.cur)drawSheet(false)}
 
 /* ---------- visor ---------- */
-function viewerSrc(id){return `../anim/visor-ejercicios.html?ej=${encodeURIComponent(id)}&modelo=${S.mod}&compact=1`}
+const varsQ=id=>allVars(id).map(x=>x.id).filter(x=>x!==id).join(",");
+function viewerSrc(id){return `../anim/visor-ejercicios.html?ej=${encodeURIComponent(id)}&modelo=${S.mod}&compact=1&vars=${varsQ(id)}`}
 let fbxCache={};
 window.__fbxBuf=m=>{if(!fbxCache[m]){const b=atob(ART.fbx[m]),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);fbxCache[m]=u.buffer}return fbxCache[m].slice(0)};
 function mountViewer(){const box=$("#stage");if(!box||!S.cur)return;const id=S.cur;box.style.backgroundImage=`url("${imgOf(id)}")`;
   const f=document.createElement("iframe");f.title="Animación 3D de "+(S.cat.find(e=>e.id===id)?.nombre||id);f.setAttribute("allow","fullscreen");
-  if(ART){const q=`ej=${id}&modelo=${S.mod}&compact=1`;
+  if(ART){const q=`ej=${id}&modelo=${S.mod}&compact=1&vars=${varsQ(id)}`;
     const shim=`<script>window.__Q=${JSON.stringify(q)};(function(){var F=window.fetch;window.fetch=function(u,o){var s=String(u);if(/^modelos\\//.test(s)){var m=/mujer/.test(s)?"mujer":"hombre";return Promise.resolve({ok:true,status:200,arrayBuffer:function(){return Promise.resolve(parent.__fbxBuf(m))}})}return F.apply(this,arguments)}})()<\/script>`;
     f.srcdoc=ART.visor.replace("<head>","<head>"+shim)}
   else f.src=viewerSrc(id);
@@ -229,19 +243,24 @@ function notesBox(e){const all=S.notes.filter(n=>n.ex===e.id).sort((a,b)=>a.done
     ${all.length?`<div class="notes">${all.map(n=>`<div class="note ${n.done?"done":""}"><input type="checkbox" data-done="${n.id}" ${n.done?"checked":""} aria-label="Marcar como corregido"><div class="tx">${esc(n.text)}<small>${fmtD(n.at)}${n.done?" · corregido":""}</small></div><button class="del" type="button" data-del="${n.id}">Borrar</button></div>`).join("")}</div>`:`<div class="hint">¿Algo se ve mal? Describe qué y en qué momento: "los pies atraviesan la plataforma al estirar los brazos".</div>`}
     <textarea class="inp" id="n-text" rows="2" placeholder="Qué corregir en la animación"></textarea>
     <button class="btn" type="button" data-act="addnote">Guardar corrección</button></div>`}
-function drawSheet(remount=true){const e=S.cat.find(x=>x.id===S.cur);if(!e)return;const i=filtered().findIndex(x=>x.id===e.id),list=filtered();
+function colHtml(e){return `
+        <div><div class="eyebrow">${esc(e.grupo)} · ${esc(PATN[patOf(e)]||"")}</div><h2 class="ttl">${esc(e.nombre)}</h2></div>
+        ${(()=>{const vs=allVars(e.id);return vs.length>1?`<div class="box"><h3>Variante</h3><div class="vars" role="group" aria-label="Variante">${vs.map(x=>`<button type="button" class="chip" data-var="${x.id}" aria-pressed="${x.id===e.id}">${esc(varOf(x))}${pend(x.id).length?" •":""}</button>`).join("")}</div></div>`:""})()}
+        <div class="box"><h3>Músculos</h3><div class="musc">${e.musc.map(m=>`<span class="pill ${m.p?"main":"g"}">${esc(m.m)}</span>`).join("")}</div><div class="hint">En rojo, el principal. Así se iluminan en la animación.</div></div>
+        ${libBox(e)}${notesBox(e)}
+`}
+// v128: cambiar de variante solo redibuja el texto; el iframe del 3D no se toca (moverlo lo recargaría)
+function drawCol(){const e=S.cat.find(x=>x.id===S.cur);if(!e)return;$("#sh-t").textContent=e.nombre;$("#sheet .col").innerHTML=colHtml(e)}
+function drawSheet(remount=true){const e=S.cat.find(x=>x.id===S.cur);if(!e)return;const list=patList(filtered()),i=list.findIndex(p=>p.k===patOf(e));
   const keep=$("#stage")?.querySelector("iframe");
   $("#sheet").innerHTML=`<div class="sh-top"><button class="ib" type="button" data-act="close" aria-label="Cerrar">${X}</button><div class="t" id="sh-t">${esc(e.nombre)}</div>
       <button class="ib" type="button" data-act="prev" aria-label="Anterior" ${i>0?"":"disabled"}>${L_}</button><button class="ib" type="button" data-act="next" aria-label="Siguiente" ${i>=0&&i<list.length-1?"":"disabled"}>${R_}</button></div>
     <div class="sh-body">
       <div class="stagebox"><div class="stage" id="stage"><span class="ld">Cargando 3D…</span></div><div class="trow"><div class="seg" role="group" aria-label="Personaje"><button type="button" data-mod="hombre" aria-pressed="${S.mod==="hombre"}">Hombre</button><button type="button" data-mod="mujer" aria-pressed="${S.mod==="mujer"}">Mujer</button></div><div class="hint" style="flex:1;min-width:0">Arrastra para girar. Pausa arriba a la derecha.</div></div></div>
-      <div class="col">
-        <div><div class="eyebrow">${esc(e.grupo)} · ${e.id}</div><h2 class="ttl">${esc(e.nombre)}</h2></div>
-        <div class="box"><h3>Músculos</h3><div class="musc">${e.musc.map(m=>`<span class="pill ${m.p?"main":"g"}">${esc(m.m)}</span>`).join("")}</div><div class="hint">En rojo, el principal. Así se iluminan en la animación.</div></div>
-        ${libBox(e)}${notesBox(e)}
-      </div></div>`;
+      <div class="col">${colHtml(e)}</div>
+</div>`;
   if(remount||!keep)mountViewer();else $("#stage").appendChild(keep)}
-function openEx(id){S.cur=id;const sc=$("#scrim"),sh=$("#sheet");sc.hidden=false;sh.hidden=false;drawSheet();requestAnimationFrame(()=>{sc.classList.add("open");sh.classList.add("open")});document.body.style.overflow="hidden";
+function openEx(id){S.cur=id;{const e=S.cat.find(x=>x.id===id);if(e)PAT_LAST[patOf(e)]=id}const sc=$("#scrim"),sh=$("#sheet");sc.hidden=false;sh.hidden=false;drawSheet();requestAnimationFrame(()=>{sc.classList.add("open");sh.classList.add("open")});document.body.style.overflow="hidden";
   try{history.replaceState(null,"","#"+id)}catch(e){}}
 function closeSheet(){const sc=$("#scrim"),sh=$("#sheet");sc.classList.remove("open");sh.classList.remove("open");document.body.style.overflow="";S.cur=null;
   setTimeout(()=>{if(!S.cur){sh.hidden=true;sc.hidden=true;sh.innerHTML=""}},280);try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}}
@@ -272,13 +291,16 @@ document.addEventListener("click",async ev=>{const t=ev.target.closest("button,[
   if(t.dataset.g){S.g=t.dataset.g;drawAll();return}
   if(t.dataset.mod){S.mod=t.dataset.mod;try{localStorage.setItem("bib3d-mod",S.mod)}catch(e){}document.querySelectorAll("[data-mod]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mod===S.mod));if(S.cur)mountViewer();return}
   if(t.dataset.ex){openEx(t.dataset.ex);return}
+  if(t.dataset.var){if(t.dataset.var===S.cur)return;S.cur=t.dataset.var;const e=S.cat.find(x=>x.id===S.cur);PAT_LAST[patOf(e)]=S.cur;
+    const f=$("#stage")?.querySelector("iframe");if(f)try{f.contentWindow.postMessage({t:"ej",id:S.cur},"*")}catch(err){}
+    f?drawCol():drawSheet();drawGrid();try{history.replaceState(null,"","#"+S.cur)}catch(err){}return}
   if(t.id==="newreq")return reqSheet();
   if(t.id==="copyall")return copyPending();
   if(t.dataset.done){const n=S.notes.find(x=>x.id===t.dataset.done);if(n){n.done=t.checked;await saveNotes();drawGrid();S.cur?drawSheet(false):reqSheet()}return}
   if(t.dataset.del){S.notes=S.notes.filter(x=>x.id!==t.dataset.del);await saveNotes();drawGrid();S.cur?drawSheet(false):reqSheet();return}
   const a=t.dataset.act;if(!a)return;
   if(a==="close"||t===$("#scrim"))return closeSheet();
-  if(a==="prev"||a==="next"){const l=filtered(),i=l.findIndex(x=>x.id===S.cur),j=i+(a==="next"?1:-1);if(l[j]){S.cur=l[j].id;drawSheet();$("#sheet").scrollTop=0;try{history.replaceState(null,"","#"+S.cur)}catch(e){}}return}
+  if(a==="prev"||a==="next"){const l=patList(filtered()),c=S.cat.find(x=>x.id===S.cur),i=l.findIndex(p=>p.k===patOf(c)),j=i+(a==="next"?1:-1);if(l[j]){S.cur=leadOf(l[j]).id;drawSheet();$("#sheet").scrollTop=0;try{history.replaceState(null,"","#"+S.cur)}catch(e){}}return}
   if(a==="login"){try{await S.fb.auth.google()}catch(e){toast("No se pudo entrar: "+(e?.code||"intenta de nuevo"))}return}
   if(a==="logout"){await S.fb.auth.out();return}
   if(a==="addnote"){const v=$("#n-text").value.trim();if(!v){$("#n-text").focus();return}

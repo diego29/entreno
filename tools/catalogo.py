@@ -38,11 +38,32 @@ for line in t.split('\n'):
         if str(v.get('img','')).startswith('anim:'):lib.setdefault(v['img'][5:],{'libId':k,**{x:v.get(x,'') for x in ('name','group','sets','reps','rest','notes','pattern')}})
 PAT_DEF={'face-pull-polea':'hombro_post','elevacion-lateral-mancuernas':'hombro_lat','sentadilla-smith':'sentadilla','sentadilla-hack':'sentadilla','prensa-inclinada':'sentadilla',
   'extension-cuadriceps':'ext_rodilla','abductores-maquina':'abd_cadera','curl-femoral-acostado':'curl_fem','peso-muerto-mancuernas':'bisagra','hip-thrust':'ext_cadera',
-  'bulgara-mancuernas':'zancada','plancha-lateral-derecha':'core_estab','elevacion-piernas-acostado':'core_flex'}
+  'bulgara-mancuernas':'zancada','plancha-lateral-derecha':'core_estab','elevacion-piernas-acostado':'core_flex',
+  # v128: variantes por agarre
+  **{k:'jalon_v' for k in ('jalon-pecho-w-ancha','jalon-pecho-w-media','jalon-pecho-w-cerrada','jalon-pecho-cerrado-neutro','jalon-pecho-cerrado-prono','jalon-pecho-doble-d','jalon-pecho-soga')},
+  **{k:'ext_codo' for k in ('extension-triceps-polea-w','extension-triceps-polea-neutro','extension-triceps-polea-prono','extension-triceps-polea-doble-d')}}
+# v128: nombre corto de cada variante dentro de su patrón (lo que sale en los botones del ejercicio)
+VAR={'press-pecho-maquina':'Máquina','press-pecho-mancuernas':'Mancuernas','press-pecho-barra':'Barra','pec-fly-maquina':'Pec fly en máquina','cruce-poleas-abajo':'Poleas desde abajo',
+  'fondos-maquina-hammer':'Máquina Hammer','elevacion-frontal-mancuernas':'Mancuernas','elevacion-frontal-barra-fija':'Barra fija','press-hombro-maquina-hammer':'Máquina Hammer',
+  'press-hombro-mancuernas-banco':'Mancuernas','face-pull-polea':'Face pull de pie','face-pull-sentado':'Face pull sentado','apertura-posterior-maquina':'Pec fly invertido',
+  'apertura-unilateral-pec-fly':'Pec fly a una mano','deltoides-posterior-polea':'Polea a una mano','elevacion-lateral-mancuernas':'Mancuernas de pie',
+  'elevacion-lateral-mancuernas-sentado':'Mancuernas sentado','elevacion-lateral-polea-grillete':'Polea con grillete','elevacion-lateral-maquina':'Máquina',
+  'extension-triceps-polea-soga':'Soga','extension-triceps-polea-barra':'Barra recta','extension-triceps-maquina':'Máquina','extension-triceps-polea-w':'Barra W',
+  'extension-triceps-polea-neutro':'Agarre neutro','extension-triceps-polea-prono':'Agarre prono','extension-triceps-polea-doble-d':'Doble D',
+  'jalon-pecho-abierto-barra':'Barra abierta','jalon-pecho-w-ancha':'W ancha','jalon-pecho-w-media':'W media','jalon-pecho-w-cerrada':'W cerrada',
+  'jalon-pecho-cerrado-neutro':'Cerrado neutro','jalon-pecho-cerrado-prono':'Cerrado prono','jalon-pecho-doble-d':'Doble D','jalon-pecho-soga':'Soga',
+  'jalon-pecho-cerrado-triangulo':'Triángulo','jalon-nautilus':'Nautilus a una mano','remo-t':'Remo T','remo-abierto-polea-sentado':'Polea con agarres D largos',
+  'sentadilla-smith':'Smith','sentadilla-libre':'Barra libre','sentadilla-hack':'Hack','prensa-inclinada':'Prensa 45°','prensa-horizontal':'Prensa horizontal','sentadilla-goblet':'Goblet',
+  'extension-cuadriceps':'Máquina','aductores-maquina':'Aductores','abductores-maquina':'Abductores','pantorrilla-de-pie':'De pie','pantorrilla-sentado':'Sentado',
+  'pantorrilla-prensa':'En prensa','curl-femoral-acostado':'Acostado','curl-femoral-sentado':'Sentado','peso-muerto-mancuernas':'Mancuernas','peso-muerto-barra':'Barra',
+  'hip-thrust':'Con barra','bulgara-mancuernas':'Búlgara','prensa-una-pierna':'Prensa a una pierna','curl-biceps-barra-z':'Barra Z','curl-martillo-alterno':'Martillo alternado',
+  'curl-martillo':'Martillo','curl-predicador-maquina':'Predicador','curl-martillo-polea-soga':'Martillo en polea','curl-martillo-scott-invertido':'Martillo en Scott',
+  'plancha':'Plancha','plancha-lateral-derecha':'Lateral derecha','plancha-lateral-izquierda':'Lateral izquierda','elevacion-piernas-acostado':'Acostado',
+  'elevacion-piernas-maquina':'Silla de capitán','elevacion-piernas-colgado':'Colgado','ab-coaster':'Ab Coaster'}
 PATS=json.dumps(re.findall(r'\["([a-z_]+)","([^"]+)","([^"]+)"\]',t[t.index('const PATTERNS=['):t.index('];',t.index('const PATTERNS=['))]))
 out=[]
 for e in ex:
     if not os.path.exists(os.path.join(ROOT,'anim/fotos',e['id']+'.jpg')):print('sin foto:',e['id'])
-    out.append({**e,'lib':lib.get(e['id']) or {'libId':'','name':e['nombre'],'group':e['grupo'],'sets':'3','reps':'10-12','rest':'90','notes':'','pattern':PAT_DEF.get(e['id'],'')}})
+    out.append({**e,'var':VAR.get(e['id'],e['nombre']),'lib':lib.get(e['id']) or {'libId':'','name':e['nombre'],'group':e['grupo'],'sets':'3','reps':'10-12','rest':'90','notes':'','pattern':PAT_DEF.get(e['id'],'')}})
 open(os.path.join(ROOT,'anim/catalogo.json'),'w').write(json.dumps({'patrones':json.loads(PATS),'ejercicios':out},ensure_ascii=False,separators=(',',':')))
 print(len(out),'ejercicios ·',sum(1 for o in out if o['lib']),'con valores sugeridos')
