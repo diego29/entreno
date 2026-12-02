@@ -1779,6 +1779,14 @@ function smDiscos(){if(!SMG||!SMG.bar)return;if(SMG.pl)SMG.bar.remove(SMG.pl);co
   [-1,1].forEach(sd=>{let off=.79;(DISCOS||[25]).slice().sort((a,b)=>b-a).forEach(w=>{const t=PLT[w][1];if(off+t>1.09)return;const m=plateMesh(w);m.position.set(sd*(off+t/2),0,0);g.add(m);off+=t+.003})})}
 loadGLB('smith.glb',P=>{const b=P.smith_base,r=P.smith_barra;[b,r].forEach(o=>{o.position.set(0,0,0);o.quaternion.identity()});
   EQ.msmith.children.forEach(c=>{if(c!==SMQ.bar)c.visible=false});SMQ.bar.children.forEach(c=>c.visible=false);EQ.msmith.add(b);SMQ.bar.add(r);SMG={bar:r};smDiscos()});
+/* v124: silla de capitán hecha en Blender (capitan.glb): marco gris, rieles de brazos que salen de los postes traseros, patas en arco,
+   agarres de fondos y manerales de lagartijas. El respaldo queda donde se apoya la espalda; los agarres verticales van donde está la mano. */
+var CPQ=null;
+function capPick(){if(!CPQ||!C||ex.place!==placeVK)return;const E=EQ.vkr;if(!E.userData.nb){const g=new THREE.Group(),b=CPQ.capitan_base.clone();b.position.set(0,0,0);b.quaternion.identity();g.add(b);
+    g.userData.g=[0,1].map(()=>{const k=CPQ.capitan_agarre.clone();k.quaternion.identity();g.add(k);return k});E.add(g);E.userData.nb=g}
+  const g=E.userData.nb;E.children.forEach(c=>{if(c!==g)c.visible=false});g.visible=true;g.position.set(0,0,vk.back.position.z+.04);
+  g.userData.g.forEach((k,i)=>{const p=vk.grip[i].position;k.position.set(Math.sign(p.x)*.23,p.y,p.z-g.position.z)})}
+loadGLB('capitan.glb',P=>{CPQ=P;capPick()});
 function setDiscos(list){DISCOS=list;barDiscos();smDiscos();if(!LPQ.sled)return;if(LPQ.pl){LPQ.sled.remove(LPQ.pl);LPQ.pl=null}
   if(LPQ.defPl)LPQ.defPl.visible=!list;if(!list)return;
   const g=new THREE.Group();LPQ.pl=g;LPQ.sled.add(g);const xr=.32,Hy=.03,Hz=.30,end=xr+.425;   // un cuerno por lado
@@ -2569,7 +2577,7 @@ function placeBody(){
   G.position.copy(hipsW).sub(h);G.updateMatrixWorld(true);Ginv.copy(G.quaternion).invert();
 }
 function placeEquipStatic(){
-  Object.values(EQ).forEach(g=>g.visible=false);(ex.show||[]).forEach(k=>{if(EQ[k])EQ[k].visible=true});if(ex.equip==='fly')placeFly();if(ex.equip==='dip')placeDip();if(ex.place)ex.place();upgradeTowers();dbPick();benchPick();scottPick();rackPick();
+  Object.values(EQ).forEach(g=>g.visible=false);(ex.show||[]).forEach(k=>{if(EQ[k])EQ[k].visible=true});if(ex.equip==='fly')placeFly();if(ex.equip==='dip')placeDip();if(ex.place)ex.place();upgradeTowers();dbPick();benchPick();scottPick();rackPick();capPick();
   if(ex.equip==='machine'){
     const loc=(x,y,z)=>G.localToWorld(V(x,y,z));const R=C.rest,hp=R.Hips.p,S=R.RightArm.p,hw=G.localToWorld(hp.clone()),st=ex.body.seat;
     seat.position.set(0,st-.045,hw.z+.02);
