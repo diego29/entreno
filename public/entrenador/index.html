@@ -390,6 +390,14 @@ details.adv summary{cursor:pointer;font-weight:600;font-size:14px}
 .mediabox img.poster3d{display:block;width:100%;height:280px;object-fit:contain;background:#15181E}
 .mediabox.big img{max-height:60vh}
 .mediabox .noimg{width:100%;min-height:150px}
+/* v114: visor 3D dentro de la biblioteca */
+.mediabox.live{display:block;background:#15181E}.mediabox.live iframe.anim3d{display:block;width:100%;height:min(340px,46vh);border:0}
+.live3d-mod{display:flex;gap:6px;justify-content:center;padding:8px;background:#15181E}.live3d-mod button{font:600 12px var(--body,system-ui);color:#cfd3da;background:#21252D;border:1px solid #2E333C;border-radius:999px;padding:5px 12px}.live3d-mod button.on{background:var(--accent,#F0533F);border-color:transparent;color:#fff}
+.tthumb{position:relative;display:block}.tthumb .b3d{position:absolute;left:6px;top:6px;font:800 10px/1 var(--display,system-ui);letter-spacing:.06em;color:#fff;background:var(--accent,#F0533F);border-radius:6px;padding:4px 6px}
+.lib3d{position:fixed;inset:0;z-index:80;background:#15181E;display:flex;flex-direction:column}.lib3d[hidden]{display:none}
+.lib3d .lb-bar{display:flex;align-items:center;gap:10px;padding:max(8px,env(safe-area-inset-top,0px)) 12px 8px;background:#15181E;border-bottom:1px solid #2E333C;color:#ECEEF2;font-weight:700}
+.lib3d iframe{flex:1;width:100%;border:0;background:#15181E}
+.lib3d .lb-bar .icon-btn{background:#21252D;color:#ECEEF2;border:1px solid #2E333C}.b3d-i{font:800 11px/1 var(--display,system-ui);color:#fff;background:var(--accent,#F0533F);border-radius:6px;padding:4px 6px;margin-right:6px}
 .pthumb{width:36px;height:36px;flex:none;object-fit:contain;background:var(--mat);border-radius:7px}
 .pthumb.noimg svg{width:16px;height:16px}
 .loader{display:flex;flex-direction:column;gap:10px}
@@ -899,7 +907,7 @@ window.__embedGo=o=>{if(o.tab)S.tab=o.tab;S.clientId=o.clientId||null;if(o.clien
 window.__embedTheme=()=>{try{themeApply(themeGet())}catch(e){}};
 let EMB_HOLD=false;
 /* hojas y entrenamiento a pantalla completa: Reps esconde su barra para no tapar los botones de abajo */
-if(EMBED){let last=null;const chk=()=>{const full=!!(OPEN||document.querySelector(".sheet"));if(full!==last){last=full;try{parent.__coachFull?.(full)}catch(e){}}};
+if(EMBED){let last=null;const chk=()=>{const full=!!(OPEN||document.querySelector(".sheet")||(document.querySelector("#lib3d")&&!document.querySelector("#lib3d").hidden));if(full!==last){last=full;try{parent.__coachFull?.(full)}catch(e){}}};
   addEventListener("DOMContentLoaded",()=>new MutationObserver(chk).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["hidden"]}))}
 function embedBack(){if(EMBED&&S.tab==="clientes"&&!S.clientId&&!EMB_HOLD){try{parent.__coachBack?.()}catch(e){}}}
 function viewClients(){if(EMBED){setTimeout(embedBack,0);return ""}
@@ -1221,6 +1229,12 @@ function paint(el,html){const old=el.querySelector("iframe.anim3d");if(!old){el.
     [...O.childNodes].forEach(c=>{if(c!==ko)c.remove()});kids.slice(0,k).forEach(c=>O.insertBefore(c,ko));kids.slice(k+1).forEach(c=>O.appendChild(c));
     [...ko.attributes].forEach(a=>{if(!kn.hasAttribute(a.name))ko.removeAttribute(a.name)});
     [...kn.attributes].forEach(a=>{if(a.name!=="src"&&ko.getAttribute(a.name)!==a.value)ko.setAttribute(a.name,a.value)});O=ko;N=kn}}
+/* v114: en la hoja de la biblioteca la animación se ve en vivo (no el póster), con cambio de personaje */
+let LIVE_MOD="hombre";
+function liveInner(src,empty){const an=String(src||"").startsWith("anim:")?src.slice(5):animOfE({img:src});if(!an)return mediaInner(src,empty);
+  return `<iframe class="anim3d" style="background:#15181E url(../anim/posters/${esc(an)}.svg) center/contain no-repeat" src="${animSrc(an)}&modelo=${LIVE_MOD}&compact=1" title="Técnica 3D"></iframe>
+    <div class="live3d-mod" role="group" aria-label="Personaje">${["hombre","mujer"].map(m=>`<button type="button" data-livemod="${m}" class="${m===LIVE_MOD?"on":""}">${m==="hombre"?"Hombre":"Mujer"}</button>`).join("")}</div>`}
+function mediaBox(pfx,src,empty){const live=pfx==="l"&&/^anim:|anim\/fotos\//.test(String(src||"")+resolveImg(src));return [live?"mediabox live":"mediabox",live?liveInner(src,empty):mediaInner(src,empty)]}
 function mediaInner(src,empty){const u=resolveImg(src);if(String(src||"").startsWith("anim:")&&u)return `<img class="poster3d" src="${esc(u)}" alt="" decoding="async">`;return u?`<img src="${esc(u)}" alt="">`:`<div class="noimg">${ICON.img}<span>${empty}</span></div>`}
 function readFileURL(f){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f)})}
 async function compressImage(f){
@@ -1234,12 +1248,13 @@ async function uploadImage(f){if(!/^image\//.test(f.type)){toast("Elige una imag
   const data=await compressImage(f);if(data.length>950*1024){toast("La imagen es muy pesada");return null}
   const id="m"+uid();if(!(await save("media/"+id,{data,at:Date.now()})))return null;S.media=S.media||{};S.media[id]={data};return "media:"+id}
 function imgEditHTML(pfx,src){const u=resolveImg(src),an=String(src||"").startsWith("anim:")?src.slice(5):"";
-  return `<div class="imgedit"><div class="mediabox" id="${pfx}-media">${mediaInner(src,"Sin imagen")}</div>
+  const [mc,mi]=mediaBox(pfx,src,"Sin imagen");
+  return `<div class="imgedit"><div class="${mc}" id="${pfx}-media">${mi}</div>
     <label class="f">Animación 3D<select class="inp" id="${pfx}-anim"><option value="">Ninguna</option>${Object.entries(ANIMS).map(([k,n])=>`<option value="${k}" ${an===k?"selected":""}>${esc(n)}</option>`).join("")}</select></label>
     <div class="row"><label class="btn grow" for="${pfx}-file">${ICON.upload||"⬆"} <span id="${pfx}-upt">${u?"Cambiar imagen":"Subir imagen o GIF"}</span></label>
     <input type="file" id="${pfx}-file" accept="image/*" hidden>
     <button class="btn danger" type="button" id="${pfx}-rm" ${u?"":"hidden"}>Eliminar</button></div></div>`}
-function bindImgEdit(pfx,get,set){const draw=()=>{const src=get(),u=resolveImg(src);$("#"+pfx+"-media").innerHTML=mediaInner(src,"Sin imagen");const sel=$("#"+pfx+"-anim");if(sel)sel.value=String(src||"").startsWith("anim:")?src.slice(5):"";
+function bindImgEdit(pfx,get,set){const draw=()=>{const src=get(),u=resolveImg(src),mb=$("#"+pfx+"-media"),[mc,mi]=mediaBox(pfx,src,"Sin imagen");mb.className=mc;mb.innerHTML=mi;const sel=$("#"+pfx+"-anim");if(sel)sel.value=String(src||"").startsWith("anim:")?src.slice(5):"";
     $("#"+pfx+"-upt").textContent=u?"Cambiar imagen":"Subir imagen o GIF";$("#"+pfx+"-rm").hidden=!u};
   $("#"+pfx+"-file").addEventListener("change",async ev=>{const f=ev.target.files?.[0];ev.target.value="";if(!f)return;$("#"+pfx+"-upt").textContent="Subiendo…";
     try{const r=await uploadImage(f);if(r){set(r);toast("Imagen lista, toca Guardar")}}catch(e){toast("No se pudo leer la imagen")}draw()});
@@ -1251,13 +1266,13 @@ function viewLibrary(){
   const counts={};all.forEach(x=>{const g=GROUPS.includes(x.group)?x.group:"Otro";counts[g]=(counts[g]||0)+1});
   if(S.libGroup!=="Todos"&&!GROUPS.includes(S.libGroup))S.libGroup="Todos";
   let h=`<div class="top"><div><div class="eyebrow">Tus ejercicios por parte del cuerpo</div><h1>Biblioteca</h1></div><span class="tag">${all.length} ejercicios</span></div>
-    <a class="btn block" href="../biblioteca/" style="margin:-4px 0 12px;text-decoration:none;color:var(--ink)">Ver la biblioteca 3D: animaciones, agregar y correcciones</a>`;
+    <button class="btn block" id="lib3d-open" style="margin:-4px 0 12px"><span class="b3d-i">3D</span> Biblioteca 3D: agregar y corregir</button>`;
   h+=patCardHTML();
   h+=`<div class="seg" style="margin-bottom:14px"><button class="${S.libGroup==="Todos"?"on":""}" data-lg="Todos">Todos</button>${GROUPS.map(g=>`<button class="${g===S.libGroup?"on":""}" data-lg="${esc(g)}">${esc(g)}${counts[g]?` <small>${counts[g]}</small>`:""}</button>`).join("")}</div>`;
   const shown=S.libGroup==="Todos"?GROUPS.filter(g=>counts[g]||!["Cardio","Otro"].includes(g)):[S.libGroup];
   h+=shown.map(g=>{const items=all.filter(x=>(GROUPS.includes(x.group)?x.group:"Otro")===g);
     return `<section class="libsec"><div class="row" style="justify-content:space-between"><h2>${esc(g)}</h2><span class="muted" style="font-size:13px">${items.length} ${items.length===1?"ejercicio":"ejercicios"}</span></div>
-      <div class="tiles">${items.map(x=>`<button class="tile" data-lib="${esc(x.id)}">${thumb(x.img,"thumb",x.name)}<span class="tname">${esc(x.name)}</span>${x.pattern?`<span class="tpat">${esc(patName(x.pattern))}</span>`:""}<span class="sub">${esc(x.sets||"–")} × ${esc(x.reps||"–")}${parseInt(x.rest,10)>0?" · "+esc(x.rest)+" s":""}</span></button>`).join("")}
+      <div class="tiles">${items.map(x=>`<button class="tile" data-lib="${esc(x.id)}"><span class="tthumb">${thumb(x.img,"thumb",x.name)}${String(x.img||"").startsWith("anim:")||animOfE(x)?'<span class="b3d">3D</span>':""}</span><span class="tname">${esc(x.name)}</span>${x.pattern?`<span class="tpat">${esc(patName(x.pattern))}</span>`:""}<span class="sub">${esc(x.sets||"–")} × ${esc(x.reps||"–")}${parseInt(x.rest,10)>0?" · "+esc(x.rest)+" s":""}</span></button>`).join("")}
       <button class="tile add" data-newlib="${esc(g)}">${ICON.plus}<span>Agregar a ${esc(g.toLowerCase())}</span></button></div></section>`}).join("");
   h+=`<button class="btn primary fab" id="new-lib">${ICON.plus} Nuevo ejercicio</button>`;
   return h;
@@ -2026,6 +2041,14 @@ async function progApply(sid,k){const x=S.sessions[sid];const c=x&&S.clients[x.c
   const rg=gs.filter(g=>g.when==="sesion").at(-1)?.range||"";
   Object.values(c.routine||{}).forEach(d=>(d?.exercises||[]).forEach(e=>{if(exKey(e.name)!==k||num(firstNum(e.weight))>=to)return;e.weight=String(to);if(rg)e.reps=rg;if(e.load)e.plates=greedyPlates(to,NO_BAR(e.load)?0:num(e.bar??(e.load==="plates2"?45:0)),multOf(e));n++}));
   if(n&&!await saveRoutine(c))return;await progMark(sid,k,"aplicado");render();toast(n?`${gs[0].ex}: ${fmtN(to)} lb en su rutina`:"Su rutina ya tenía ese peso o más")}
+/* v114: la Biblioteca 3D se abre dentro de la app (pantalla completa con su visor), sin salir de Tempo/Reps.
+   Lo que agregues ahí entra a tu biblioteca al instante (misma cuenta, la lista se actualiza sola). */
+function open3DLib(){let o=$("#lib3d");if(!o){o=document.createElement("div");o.id="lib3d";o.className="lib3d";o.hidden=true;
+    o.innerHTML=`<div class="lb-bar"><button class="icon-btn" id="lib3d-x" aria-label="Cerrar">${ICON.close}</button><span>Biblioteca 3D</span></div><iframe title="Biblioteca 3D"></iframe>`;
+    document.body.appendChild(o);o.querySelector("#lib3d-x").onclick=close3DLib}
+  const fr=o.querySelector("iframe");if(!fr.getAttribute("src"))fr.src="../biblioteca/?embed=1";o.hidden=false;document.body.style.overflow="hidden";}
+function close3DLib(){const o=$("#lib3d");if(!o||o.hidden)return false;o.hidden=true;document.body.style.overflow="";return true}
+window.addEventListener("message",e=>{if(e.data&&e.data.t==="lib3d-close")close3DLib()});
 function libSheet(x,presetGroup){
   const isNew=!x;x=x||{group:presetGroup||(S.libGroup!=="Todos"?S.libGroup:"Pierna")};
   let img=x.img||"",imgId=x.imgId||"";
@@ -2174,7 +2197,7 @@ function handleJoin(){if(!JOIN)return;const cid=JOIN;if(W[cid]){JOIN=null;showPl
 navigator.serviceWorker?.addEventListener("message",e=>{if(e.data?.type!=="open")return;try{JOIN=new URL(e.data.url).searchParams.get("join")}catch(x){}if(!JOIN){if(!OPEN)render();return}if(!liveFirst)handleJoin()});
 function isMain(){return S.tab==="clientes"&&!S.clientId}
 function goMain(){S.tab="clientes";S.clientId=null;S.progEx=null;S.progSess=null;S.week=0;window.scrollTo(0,0);NAV={t:"back"};render()}
-function handleBack(){
+function handleBack(){if(close3DLib())return"ok";
   const mm=document.querySelector(".minimodal");if(mm){mm.querySelector("#mm-cancel")?.click()||mm.remove();return}
   if($("#scrim")){askCloseSheet();return}
   if(OPEN){S.tab="vivo";S.clientId=null;window.scrollTo(0,0);hidePlayer();return}
@@ -2183,7 +2206,7 @@ function handleBack(){
 function canSwipeBack(){return !OPEN&&!$("#scrim")&&!CFM&&!isMain()}
 function swipeBack(){if(EMBED){try{parent.__appBack?.()}catch(e){}return}goMain()}
 /* v97: dentro de Reps el botón Atrás lo maneja Reps; aquí solo se cierra lo que esté encima (hoja, aviso, entrenamiento, sub-pantalla) */
-window.__embedBack=()=>{const mm=document.querySelector(".minimodal");if(mm){mm.querySelector("#mm-cancel")?.click()||mm.remove();return true}
+window.__embedBack=()=>{if(close3DLib())return true;const mm=document.querySelector(".minimodal");if(mm){mm.querySelector("#mm-cancel")?.click()||mm.remove();return true}
   if(CFM){CFM.done(false);return true}
   if($("#scrim")){askCloseSheet();return true}
   if(OPEN){hidePlayer();return true}
@@ -3030,6 +3053,9 @@ document.addEventListener("click",e=>{
   if(t.dataset.mv!=null&&c){const ex=c.routine[dk(c)].exercises;const i=+t.dataset.mv,j=i+ +t.dataset.dir;if(j<0||j>=ex.length)return;[ex[i],ex[j]]=[ex[j],ex[i]];[ex[i].ss,ex[j].ss]=[ex[j].ss,ex[i].ss];render();saveRoutine(c);return}
   if(t.id==="new-lib")return libSheet();
   if(t.dataset.lib)return libSheet(S.library[t.dataset.lib]);
+  if(t.id==="lib3d-open")return open3DLib();
+  if(t.dataset.livemod){LIVE_MOD=t.dataset.livemod;const box=t.closest(".mediabox");const fr=box&&box.querySelector("iframe.anim3d");if(fr)fr.src=fr.src.replace(/modelo=(hombre|mujer)/,"modelo="+LIVE_MOD);
+    box&&box.querySelectorAll("[data-livemod]").forEach(b=>b.classList.toggle("on",b.dataset.livemod===LIVE_MOD));return}
   if(t.dataset.newlib)return libSheet(null,t.dataset.newlib);
   if(t.dataset.zoom!=null&&c){const e2=c.routine?.[dk(c)]?.exercises?.[+t.dataset.zoom];if(e2)zoomSheet(e2);return}
   if(t.dataset.lg){S.libGroup=t.dataset.lg;NAV={t:"fade"};render();return}

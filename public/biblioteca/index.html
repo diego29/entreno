@@ -157,6 +157,7 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical;line-
      agrega o edita en tu biblioteca y guarda las correcciones en la base (privnotes/_anim3d).
    - Como artefacto (window.__ART con todo incluido): mismo catálogo y visor 3D; las correcciones quedan en este navegador. */
 const ART=window.__ART||null;
+const EMB=/[?&]embed=1/.test(location.search)||window!==window.top;   /* v114: dentro de la app (Tempo/Reps) no muestra "Volver a Tempo": se cierra con la X de la app */
 const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const GROUPS=["Pecho","Espalda","Hombro","Brazo","Pierna","Core"];
 const S={cat:[],pats:[],lib:{},notes:[],mod:"hombre",g:"Todos",q:"",st:"",cur:null,db:null,trainer:false,user:null};
@@ -309,7 +310,7 @@ async function boot(){
     if(!u||u.isAnonymous){$("#who").innerHTML=`<button class="btn" type="button" data-act="login">Entrar con Google</button>`;loadLocalNotes();drawAll();return}
     try{const t=await fb.db.doc("meta/trainer").get();S.trainer=!!t&&t.uid===u.uid}catch(e){S.trainer=false}
     if(!S.trainer){$("#who").innerHTML=`<span class="pill warn">Esta cuenta no es la del entrenador</span><button class="btn ghost" type="button" data-act="logout">Salir</button>`;drawAll();return}
-    S.db=fb.db;$("#who").innerHTML=`<a class="btn" href="../entrenador/">Volver a Tempo</a>`;
+    S.db=fb.db;$("#who").innerHTML=EMB?"":`<a class="btn" href="../entrenador/">Volver a Tempo</a>`;
     unsub.push(fb.db.collection("library").onSnapshot(s=>{S.lib={};s.docs.forEach(d=>S.lib[d.id]={id:d.id,...d.data()});drawAll()}));
     unsub.push(fb.db.doc("privnotes/_anim3d").onSnapshot(d=>{
       const local=(()=>{try{return JSON.parse(localStorage.getItem("bib3d-notas")||"[]")}catch(e){return[]}})();
