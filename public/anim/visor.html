@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Figtree:wght@400;600&display=swap">
 <style>
-/* Visor 3D de ejercicios. Fondo oscuro siempre para que el modelo blanco y el músculo rojo contrasten. En modo compacto (?compact=1) va dentro de un iframe. El personaje llega en ?modelo=hombre|mujer (lo define el entrenador por cliente). */
+/* Visor 3D de ejercicios. Fondo oscuro siempre para que el modelo gris y el músculo rojo contrasten. En modo compacto (?compact=1) va dentro de un iframe. El personaje llega en ?modelo=hombre|mujer (lo define el entrenador por cliente). */
 :root{--mat:#15181E;--stage:#1A1D24;--ink:#ECEEF2;--muted:#9AA1AE;--line:#2E333C;--accent:#F0533F;--chip:#21252D;
   --display:"Barlow Condensed","Arial Narrow",Impact,sans-serif;--body:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:dark}
 *{box-sizing:border-box}
@@ -137,7 +137,7 @@ const cuff=add(new THREE.CylinderGeometry(.043,.043,.06,32,1,true),new THREE.Mes
 const ringM=add(new THREE.TorusGeometry(.018,.004,10,24),metal,0,0,0);
 const cable=add(new THREE.CylinderGeometry(.0045,.0045,1,8),dark,0,0,0);
 
-let root=null,armR,armL,restR,restL,parentInvR,parentInvL,foreR,handR,colorAttr,weights=[],baseCol=[.82,.82,.81],hot;
+let root=null,armR,armL,restR,restL,parentInvR,parentInvL,foreR,handR,colorAttr,weights=[],baseCol=[.25,.26,.28],hot;
 const UP=new THREE.Vector3(0,1,0),X=new THREE.Vector3(1,0,0),Z=new THREE.Vector3(0,0,1);
 function boneOf(obj,n){let f=null;obj.traverse(o=>{if(!f&&o.isBone&&o.name.replace(/^mixamorig:?/,'')===n)f=o});return f}
 
@@ -157,7 +157,7 @@ function setup(obj,height){
   const J=armR.getWorldPosition(new THREE.Vector3());
   meshes.forEach(m=>{
     const joints=/joint/i.test(m.name);
-    m.material=new THREE.MeshStandardMaterial({color:joints?0x8f9094:0xffffff,roughness:joints?.4:.55,metalness:joints?.25:0,skinning:!!m.isSkinnedMesh,vertexColors:!joints});
+    m.material=new THREE.MeshStandardMaterial({color:joints?0x8f9094:0xffffff,roughness:joints?.4:.74,metalness:joints?.25:0,skinning:!!m.isSkinnedMesh,vertexColors:!joints});
     if(joints||!m.isSkinnedMesh)return;
     m.skeleton.update();
     const pos=m.geometry.attributes.position,n=pos.count,col=new Float32Array(n*3),v=new THREE.Vector3();
@@ -220,6 +220,8 @@ function loadModel(k){
   if(!loading[k])loading[k]=fetch('modelos/'+k+'.fbx').then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer()}).then(buf=>{
     const prev=root,prevState=current&&models[current];
     const m=setup(new THREE.FBXLoader().parse(buf,''),HEIGHT[k]);scene.remove(m.root);models[k]=m;
+    /* v126: mismo cuerpo gris mate que visor-ejercicios: mapa normal (detalle muscular) y de cavidad */
+    const TL=new THREE.TextureLoader();[['_n','normalMap'],['_ao','map']].forEach(([f,slot])=>TL.load('modelos/'+k+f+'.jpg?v=3',tx=>{m.root.traverse(o=>{if(o.isSkinnedMesh&&o.material.vertexColors){o.material[slot]=tx;o.material.needsUpdate=true}})},undefined,()=>{}));
     if(prevState)apply(prevState);else root=prev;
     return m});
   return loading[k];
