@@ -197,11 +197,22 @@ const RQI=new THREE.Quaternion(),RQ1=new THREE.Quaternion(),RQ2=new THREE.Quater
 function rBasis(n,out){return out.copy(C.restL[n]).invert().multiply(C.bones[n].quaternion)}
 function rSet(n,rel){const b=C.bones[n];if(b)b.quaternion.copy(C.restL[n]).multiply(rel)}
 const rTw=q=>q.w<0?2*Math.atan2(-q.y,-q.w):2*Math.atan2(q.y,q.w),rSS=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
+/* v127: articulación del antebrazo separada. El brazo resolvía la supinación/pronación girando el hueso ForeArm completo sobre su eje
+   (hasta ~150° en el curl con barra Z), así que la piel giraba desde el codo y el antebrazo se adelgazaba y torcía como envoltura de dulce.
+   Ahora el ForeArm se queda solo con la bisagra del codo y el giro pasa a la muñeca (Hand); ForeArmTwist toma la mitad a media
+   distancia, como el radio rodando sobre el cúbito. La mano queda exactamente en la misma orientación, así que el agarre no cambia. */
+const RQ3=new THREE.Quaternion();
+function rSplitFore(s){const F=C.bones[s+'ForeArm'],H=C.bones[s+'Hand'];if(!F||!H||!C.bones[s+'ForeArmTwist'])return;
+  rBasis(s+'ForeArm',RQ1);const a=rTw(RQ1);if(Math.abs(a)<1e-4)return;
+  RQ2.setFromAxisAngle(RYA,a);RQ3.copy(RQ2).invert();
+  F.quaternion.copy(C.restL[s+'ForeArm']).multiply(RQ1.multiply(RQ3));   // solo la bisagra del codo
+  H.quaternion.premultiply(RQ2)}                                       // el giro se va a la muñeca (misma orientación final de la mano)
 function rigFx(){if(!C||!C.restL)return;
   /* v126: antes salía si faltaba LeftShoulderHelper y con eso tampoco se encendían los correctivos.
      Ahora cada auxiliar se mueve solo si existe (rSet ya lo revisa) y los correctivos corren aparte. */
   if(C.hasHelpers===undefined)C.hasHelpers=['ShoulderHelper','ArmTwist','ElbowHelper','ForeArmTwist','UpLegTwist'].some(h=>C.bones['Left'+h]||C.bones['Right'+h]);
   if(C.hasHelpers)SIDES.forEach(([s])=>{
+    rSplitFore(s);
     rBasis(s+'Arm',RQ1);rSet(s+'ShoulderHelper',RQ2.copy(RQI).slerp(RQ1,.5));rSet(s+'ArmTwist',RQ2.setFromAxisAngle(RYA,-.5*rTw(RQ1)));
     rBasis(s+'ForeArm',RQ1);rSet(s+'ElbowHelper',RQ2.copy(RQI).slerp(RQ1,.5));
     rBasis(s+'Hand',RQ1);rSet(s+'ForeArmTwist',RQ2.setFromAxisAngle(RYA,.5*rTw(RQ1)));
@@ -784,8 +795,10 @@ Object.assign(EX,{
   'jalon-pecho-abierto-barra':{nombre:'Jalón al pecho con agarre abierto',grupo:'Espalda',equip:'lat',show:['lat','latbar'],musc:{dorsal:1,espalda:.5},
     body:{rx:-12,seat:.48},leg:sd=>({ankle:V(sd*.2,0,.45),pole:V(0,.6,1),fwd:V(0,0,1)}),
     arm:{pole:sd=>V(sd,-.4,-.3),ext:10,curl:[45,75,50],axis:sd=>V(1,0,0)},place:placeLat,
-    hand:(s,sd,p)=>{const S=C.rest[s+'Arm'].p,L1=C.L.arm*.99,L2=C.L.fore*.98,dx=.14,zEnd=.17,yE=Math.sqrt(Math.max(0,L1*L1-dx*dx-zEnd*zEnd));
-      const y=yE-2*yE*p,z=Math.sqrt(Math.max(0,L1*L1-dx*dx-y*y));                 // el codo baja por un arco con 45° hacia el frente
+    hand:(s,sd,p)=>{const S=C.rest[s+'Arm'].p,L1=C.L.arm*.99,L2=C.L.fore*.98,dx=Math.min(.12,.5*L1),r=Math.sqrt(L1*L1-dx*dx);
+      // v127: rango completo. El codo gira en el plano y-z desde casi vertical arriba (brazo estirado) hasta abajo y un poco al frente
+      // (la barra llega a la parte alta del pecho). Antes el arco salía casi nulo en la mujer (brazo corto) y la barra se quedaba en la frente.
+      const f0=10*D2R,f1=Math.PI-Math.asin(Math.min(.9,(L1<.235?.085:.105)/r)),f=f0+(f1-f0)*p,y=r*Math.cos(f),z=r*Math.sin(f);
       const E=S.clone().add(V(sd*dx,y,z));ex.arm.pole=()=>V(sd*dx,y,z);
       return E.add(V(0,L2,0))},                                                  // la mano siempre encima del codo: antebrazo vertical; abajo la barra queda a la altura de la barbilla
     after:(p,gw)=>{latPads();const m=gw('Right').add(gw('Left')).multiplyScalar(.5);EQ.latbar.position.copy(m);cableTo(m.clone().add(V(0,.06,0)))},
