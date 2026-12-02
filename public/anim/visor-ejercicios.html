@@ -650,23 +650,23 @@ function pushdown(s,sd,p,x0,x1){const S=C.rest[s+'Arm'].p,L2=C.L.fore*.98,ex_=Ma
   return V(sd*(x0+(x-x0)*p),E.y-L2*Math.cos(f),E.z+L2*Math.sin(f))}
 const standLegs=sd=>{const pF=C.rest[(sd<0?'Right':'Left')+'Foot'].p;return{ankle:V(pF.x,0,pF.z+.02),pole:V(0,.2,1),fwd:V(sd*.1,0,1)}};
 Object.assign(EX,{
-  'extension-triceps-polea-soga':{nombre:'Extensión de tríceps en polea con soga',grupo:'Brazo',equip:'cable',show:['cable'],musc:{triceps:1},
+  'extension-triceps-polea-soga':{nombre:'Extensión de tríceps en polea con soga',grupo:'Brazo',equip:'cross',show:['cable','cross'],musc:{triceps:1},
     body:{stand:true,rx:10},leg:standLegs,cable:{dist:.48,y:Sw=>Math.min(1.9,Sw.y+.5)},
-    arm:{pole:sd=>V(sd*.15,0,-1),ext:5,curl:[50,80,60],axis:sd=>V(0,-sd,0),palm:sd=>V(-sd,0,0)},place:placeCable,
+    arm:{pole:sd=>V(sd*.15,0,-1),ext:5,curl:[50,80,60],axis:sd=>V(0,-sd,0),palm:sd=>V(-sd,0,0)},place:()=>placeCrossFP(),
     hand:(s,sd,p)=>pushdown(s,sd,p,.08,null),
     after:(p,gw,grips)=>{const a=gw('Right'),b=gw('Left'),m=a.clone().add(b).multiplyScalar(.5),dir=CB.P.clone().sub(m).normalize(),att=m.clone().addScaledVector(dir,.28);
       cb.ropes.forEach(r=>r.visible=true);cb.ends.forEach(r=>r.visible=true);cb.sleeve.visible=true;
       [['Right',a],['Left',b]].forEach(([s,g],i)=>{let ax=grips[s].ax.clone().applyQuaternion(G.quaternion).normalize();if(ax.dot(att.clone().sub(g))<0)ax.negate();
         const top=g.clone().addScaledVector(ax,.05),knob=g.clone().addScaledVector(ax,-.07);bar3(cb.ropes[i*2],att,top,1);bar3(cb.ropes[i*2+1],top,knob,1);cb.ends[i].position.copy(knob).addScaledVector(ax,-.02);alignY(cb.ends[i],ax)});
-      cb.sleeve.position.copy(att);alignY(cb.sleeve,dir);cb.clip.position.copy(att).addScaledVector(dir,.04);cb.clip.lookAt(CB.P);between(cb.cab,att.clone().addScaledVector(dir,.06),CB.P)},
+      cb.sleeve.position.copy(att);alignY(cb.sleeve,dir);cb.clip.position.copy(att).addScaledVector(dir,.04);cb.clip.lookAt(CB.P);between(cb.cab,att.clone().addScaledVector(dir,.06),CB.P);cxUp(p)},
     cam:{t:V(0,1.2,.25),yaw:-1.25,pitch:.15,dist:4.3}},
-  'extension-triceps-polea-barra':{nombre:'Extensión de tríceps en polea con barra',grupo:'Brazo',equip:'cable',show:['cable','tbar'],musc:{triceps:1},
+  'extension-triceps-polea-barra':{nombre:'Extensión de tríceps en polea con barra',grupo:'Brazo',equip:'cross',show:['cable','tbar','cross'],musc:{triceps:1},
     body:{stand:true,rx:10},leg:standLegs,cable:{dist:.48,y:Sw=>Math.min(1.9,Sw.y+.5)},
-    arm:{pole:sd=>V(sd*.15,0,-1),ext:10,curl:[45,75,50],axis:sd=>V(1,0,0)},place:placeCable,
+    arm:{pole:sd=>V(sd*.15,0,-1),ext:10,curl:[45,75,50],axis:sd=>V(1,0,0)},place:()=>placeCrossFP(),
     hand:(s,sd,p)=>pushdown(s,sd,p,.13,.13),
     after:(p,gw)=>{const a=gw('Right'),b=gw('Left'),m=a.clone().add(b).multiplyScalar(.5);EQ.tbar.position.copy(m);
       cb.ropes.forEach(r=>r.visible=false);cb.ends.forEach(r=>r.visible=false);cb.sleeve.visible=false;
-      const top=m.clone().add(V(0,.06,0));cb.clip.position.copy(top);cb.clip.lookAt(CB.P);between(cb.cab,top,CB.P)},
+      const top=m.clone().add(V(0,.06,0));cb.clip.position.copy(top);cb.clip.lookAt(CB.P);between(cb.cab,top,CB.P);cxUp(p)},
     cam:{t:V(0,1.2,.25),yaw:-1.25,pitch:.15,dist:4.3}}
 });
 
@@ -1420,9 +1420,9 @@ Object.assign(EX,{
   'curl-predicador-maquina':{nombre:'Curl de bíceps predicador en máquina',grupo:'Brazo',equip:'prea',show:['prea'],musc:{biceps:1,braquiorradial:.4},
     body:{rx:14,seat:.55},leg:sd=>({ankle:V(sd*.2,0,.5),pole:V(0,.6,1),fwd:V(sd*.1,0,1)}),arm:CURL_ARM('sup',V(1,0,0)),clear:.02,
     hand:(s,sd,p)=>preacherHand(s,sd,p),place:placePR,after:prAfter,cam:{t:V(0,.95,.2),yaw:1.25,pitch:.2,dist:3.3}},
-  'curl-martillo-polea-soga':{nombre:'Curl martillo en polea con soga',grupo:'Brazo',equip:'cable',show:['cable'],musc:{braquiorradial:1,biceps:.7},
-    body:{stand:true},leg:standLegs,cable:{dist:.62,y:()=>.16},place:placeCable,arm:CURL_ARM('neutro',V(0,0,1)),clear:.03,
-    hand:(s,sd,p)=>curlHand(s,sd,p,{a0:18,a1:128,grip:'neutro',ex:.05,ez:.06,fx:.16}),after:(p,gw,grips)=>ropeAfter(gw,grips),cam:{t:V(0,1,.15),yaw:.9,pitch:.1,dist:3.4}}
+  'curl-martillo-polea-soga':{nombre:'Curl martillo en polea con soga',grupo:'Brazo',equip:'cross',show:['cable','cross'],musc:{braquiorradial:1,biceps:.7},
+    body:{stand:true},leg:standLegs,cable:{dist:.62,y:()=>.16},place:()=>placeCrossFP(),arm:CURL_ARM('neutro',V(0,0,1)),clear:.03,
+    hand:(s,sd,p)=>curlHand(s,sd,p,{a0:18,a1:128,grip:'neutro',ex:.05,ez:.06,fx:.16}),after:(p,gw,grips)=>{ropeAfter(gw,grips);cxUp(p)},cam:{t:V(0,1.05,.4),yaw:-1.3,pitch:.12,dist:4.3}}
 });
 
 /* ===================== CORE ===================== */
@@ -2095,6 +2095,7 @@ loadGLB('cross.glb',P=>{const hide=new Set([...EQ.cross.children].filter(c=>c.is
   mat.geometry=new THREE.BufferGeometry();const tp=P.tapete;tp.position.set(0,0,0);tp.quaternion.identity();mat.add(tp)});   // tapete negro sencillo (mismo archivo)
 /* v125: face pull en el crossover: el usuario se para dentro del crossover de frente a la torre derecha (el crossover se gira 90°);
    el carro sube a la altura de la cara. Se queda la soga y el cable de la columna vieja; la columna se oculta. */
+function cxUp(p){if(CB&&CB.cx){const up=.16*p;cxq.stacks[1].forEach((pl,k)=>{if(k>=8)pl.position.y=CXY0+k*.038+up});cxCables()}}   // v126
 function placeCrossFP(){placeCable();[...cb.ups,cb.top,cb.base,cb.rail,cb.car,cb.wheel,...cb.stack].forEach(m=>m.visible=false);
   EQ.cross.position.set(0,0,0);placeCross();crossParts(true);rdq.cuff.visible=rdq.ring.visible=false;cxq.cab.forEach(m=>m.visible=false);
   const T=CB.P.clone(),w=cxq.wheel[1].position;w.y=T.y;cxq.car[1].position.y=T.y+.03;
@@ -2179,7 +2180,7 @@ function strap(m,a,b,n){const d=b.clone().sub(a),L=d.length();m.position.copy(a)
 function dhShow(v){dh.forEach(o=>Object.values(o).forEach(m=>m.visible=v));dhClip.visible=v}
 dhShow(false);
 Object.assign(EX,{
-  'remo-abierto-polea-sentado':{nombre:'Remo abierto sentado en polea con agarres D largos',grupo:'Espalda',equip:'cable',show:['cable','frow'],musc:{espalda:1,dorsal:.6,deltPost:.7},
+  'remo-abierto-polea-sentado':{nombre:'Remo abierto sentado en polea con agarres D largos',grupo:'Espalda',equip:'cross',show:['cable','frow','cross'],musc:{espalda:1,dorsal:.6,deltPost:.7},
     body:{rx:-6,seat:.46},
     leg:sd=>({ankle:V(sd*.15,.26,FRW?FRW.fz-.05:.9),floor:'abs',up:V(0,.42,-.9),fwd:V(sd*.1,.9,.42),pole:V(sd*.2,1,.2)}),
     arm:{pole:sd=>V(sd,-.1,-.8),ext:5,curl:[45,75,50],axis:sd=>V(sd,0,0),palm:sd=>V(0,-1,0)},
@@ -2195,8 +2196,8 @@ Object.assign(EX,{
         o.grip.position.copy(g);alignY(o.grip,ax);const e1=g.clone().addScaledVector(ax,.07),e2=g.clone().addScaledVector(ax,-.07);
         o.capA.position.copy(e1);alignY(o.capA,ax);o.capB.position.copy(e2);alignY(o.capB,ax);
         const ring=clip.clone().addScaledVector(clip.clone().sub(g).normalize(),-.03);o.ring.position.copy(ring);o.ring.lookAt(g);
-        const n=e1.clone().sub(ring).cross(e2.clone().sub(ring)).normalize();strap(o.sA,ring,e1,n);strap(o.sB,ring,e2,n)})},
-    cam:{t:V(0,.85,.45),yaw:-2.35,pitch:.2,dist:3.6}}
+        const n=e1.clone().sub(ring).cross(e2.clone().sub(ring)).normalize();strap(o.sA,ring,e1,n);strap(o.sB,ring,e2,n)});cxUp(p)},
+    cam:{t:V(0,.9,.8),yaw:-1.95,pitch:.2,dist:5.3}}
 });
 let exId='press-pecho-maquina',ex=EX[exId];
 
