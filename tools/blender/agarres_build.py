@@ -129,8 +129,9 @@ def flat_bar(part, half, slope_x, drop, shelf, ang=0.0):
         link(bm, part, COAT, M3=Matrix.Translation(c) @ q)
         sweep(part, COAT, [tuple(a + V(0, -.006, 0)), tuple(b + V(0, -.006, 0))], .02, .006, .004, ZD)        # orilla de atrás (sigue la banda)
         # tope en la punta: cilindro corto hacia arriba, redondeado
-        cyl(part, COAT, tuple(b + V(0, -.02, .022)), tuple(b + V(0, .045, .022)), .017, 24)
-        cyl(part, COAT, tuple(b + V(0, .045, .022)), tuple(b + V(0, .052, .022)), .017, 24, r2=.011)
+        # parte lateral: poste donde se toma la barra con la mano en neutro (alto para que quepa la mano)
+        cyl(part, COAT, tuple(b + V(0, -.02, .022)), tuple(b + V(0, .085, .022)), .017, 24)
+        cyl(part, COAT, tuple(b + V(0, .085, .022)), tuple(b + V(0, .093, .022)), .017, 24, r2=.011)
 
 P = 'ag_ancha';   flat_bar(P, .50, .26, .07, .11)
 P = 'ag_media';   flat_bar(P, .42, .26, .09, .09)
@@ -193,7 +194,21 @@ for sd in (-1, 1):
     for k in range(-5, 6): cyl(P, BLACK, (sd * .072, -.165, k * .01 - .002), (sd * .072, -.165, k * .01 + .002), .0198, 28)
     for sz in (-1, 1): cyl(P, CHROME, (sd * .072, -.165, sz * .088), (sd * .072, -.165, sz * .102), .02, 24)
 
-PARTS = ('ag_ancha', 'ag_media', 'ag_angosta', 'ag_neutro', 'ag_prono', 'ag_soga', 'ag_doble_d')
+# v129: piezas sueltas de la misma soga para los ejercicios donde la soga se mueve con las manos (tríceps, curl martillo, face pull):
+#   soga_tramo : 1 m de soga trenzada a lo largo de +y, centrado (el visor lo estira entre dos puntos)
+#   soga_tapon : tapón negro, abertura hacia +y (origen al centro)      soga_collar : collarín cromado con lengüeta hacia +y (origen al centro)
+P = 'soga_tramo'
+for k in range(3):
+    pts = [V(.0085 * math.cos(2 * math.pi * k / 3 + y * 25), y, .0085 * math.sin(2 * math.pi * k / 3 + y * 25)) for y in [-.5 + i / 120 for i in range(121)]]
+    cu = bpy.data.curves.new(P, 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = .008; cu.bevel_resolution = 2
+    sp = cu.splines.new('POLY'); sp.points.add(len(pts) - 1)
+    for i, p in enumerate(pts): sp.points[i].co = (p.x, p.y, p.z, 1)
+    o = bpy.data.objects.new(P, cu); bpy.context.scene.collection.objects.link(o); o.matrix_world = C.copy(); cu.materials.append(ROPE); o['part'] = P
+P = 'soga_tapon'
+cyl(P, RUBBER, (0, -.03, 0), (0, .025, 0), .032, 28, r2=.03); cyl(P, BLACK, (0, .025, 0), (0, .027, 0), .024, 24)
+P = 'soga_collar'
+rbox(P, CHROME, (0, 0, 0), (.045, .06, .045), .008); rbox(P, CHROME, (0, .05, 0), (.022, .05, .008), .004); cyl(P, BLACK, (0, .058, -.005), (0, .058, .005), .006, 14)
+PARTS = ('ag_ancha', 'ag_media', 'ag_angosta', 'ag_neutro', 'ag_prono', 'ag_soga', 'ag_doble_d', 'soga_tramo', 'soga_tapon', 'soga_collar')
 for o in bpy.data.objects: o.select_set(False)
 for part in PARTS:
     objs = [o for o in bpy.data.objects if o.get('part') == part]

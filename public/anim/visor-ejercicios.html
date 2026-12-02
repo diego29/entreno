@@ -127,7 +127,7 @@ function buildModel(obj,height,only){   // only: músculos a pintar en este ejer
   const chain={};
   SIDES.forEach(([s])=>{
     chain[s+'Arm']=dirTo(s+'Arm',s+'ForeArm');chain[s+'ForeArm']=dirTo(s+'ForeArm',s+'Hand');chain[s+'Hand']=dirTo(s+'Hand',s+'HandMiddle1');
-    FINGERS.forEach(f=>{for(let k=1;k<=3;k++){const d=dirTo(s+'Hand'+f+k,s+'Hand'+f+(k+1));if(d)chain[s+'Hand'+f+k]=d}});
+    [...FINGERS,'Thumb'].forEach(f=>{for(let k=1;k<=3;k++){const d=dirTo(s+'Hand'+f+k,s+'Hand'+f+(k+1))||(k>1&&rest[s+'Hand'+f+k]?dirTo(s+'Hand'+f+(k-1),s+'Hand'+f+k):null);if(d)chain[s+'Hand'+f+k]=d}});   // v129: también la última falange y el pulgar
     chain[s+'UpLeg']=dirTo(s+'UpLeg',s+'Leg');chain[s+'Leg']=dirTo(s+'Leg',s+'Foot');chain[s+'Foot']=dirTo(s+'Foot',s+'ToeBase');
   });
   const len=(a,b)=>rest[a].p.distanceTo(rest[b].p);
@@ -274,8 +274,26 @@ function poseArm(s,sd,T,pole,axis,ext,curl,palmWant){
   const hd=fo.clone().applyQuaternion(extQ),hp=palm.clone().applyQuaternion(extQ);
   aim(s+'Hand',hd,PALM0,hp);
   const ax=hd.clone().cross(hp).normalize();
-  FINGERS.forEach(f=>{let acc=0;curl.forEach((c,k)=>{acc+=c;const q=new THREE.Quaternion().setFromAxisAngle(ax,acc*D2R);
-    aim(s+'Hand'+f+(k+1),hd.clone().applyQuaternion(q),PALM0,hp.clone().applyQuaternion(q))})});
+  /* v129: mano más natural. Antes los 4 dedos se doblaban igual, juntos, sin la última falange y con el pulgar tieso en pose T.
+     Ahora: el meñique se cierra más que el índice, los dedos se abren un poco en abanico (menos al apretar), la última falange
+     se dobla y el pulgar rodea el agarre del lado del índice. */
+  if(!C.idx){C.idx={};SIDES.forEach(([q])=>{const h0=C.chain[q+'Hand'],a0=h0.clone().cross(PALM0),R0=C.rest;
+    C.idx[q]=R0[q+'HandIndex1']&&R0[q+'HandPinky1']?Math.sign(R0[q+'HandIndex1'].p.clone().sub(R0[q+'HandPinky1'].p).dot(a0))||1:1})}
+  const g=Math.max(0,Math.min(1,(curl[0]+curl[1]+curl[2])/200)),sg=C.idx[s],idx=ax.clone().multiplyScalar(sg);
+  const FSP={Index:[.9,7],Middle:[1,1.5],Ring:[1.06,-3.5],Pinky:[1.14,-8.5]};
+  FINGERS.forEach(f=>{const[m,spr]=FSP[f],sq=new THREE.Quaternion().setFromAxisAngle(hp,-sg*spr*(1-.55*g)*D2R),h0=hd.clone().applyQuaternion(sq),a0=ax.clone().applyQuaternion(sq);
+    let acc=0;curl.forEach((c,k)=>{acc+=c*m*(k===2?.8:1)*(1+.18*g);const q=new THREE.Quaternion().setFromAxisAngle(a0,acc*D2R);
+      aim(s+'Hand'+f+(k+1),h0.clone().applyQuaternion(q),PALM0,hp.clone().applyQuaternion(q))})});
+  // pulgar: relajado apunta hacia adelante y al lado del índice; al agarrar rodea el tubo por debajo (hacia la palma) y la punta regresa hacia los dedos
+  const t1=hd.clone().multiplyScalar(.55-.35*g).addScaledVector(idx,.75).addScaledVector(hp,.15+.45*g).normalize(),
+    t2=hd.clone().multiplyScalar(.45-.65*g).addScaledVector(idx,.6-.25*g).addScaledVector(hp,.15+.9*g).normalize(),
+    t3=hd.clone().multiplyScalar(.4-1.05*g).addScaledVector(idx,.45-.4*g).addScaledVector(hp,.1+.8*g).normalize();
+  // al agarrar, el pulgar se cierra hacia la falange media del índice (se opone a los dedos alrededor del tubo)
+  const HB=C.bones[s+'Hand'];if(g>.4&&C.bones[s+'HandIndex2']&&C.bones[s+'HandThumb1']){HB.updateMatrixWorld(true);
+    const wp=n=>toLocalP(C.bones[n].getWorldPosition(V())),P1=wp(s+'HandThumb1'),T=wp(s+'HandIndex2').lerp(wp(s+'HandMiddle2'),.25).addScaledVector(hd,-.012),
+      dT=T.clone().sub(P1).normalize(),k=Math.min(1,(g-.4)/.4);
+    t1.lerp(dT.clone().addScaledVector(hd,-.25).normalize(),k).normalize();t2.lerp(dT,k).normalize();t3.lerp(dT.clone().addScaledVector(hp,.35).normalize(),k).normalize()}
+  aim(s+'HandThumb1',t1,PALM0,hp);aim(s+'HandThumb2',t2,PALM0,hp);aim(s+'HandThumb3',t3,PALM0,hp);
   return{W,hd,hp,across:ax}
 }
 function poseLeg(s,ankleW,poleW,fwdW,floor,upW){
@@ -2603,10 +2621,15 @@ TSP(['remo-abierto-polea-sentado'],{torsoHands:true,spine:p=>({x:6-12*p,head:-3+
 /* v128: AGARRES DE POLEA hechos en Blender (agarres.glb) y variantes por agarre.
    Cada agarre: g = mitad del ancho entre manos, y/z = dónde queda el centro del puño respecto al ojo del enganche (origen de la pieza),
    neu = agarre neutro (palmas encontradas). */
-const AGD={ag_ancha:{g:.445,y:-.11,z:.02},ag_media:{g:.375,y:-.13,z:.02},ag_angosta:{g:.295,y:-.135,z:.02},ag_neutro:{g:.085,y:-.105,z:.03,neu:1},
+const AGD={ag_ancha:{g:.50,y:-.072,z:.022,neu:1},ag_media:{g:.42,y:-.092,z:.022,neu:1},ag_angosta:{g:.36,y:-.122,z:.022,neu:1},   // v129: las W se toman del poste lateral, mano en neutro
+  ag_neutro:{g:.085,y:-.105,z:.03,neu:1},
   ag_prono:{g:.12,y:-.085,z:.035},ag_doble_d:{g:.072,y:-.165,z:0,neu:2},ag_soga:{g:.2,y:-.42,z:0,neu:1},tri:{g:.055,y:0,z:0,neu:1,eye:.21}};
 EQ.ag=new THREE.Group();scene.add(EQ.ag);const AGP={};
 loadGLB('agarres.glb',P=>{Object.keys(AGD).forEach(k=>{if(!P[k])return;const o=P[k];o.position.set(0,0,0);o.quaternion.identity();o.visible=false;EQ.ag.add(o);AGP[k]=o});
+  /* v129: la soga de Blender también en los ejercicios donde la soga sigue a las manos (tríceps, curl martillo, face pull):
+     cada tramo es 1 m de soga trenzada que se estira entre dos puntos; tapones y collarín de la misma pieza */
+  const sw=(m,part)=>{const c=part.clone();c.position.set(0,0,0);c.quaternion.identity();m.geometry=new THREE.BufferGeometry();m.add(c)};
+  if(P.soga_tramo)cb.ropes.forEach(m=>sw(m,P.soga_tramo));if(P.soga_tapon)cb.ends.forEach(m=>sw(m,P.soga_tapon));if(P.soga_collar)sw(cb.sleeve,P.soga_collar);
   if(C&&ex&&ex.ag)placeEquipStatic()});
 function agShow(k){Object.entries(AGP).forEach(([n,o])=>o.visible=n===k)}
 // pone el agarre en las manos y regresa el ojo del enganche (de donde sale el cable)
