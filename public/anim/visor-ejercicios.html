@@ -1721,7 +1721,17 @@ function plateMesh(w){const [R,t]=PLT[w],g=new THREE.Group();
   mk(new THREE.CylinderGeometry(.065,.065,t+.012,24),HUBM,g);mk(new THREE.CylinderGeometry(.03,.03,t+.016,16),M.metal,g);g.rotation.z=Math.PI/2;return g}
 const parseDiscos=v=>v==null||v===''?null:String(v).split(',').map(Number).filter(x=>PLT[x]);
 let DISCOS=parseDiscos(new URLSearchParams(location.search).get('discos'));
-function setDiscos(list){DISCOS=list;if(!LPQ.sled)return;if(LPQ.pl){LPQ.sled.remove(LPQ.pl);LPQ.pl=null}
+/* v118: barras hechas en Blender (barras.glb): olímpica 20 kg, Z y barra de peso fijo. Discos de la olímpica y la Z según la serie
+   (por lado, como en la prensa); sin datos: un 45 en la olímpica y un 25 en la Z. Seguro rojo después del último disco. */
+var BARQ={};
+function barDiscos(){[['barbell',.688,1.095,[45]],['ez',.41,.595,[25]]].forEach(([k,start,end,def])=>{const q=BARQ[k];if(!q)return;
+  if(q.pl)EQ[k].remove(q.pl);const g=new THREE.Group();q.pl=g;EQ[k].add(g);const list=DISCOS||def;
+  [-1,1].forEach(sd=>{let off=start;list.slice().sort((a,b)=>b-a).forEach(w=>{const t=PLT[w][1];if(off+t+.048>end)return;
+    const m=plateMesh(w);m.position.set(sd*(off+t/2),0,0);g.add(m);off+=t+.003});
+    const c=BARQ.clip.clone();c.position.set(sd*(off+.0235),0,0);g.add(c)})})}
+loadGLB('barras.glb',P=>{const sw=(g,part)=>{g.children.forEach(c=>c.visible=false);part.position.set(0,0,0);g.add(part)};
+  BARQ.clip=P.clip;BARQ.barbell={};BARQ.ez={};sw(EQ.barbell,P.olimpica);sw(EQ.ez,P.ez);sw(EQ.fbar,P.fija);barDiscos()});
+function setDiscos(list){DISCOS=list;barDiscos();if(!LPQ.sled)return;if(LPQ.pl){LPQ.sled.remove(LPQ.pl);LPQ.pl=null}
   if(LPQ.defPl)LPQ.defPl.visible=!list;if(!list)return;
   const g=new THREE.Group();LPQ.pl=g;LPQ.sled.add(g);const xr=.32,Hy=.03,Hz=.30,end=xr+.425;   // un cuerno por lado
   [-1,1].forEach(sd=>{let off=xr+.098;list.slice().sort((a,b)=>b-a).forEach(w=>{const t=PLT[w][1];if(off+t>end)return;
