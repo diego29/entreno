@@ -499,7 +499,7 @@ const EX={
     leg:sd=>({ankle:V(sd*.17,0,.5),pole:V(0,.6,1),fwd:V(0,0,1)}),
     arm:{pole:sd=>V(sd*.2,-1,-.6),ext:5,curl:[45,75,50],axis:sd=>V(0,-sd,0)},
     hand:(s,sd,p)=>{const f=FLY,phi=f.phi0+(f.phi1-f.phi0)*p,d=V(sd*Math.cos(phi),0,Math.sin(phi)),palm=V(0,-sd,0).cross(d).normalize();
-      return toLocalP(V(sd*f.sx+f.rh*d.x,f.handY,f.Sz+f.rh*d.z).addScaledVector(d,-.085).addScaledVector(palm,-.03))},
+      return flyT(s,f,d,palm,sd)},
     after:p=>{const f=FLY,phi=f.phi0+(f.phi1-f.phi0)*p;fly.arms.forEach((a,i)=>{const sd=i?1:-1;a.g.rotation.y=Math.atan2(-Math.sin(phi),sd*Math.cos(phi))})},
     cam:{t:V(0,1.05,.05),yaw:-.55,pitch:.2,dist:4.4}},
   'fondos-maquina-hammer':{nombre:'Fondos en máquina tipo Hammer',equip:'dip',grupo:'Pecho',musc:{pec:1},show:['dip'],
@@ -644,7 +644,7 @@ Object.assign(EX,{
     body:{rx:0,seat:.48},leg:sd=>({ankle:V(sd*.2,0,.42),pole:V(0,.6,1),fwd:V(0,0,1)}),
     arm:{pole:sd=>V(sd*.2,-1,-.4),ext:5,curl:[45,75,50],axis:sd=>V(0,-sd,0)},place:placeRFly,
     hand:(s,sd,p)=>{const f=RF,phi=f.phiFront+(f.phiOpen-f.phiFront)*p,d=V(sd*Math.cos(phi),0,Math.sin(phi)),palm=V(0,-sd,0).cross(d).normalize();
-      return toLocalP(V(sd*f.sx+f.rh*d.x,f.handY,f.Sz+f.rh*d.z).addScaledVector(d,-.085).addScaledVector(palm,-.03))},
+      return flyT(s,f,d,palm,sd)},
     after:p=>{const f=RF,phi=f.phiFront+(f.phiOpen-f.phiFront)*p;rf.arms.forEach((a,i)=>{const sd=i?1:-1;a.g.rotation.y=Math.atan2(-Math.sin(phi),sd*Math.cos(phi))})},
     cam:{t:V(0,1.1,.3),yaw:-2.4,pitch:.25,dist:4.5}}
 });
@@ -1894,7 +1894,7 @@ function m45After(p){const S=pressFoot(LPC,0,p).addScaledVector(LPC.r,footY()),S
 /* ---- 4) Rear delt / pec fly Precor: se arma alrededor del usuario (columna detrás de la espalda o enfrente del pecho) ---- */
 EQ.mfly=new THREE.Group();scene.add(EQ.mfly);
 const RFQ={arms:[],stack:[]};
-function buildPrecor(o){const g=EQ.mfly;while(g.children.length)g.remove(g.children[0]);RFQ.arms=[];RFQ.stack=[];
+function buildPrecor(o){const g=EQ.mfly;while(g.children.length)g.remove(g.children[0]);RFQ.arms=[];RFQ.stack=[];RFQ.o=o;if(PRG){buildPrecor2(o);return}
   const cz=o.padC.z-o.face*.12,s1=Math.sign(o.seatZ-cz)||1,py=o.py,sx=o.sx,Sz=o.Sz;
   // base en "Y": pata hacia el asiento, una atrás y otra a la torre
   const tx=.82,tz=cz-s1*.2;
@@ -1923,8 +1923,40 @@ function buildPrecor(o){const g=EQ.mfly;while(g.children.length)g.remove(g.child
   [-1,1].forEach(sd=>qT(g,M.bar,V(tx+sd*.1,.36,tz),V(tx+sd*.1,th-.16,tz),.01));
   for(let i=0;i<14;i++)RFQ.stack.push(qBX(g,M.plate,.3,.032,.2,tx,.38+i*.036,tz));
   RFQ.top=qBX(g,MSV,.3,.03,.2,tx,.38+14*.036,tz);RFQ.rod=mk(CY(.01,1,8),M.bar,g);RFQ.pin=qBX(g,MORG,.03,.03,.24,tx,.38+9*.036,tz)}
+
+/* v131: Rear delt / pec fly Precor Discovery hecha en Blender (precor.glb, foto de Diego). Es la MISMA máquina para el pec fly,
+   la apertura posterior y la apertura a una mano: se arma alrededor del usuario con el kit de piezas (columna, viga, travesaño,
+   cabezas de pivote con disco negro y perno naranja, brazos con puño, cojín, asiento, base en "Y" y torre con la pila nueva)
+   y solo cambia dónde queda el agarre. Coordenadas de la máquina: columna en el origen, asiento hacia +z; si el usuario ve a
+   la columna (apertura posterior) la máquina se gira 180°. */
+let PRG=null;const PRT={TX:.82,TZ:-.2};
+loadGLB('precor.glb',P=>{PRG=P;if(C&&ex&&ex.show&&ex.show.includes('mfly'))placeEquipStatic()});
+function buildPrecor2(o){const g=EQ.mfly,P=PRG,f=o.face,cz=o.padC.z-f*.12,py=o.py,sx=o.sx,Sz=o.Sz,dz=(Sz-cz)*f,sz=(o.seatZ-cz)*f,pz=(o.padC.z-cz)*f;
+  const root=new THREE.Group();root.position.set(0,0,cz);root.rotation.y=f>0?0:Math.PI;g.add(root);RFQ.v2=true;RFQ.root=root;
+  const put=(n,x,y,z,sc,ry,par)=>{const m=P[n].clone();m.position.set(x,y,z);m.quaternion.identity();if(ry)m.rotation.y=ry;if(sc)m.scale.set(sc[0],sc[1],sc[2]);(par||root).add(m);return m};
+  put('pr_col',0,0,0,[1,py+.02,1]);put('pr_viga',0,py+.07,0,[1,1,Math.max(.05,dz)]);put('pr_trav',0,py+.07,dz,[2*sx+.2,1,1]);
+  [-1,1].forEach(sd=>put('pr_cabeza',sd*sx,py,dz));
+  // base en "Y": pata hacia el asiento, una atrás y otra a la torre
+  [[0,sz+.28],[-.5,-.45],[PRT.TX-.25,PRT.TZ]].forEach(([x,z])=>{const L=Math.hypot(x,z);put('pr_pata',0,.035,0,[1,1,L],Math.atan2(x,z));put('pr_pie',x,0,z)});
+  put('pr_pie',0,0,0);
+  // cojín y su brazo a la columna; asiento
+  put('pr_cojin',0,o.padC.y,pz,[1,(o.padH||.48)/.48,1]);put('pr_soporte',0,o.padC.y,0,[1,1,Math.max(.03,pz-.045)]);
+  put('pr_asiento',0,o.seatY-.04,sz);
+  // torre y pila
+  put('pr_torre',PRT.TX,0,PRT.TZ);RFQ.stack=[];for(let i=0;i<14;i++)RFQ.stack.push(put('pr_placa',PRT.TX,.38+i*.036,PRT.TZ));RFQ.top=put('pr_tapa',PRT.TX,.38+13*.036+.016,PRT.TZ);
+  RFQ.cab=mk(CY(.004,1,8),M.dark,root);
+  // brazos (en coordenadas del mundo, giran sobre el pivote)
+  const rh=o.rh,dr=o.drop;
+  [-1,1].forEach(sd=>{const a=new THREE.Group();a.position.set(sd*sx,py,Sz);g.add(a);RFQ.arms.push([a,sd]);
+    put('pr_maza',0,0,0,null,0,a);put('pr_bh',0,0,0,[Math.max(.02,rh-.1),1,1],0,a);put('pr_codo',rh-.1,0,0,null,0,a);
+    put('pr_bv',rh,-.105,0,[1,Math.max(.02,dr-.105-.11),1],0,a);put('pr_puno',rh,-dr,0,null,0,a)})}
+function precorStack2(p){const up=.16*p,{TX,TZ}=PRT;RFQ.stack.forEach((b,i)=>b.position.y=.38+i*.036+(i>=9?up:0));const ty=.38+13*.036+.016+up;RFQ.top.position.y=ty;
+  between(RFQ.cab,V(TX,ty+.1,TZ),V(TX,1.62-.2,TZ))}
+// la mano toma el puño vertical real del brazo (centro y eje) para que los dedos lo rodeen sin atravesarlo
+function flyT(s,f,d,palm,sd){const gp=V(sd*f.sx+f.rh*d.x,f.handY,f.Sz+f.rh*d.z);GRIP_PT[s]=toLocalP(gp);GRIP_AX[s]=toLocalD(V(0,1,0));GRIP_R[s]=.026;
+  return toLocalP(gp.clone().addScaledVector(d,-.085).addScaledVector(palm,-.03))}
 function precorArms(phi){RFQ.arms.forEach(([a,sd])=>a.rotation.y=Math.atan2(-Math.sin(phi),sd*Math.cos(phi)))}
-function precorStack(p){const up=.16*p,{tx,tz,th}=RFQ.t;RFQ.stack.forEach((b,i)=>b.position.y=.38+i*.036+(i>=9?up:0));RFQ.top.position.y=.38+14*.036+up;RFQ.pin.position.y=.38+9*.036+up;
+function precorStack(p){if(RFQ.v2){precorStack2(p);return}const up=.16*p,{tx,tz,th}=RFQ.t;RFQ.stack.forEach((b,i)=>b.position.y=.38+i*.036+(i>=9?up:0));RFQ.top.position.y=.38+14*.036+up;RFQ.pin.position.y=.38+9*.036+up;
   between(RFQ.rod,V(tx,.38+9*.036+up,tz),V(tx,th-.15,tz));between(RFQ.cab,RFQ.pw,V(tx-.2,.16,tz))}
 
 
@@ -2284,7 +2316,7 @@ Object.assign(EX,{
     arm:{pole:sd=>sd<0?V(sd*.2,-1,-.6):V(sd*.6,-.4,-.5),ext:5,curl:[45,75,50],axis:sd=>V(0,-sd,0)},
     hand:(s,sd,p)=>{if(sd>0){ex.arm.curl=[35,45,35];const k=G.localToWorld(C.rest.LeftUpLeg.p.clone()).add(V(.04,.13,.24));return toLocalP(k)}
       ex.arm.curl=[45,75,50];const f=FLY,phi=flyUniPhi(p),d=V(sd*Math.cos(phi),0,Math.sin(phi)),palm=V(0,-sd,0).cross(d).normalize();
-      return toLocalP(V(sd*f.sx+f.rh*d.x,f.handY,f.Sz+f.rh*d.z).addScaledVector(d,-.085).addScaledVector(palm,-.03))},
+      return flyT(s,f,d,palm,sd)},
     place:()=>{placeFly();const f=FLY,b=fly.back.position;buildPrecor({face:1,padC:V(0,b.y+.04,b.z+.005),seatY:ex.body.seat,seatZ:fly.seat.position.z,sx:f.sx,py:f.py,Sz:f.Sz,rh:f.rh,drop:f.py-f.handY})},
     after:p=>{const f=FLY,ph=flyUniPhi(p);RFQ.arms.forEach(([a,sd])=>a.rotation.y=Math.atan2(-Math.sin(sd<0?ph:f.phi1),sd*Math.cos(sd<0?ph:f.phi1)));precorStack(p)},
     cam:{t:V(0,1.05,.05),yaw:-.35,pitch:.2,dist:4.4}}
