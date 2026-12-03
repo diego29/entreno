@@ -1329,7 +1329,18 @@ function htAt(p){const rx=HT.r0+(HT.r1-HT.r0)*p,q=new THREE.Quaternion().setFrom
 let HTA=null;
 function placeHT(){ht.bench.position.set(0,.2,HT.E.z-.2);htBench();ht.legs.forEach((l,i)=>l.position.set(i%2?.55:-.55,.015,HT.E.z-(i<2?.02:.38)));
   const t=htAt(1);setBodyFrame(t.rx,t.hips);const J=jointW('Right'),D=legD(88);HTA=J.z+Math.sqrt(Math.max(.01,D*D-(J.y-footY())**2));placeBody()}
-const htBar=()=>{const H=C.rest.Hips.p,m=C.met;return G.localToWorld(V(0,H.y-.07,m.thighZ+.175))};
+// v128: la barra se apoya sobre el pliegue de la cadera ya posado (antes salía de la pose de reposo y atravesaba los muslos)
+const HTB={along:.06,lift:.14,gx:.3,thigh:.15};
+function htBar(){const w=n=>C.bones[n].getWorldPosition(V()),H=w('RightUpLeg').add(w('LeftUpLeg')).multiplyScalar(.5),K=w('RightLeg').add(w('LeftLeg')).multiplyScalar(.5),
+  d=K.sub(H).normalize(),n=V(0,1,0).addScaledVector(d,-d.y).normalize(),b=H.addScaledVector(d,HTB.along).addScaledVector(n,HTB.lift);
+  // con la cadera abajo los muslos suben hacia las rodillas: la barra (que cruza a lo ancho) se levanta lo justo para pasar por encima de los dos
+  SIDES.forEach(([s])=>{const h=w(s+'UpLeg'),k=w(s+'Leg');for(let i=0;i<=10;i++){const q=h.clone().lerp(k,i/10);if(Math.abs(q.z-b.z)<.12)b.y=Math.max(b.y,q.y+HTB.thigh*(1-i/25))}});
+  return b}
+// mano cerrada sobre la barra: se corrige el objetivo de la muñeca hasta que el centro del puño quede en la barra
+function htHand(s,sd){const A=ex.arm,c=toLocalP(htBar().add(V(sd*HTB.gx,0,0)));let T=c.clone();
+  for(let i=0;i<12;i++){torsoScapAuto(s,sd,T,A.pole(sd));const pl=safePole(C.rest[s+'Arm'].p,T,C.L.arm,C.L.fore,A.pole(sd),sd),
+    r=poseArm(s,sd,T,pl,A.axis(sd),A.ext,A.curl,A.palm?A.palm(sd):null),g=r.W.clone().addScaledVector(r.hd,.085).addScaledVector(r.hp,.03);T.addScaledVector(c.clone().sub(g),.5)}
+  return T}
 
 // ---------- búlgara con mancuernas: pie de atrás sobre el banco ----------
 const BG={fz:.3,bz:-.62,bh:.45,k0:6,k1:100};
@@ -1365,8 +1376,8 @@ Object.assign(EX,{
     cam:{t:V(0,.8,0),yaw:1.25,pitch:.12,dist:3.9}},
   'hip-thrust':{nombre:'Hip thrust con barra',grupo:'Pierna',equip:'ht',show:['htb','barbell'],musc:{gluteo:1,isquios:.4,cuadriceps:.3},
     body:{stand:true},bodyAt:p=>htAt(p),leg:sd=>({ankle:V(sd*.2,0,HTA),pole:V(sd*.3,1,.2),fwd:V(sd*.25,0,1)}),
-    arm:{pole:sd=>V(sd*.5,-1,.3),ext:5,curl:[55,75,55],axis:sd=>V(1,0,0),palm:sd=>V(0,-1,0)},clear:.03,
-    hand:(s,sd)=>toLocalP(htBar().add(V(sd*.32,.0,0))).add(V(0,.0,-.07)),
+    arm:{pole:sd=>V(sd,-.3,0),ext:5,curl:[55,75,55],axis:sd=>V(1,0,0)},clear:.03,
+    hand:(s,sd)=>htHand(s,sd),
     place:placeHT,after:()=>{const b=htBar();EQ.barbell.position.copy(b);EQ.barbell.rotation.set(0,0,0);ht.pad.position.copy(b);ht.pad.rotation.set(0,0,Math.PI/2)},
     cam:{t:V(0,.45,.2),yaw:1.35,pitch:.2,dist:3.6}},
   'bulgara-mancuernas':{nombre:'Sentadilla búlgara con mancuernas',grupo:'Pierna',equip:'dumbbell',show:['dbR','dbL','bgb'],musc:{cuadriceps:1,gluteo:.8},
@@ -2591,7 +2602,7 @@ TSP(['face-pull-polea','face-pull-sentado','deltoides-posterior-polea'],{torsoHa
 TSP(['apertura-posterior-maquina'],{spine:p=>({x:-5*p,w:[0,.35,.65],head:-2*p})});                                           // pecho contra el cojín: solo se arquea la dorsal alta
 TSP(['elevacion-piernas-maquina','elevacion-piernas-colgado'],{torsoHands:true,spine:p=>({x:3+17*p,w:[.5,.3,.2],keepChest:true})});
 TSP(['elevacion-piernas-colgado'],{scap:()=>V(0,.02,0)});                                                                 // colgado: hombro un poco arriba, sin doblar los codos   // arriba la pelvis se enrolla
-TSP(['hip-thrust'],{spine:p=>({x:9*p,w:[.5,.3,.2],keepChest:'rest',head:-10*p})});                                           // arriba: pelvis metida, costillas abajo y barbilla al pecho
+TSP(['hip-thrust'],{torsoHands:true,spine:p=>({x:9*p,w:[.5,.3,.2],keepChest:'rest',head:-10*p})});                                           // arriba: pelvis metida, costillas abajo y barbilla al pecho
 
 /* ===================== PRESS CON MANCUERNAS: recorrido corregido =====================
    Antes la mano iba en línea recta de abajo a arriba y el codo "salía a donde cupiera": a media repetición los codos se abrían de más,
