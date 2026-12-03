@@ -264,7 +264,10 @@ function ik(S,T,L1,L2,pole,maxFlex){const d=T.clone().sub(S);let dist=d.length()
 const toLocalP=p=>p.clone().sub(G.position).applyQuaternion(Ginv),toLocalD=d=>d.clone().applyQuaternion(Ginv);
 const FRONT=V(0,0,1),UPB=V(0,1,0),PALM0=V(0,-1,0);
 
-function poseArm(s,sd,T,pole,axis,ext,curl,palmWant){
+/* v130: radio del agarre (m): puños de hule de máquina .023, barra del jalón .021, barra olímpica/Z .0145, mancuerna .016, poleas .017 */
+let HSQ=0;const GRIP_PT={};
+function gripR(){if(ex.gripR)return ex.gripR;return{machine:.023,lat:.021,barbell:.0145,ez:.0145,fbar:.0145,dumbbell:.016,cross:.017}[ex.equip]||.018}
+function poseArm(s,sd,T,pole,axis,ext,curl,palmWant,_pass2){
   const R=C.rest,S=R[s+'Arm'].p,res=ik(S,T,C.L.arm,C.L.fore,pole),E=res.E,W=res.T;
   const up=E.clone().sub(S).normalize(),fo=W.clone().sub(E).normalize();
   const palm=palmWant?palmWant.clone().addScaledVector(fo,-palmWant.dot(fo)).normalize():axis.clone().normalize().cross(fo).normalize();      // palma pedida o eje del agarre × antebrazo
@@ -274,6 +277,17 @@ function poseArm(s,sd,T,pole,axis,ext,curl,palmWant){
   const hd=fo.clone().applyQuaternion(extQ),hp=palm.clone().applyQuaternion(extQ);
   aim(s+'Hand',hd,PALM0,hp);
   const ax=hd.clone().cross(hp).normalize();
+  /* v130: el tubo va en la PALMA (antes de los nudillos), no debajo de ellos: el centro del agarre queda a gD de la muñeca
+     (nudillos − radio − 6 mm) y a po del eje de la mano. Para no mover el equipo, la mano se recorre y el brazo se vuelve a
+     resolver (segunda pasada) dejando el agarre donde siempre estuvo: W + hd·.085 + hp·.03. */
+  const rG=gripR(),po=.016+rG,grab=curl.length===3&&curl[0]+curl[1]+curl[2]>=100&&!ex.noContact&&C.bones[s+'HandIndex1'];
+  if(!C.kd)C.kd={};if(C.kd[s]==null&&C.bones[s+'HandIndex1']){const h=R[s+'Hand'].p;C.kd[s]=(R[s+'HandIndex1'].p.distanceTo(h)+R[s+'HandMiddle1'].p.distanceTo(h))/2}
+  const gD=grab?Math.min(.085,(C.kd[s]||.095)-rG-.006):.085;
+  // agarre fijo (palanca de máquina): GRIP_PT[s] es el centro real del puño; la muñeca se resuelve para que la palma quede sobre él
+  const n2=_pass2||0;
+  if(grab&&n2<3){const Gp=GRIP_PT[s]||(n2?null:W.clone().addScaledVector(hd,.085).addScaledVector(hp,.03));
+    if(Gp){if(!n2&&!GRIP_PT[s])GRIP_PT[s]=Gp;return poseArm(s,sd,Gp.clone().addScaledVector(hd,-gD).addScaledVector(hp,-po),pole,axis,ext,curl,palmWant,n2+1)}}
+  if(n2)GRIP_PT[s]=null;
   /* v129: mano más natural. Antes los 4 dedos se doblaban igual, juntos, sin la última falange y con el pulgar tieso en pose T.
      Ahora: el meñique se cierra más que el índice, los dedos se abren un poco en abanico (menos al apretar), la última falange
      se dobla y el pulgar rodea el agarre del lado del índice. */
@@ -281,8 +295,27 @@ function poseArm(s,sd,T,pole,axis,ext,curl,palmWant){
     C.idx[q]=R0[q+'HandIndex1']&&R0[q+'HandPinky1']?Math.sign(R0[q+'HandIndex1'].p.clone().sub(R0[q+'HandPinky1'].p).dot(a0))||1:1})}
   const g=Math.max(0,Math.min(1,(curl[0]+curl[1]+curl[2])/200)),sg=C.idx[s],idx=ax.clone().multiplyScalar(sg);
   const FSP={Index:[.9,7],Middle:[1,1.5],Ring:[1.06,-3.5],Pinky:[1.14,-8.5]};
+  /* v130: dedos que cierran HASTA TOCAR el agarre. El agarre es un cilindro de radio rG (grosor real del tubo/puño) que pasa a
+     .085 m de la muñeca y a po = palma + rG del eje de la mano: la palma queda apoyada encima, sin meterse. Cada dedo se dobla
+     (misma forma de curl del ejercicio) hasta que su falange media o la punta tocan la superficie, y ahí se detiene: en un tubo
+     delgado cierra más, en uno grueso menos, y ya no atraviesa. Al empujar (fase concéntrica) aprieta un poco más. */
+  let Gc=null,FL=null,HBw=null;
+  if(grab){HBw=C.bones[s+'Hand'];HBw.updateMatrixWorld(true);Gc=W.clone().addScaledVector(hd,gD).addScaledVector(hp,po);
+    if(!C.fl)C.fl={};if(!C.fl[s]){C.fl[s]={};FINGERS.forEach(f=>{const r=n=>C.rest[s+'Hand'+f+n].p,L1=r(1).distanceTo(r(2)),L2=r(2).distanceTo(r(3));C.fl[s][f]=[L1,L2,L2*.82]})}FL=C.fl[s]}
+  const RF=.0085,dAx=p=>{const v=p.clone().sub(Gc);return v.addScaledVector(ax,-v.dot(ax)).length()};
   FINGERS.forEach(f=>{const[m,spr]=FSP[f],sq=new THREE.Quaternion().setFromAxisAngle(hp,-sg*spr*(1-.55*g)*D2R),h0=hd.clone().applyQuaternion(sq),a0=ax.clone().applyQuaternion(sq);
-    let acc=0;curl.forEach((c,k)=>{acc+=c*m*(k===2?.8:1)*(1+.18*g);const q=new THREE.Quaternion().setFromAxisAngle(a0,acc*D2R);
+    // ángulo de cada articulación: sin agarre, la forma de curl del ejercicio; con agarre, se cierra UNA POR UNA hasta tocar
+    // (la primera falange baja hasta el tubo, la segunda lo rodea, la punta se acomoda), como un puño real alrededor del agarre
+    const ang=curl.map((c,k)=>c*m*(k===2?.8:1)*(1+.18*g));
+    if(grab){const K=toLocalP(C.bones[s+'Hand'+f+'1'].getWorldPosition(V())),L=FL[f],MX=[96*m,108,82],lim=rG+RF;
+      const hit=(A,km)=>{let acc=0,p=K.clone();for(let k=0;k<=km;k++){acc+=A[k];const q=p;p=p.clone().addScaledVector(h0.clone().applyAxisAngle(a0,acc*D2R),L[k]);
+        for(const u of [.35,.7,1])if(dAx(q.clone().lerp(p,u))<lim)return true}return false};
+      const A=[0,0,0];
+      for(let k=0;k<3;k++){let lo=0,hi=-1;for(let a=4;a<=MX[k];a+=4){A[k]=a;if(hit(A,k)){hi=a;break}lo=a}
+        if(hi>0)for(let i=0;i<5;i++){const md=(lo+hi)/2;A[k]=md;if(hit(A,k))hi=md;else lo=md}
+        A[k]=lo+2.5*HSQ}                                                                                       // apretón al empujar
+      for(let k=0;k<3;k++)ang[k]=A[k]}
+    let acc=0;curl.forEach((c,k)=>{acc+=ang[k];const q=new THREE.Quaternion().setFromAxisAngle(a0,acc*D2R);
       aim(s+'Hand'+f+(k+1),h0.clone().applyQuaternion(q),PALM0,hp.clone().applyQuaternion(q))})});
   // pulgar: relajado apunta hacia adelante y al lado del índice; al agarrar rodea el tubo por debajo (hacia la palma) y la punta regresa hacia los dedos
   const t1=hd.clone().multiplyScalar(.55-.35*g).addScaledVector(idx,.75).addScaledVector(hp,.15+.45*g).normalize(),
@@ -294,7 +327,7 @@ function poseArm(s,sd,T,pole,axis,ext,curl,palmWant){
       dT=T.clone().sub(P1).normalize(),k=Math.min(1,(g-.4)/.4);
     t1.lerp(dT.clone().addScaledVector(hd,-.25).normalize(),k).normalize();t2.lerp(dT,k).normalize();t3.lerp(dT.clone().addScaledVector(hp,.35).normalize(),k).normalize()}
   aim(s+'HandThumb1',t1,PALM0,hp);aim(s+'HandThumb2',t2,PALM0,hp);aim(s+'HandThumb3',t3,PALM0,hp);
-  return{W,hd,hp,across:ax}
+  return{W,hd,hp,across:ax,po:grab?po:.03,gD}
 }
 function poseLeg(s,ankleW,poleW,fwdW,floor,upW){
   const R=C.rest,H=R[s+'UpLeg'].p;ankleW=ankleW.clone();if(floor!=='abs')ankleW.y=R[s+'Foot'].p.y+.003+(floor||0);const T=toLocalP(ankleW),pole=toLocalD(poleW),fwd=toLocalD(fwdW).normalize(),upL=toLocalD(upW||UPV);
@@ -2797,17 +2830,17 @@ function EFF(){if(/^plancha/.test(exId))return .95;let x=t;if(x<T_HOLD)return 1-
 
 function pose(p){
   if(ex.soloEquipo){if(ex.anim)ex.anim(p);return}
-  const A=ex.arm,R=C.rest,grips={};
+  const A=ex.arm,R=C.rest,grips={};HSQ=Math.max(0,Math.min(1,(EFF()-.72)/.28));GRIP_PT.Right=GRIP_PT.Left=null;
   torsoPre(p);
   if(ex.bodyAt){const b=torsoBody(ex.bodyAt(p));if(b.q)setBodyQ(b.q,b.hips);else setBodyFrame(b.rx,b.hips)}
   if(ex.leg)SIDES.forEach(([s,sd])=>{const lg=ex.leg(sd,p);poseLeg(s,lg.ankle,lg.pole,lg.fwd,lg.floor,lg.up)});
   SIDES.forEach(([s,sd])=>{
     torsoHand(1);let T;if(ex.hand)T=ex.hand(s,sd,p);else{const tg=armTargets(s,sd);T=tg.Tb.clone().lerp(tg.Tt,p)}
     if(ex.equip==='machine'&&MACH){const z=MACH.zb+(MACH.zt-MACH.zb)*p,y=MACH.Py+(MACH.dn?-1:1)*Math.sqrt(Math.max(0,MACH.R*MACH.R-(z-MACH.Pz)*(z-MACH.Pz)));
-      T=toLocalP(V(sd*(MACH.xL+(MACH.hx==null?-.09:MACH.hx)),y,z)).add(V(0,.03,-.085))}            // la mano sigue el arco del brazo de la máquina
+      GRIP_PT[s]=toLocalP(V(sd*(MACH.xL+(MACH.hx==null?-.09:MACH.hx)),y,z));T=GRIP_PT[s].clone().add(V(0,.03,-.085))}            // la mano sigue el arco del brazo de la máquina
     T=guardPoint(T,ex.clear||.075);torsoHand(0);torsoScapAuto(s,sd,T,A.pole(sd));const Sh=C.rest[s+'Arm'].p,pl=safePole(Sh,T,C.L.arm,C.L.fore,A.pole(sd),sd);
     const r=poseArm(s,sd,T,pl,A.axis(sd),A.ext,A.curl,A.palm?A.palm(sd):null);
-    grips[s]={c:r.W.clone().addScaledVector(r.hd,.085).addScaledVector(r.hp,.03),ax:r.across};
+    grips[s]={c:r.W.clone().addScaledVector(r.hd,r.gD||.085).addScaledVector(r.hp,r.po||.03),ax:r.across};
   });
   if(ex.headPitch){const hp=ex.headPitch*D2R;[['Neck',.4],['Head',1]].forEach(([n,f])=>{const b=C.bones[n];if(!b)return;
     const q=new THREE.Quaternion().setFromAxisAngle(V(1,0,0),-hp*f).multiply(C.rest[n].q).premultiply(TORSO.Rtop);curWorldQ(b.parent,tq);b.quaternion.copy(tq.invert().multiply(q))})}
