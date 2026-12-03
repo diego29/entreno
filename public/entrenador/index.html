@@ -446,9 +446,24 @@ details.adv summary{cursor:pointer;font-weight:600;font-size:14px}
 .bars3 i:nth-child(1){height:8px}.bars3 i:nth-child(2){height:15px}.bars3 i:nth-child(3){height:22px}
 .bars3 i.on{background:var(--fc)}
 .energy.sm button.on .bars3 i.on{background:var(--on-feel)}
-.machines{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.machines{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
 .machines button{display:flex;flex-direction:column;align-items:center;gap:4px;border:1.5px solid var(--line);background:var(--surface);border-radius:12px;padding:8px 2px;font-size:11.5px;font-weight:600;color:var(--muted);min-width:0}
 .machines button svg{width:34px;height:26px}
+.cardiocard .cdopts{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:10px}
+.cdopts button{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;border:1.5px solid var(--line);background:var(--surface);border-radius:14px;padding:10px 2px 8px;font-size:10.5px;line-height:1.15;font-weight:600;color:var(--muted);min-width:0;text-align:center;overflow-wrap:anywhere;hyphens:auto;letter-spacing:-.01em;transition:border-color .15s,color .15s,background .15s}
+.cdopts button svg{width:30px;height:23px}
+.cdopts button.on{border-color:var(--accent);color:var(--ink);background:var(--accent-soft)}
+.cdmins{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-top:10px}
+.cdmins::-webkit-scrollbar{display:none}
+.cdmins button{min-width:0;border:1.5px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 0;display:flex;flex-direction:column;align-items:center;line-height:1;font-family:var(--display);font-weight:700;font-size:16px;color:var(--ink);font-variant-numeric:tabular-nums}
+.cdmins button small{font-family:inherit;font-size:9px;font-weight:600;color:var(--muted);margin-top:2px}
+.cdmins button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.cdmins button.on small{color:#fff}
+.cdnote{display:block;width:100%;text-align:left;margin-top:10px;border:0;background:none;padding:2px 0;font-size:13px;color:var(--muted);white-space:normal}
+.dayacts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.dayacts.two{grid-template-columns:1fr 1fr}
+.dayacts .btn{padding:10px 6px;font-size:14px;line-height:1.2;white-space:normal}
+.cardiocard.on{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
 .machines button.on{border-color:var(--accent);color:var(--ink);box-shadow:0 0 0 2px var(--accent-soft)}
 .sess{display:flex;flex-direction:column;gap:4px}
 .sessrow{display:flex;justify-content:space-between;gap:10px;font-size:13px}
@@ -461,6 +476,7 @@ details.adv summary{cursor:pointer;font-weight:600;font-size:14px}
 .ct-big small{font-size:22px;margin-left:4px;color:var(--muted)}
 .ct-mach{font-weight:700;font-size:15px}
 .cd-real{display:flex;flex-direction:column;gap:10px;border-top:1px dashed var(--line);padding-top:12px}
+.accbox{border:1px solid var(--line);border-radius:16px;padding:14px;background:var(--surface)}
 .accesscode{font-family:var(--display);font-weight:800;font-size:34px;letter-spacing:.18em;font-variant-numeric:tabular-nums}
 .minimodal{position:fixed;inset:0;z-index:60;background:rgba(10,12,16,.55);display:grid;place-items:center;padding:16px}
 .mm-box{background:var(--surface);border-radius:18px;padding:18px 16px;width:100%;max-width:420px;box-shadow:0 12px 40px rgba(0,0,0,.3)}
@@ -716,6 +732,8 @@ const ICON={
   m_Caminadora:'<svg viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19h22l4-3M24 16V4h3"/><circle cx="5" cy="21" r="1.2"/><circle cx="23" cy="21" r="1.2"/></svg>',
   m_Elíptica:'<svg viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="10" cy="16" rx="5" ry="3"/><path d="M10 16l12-12M22 4l3 0M14 16h12l2 5H6"/></svg>',
   m_Bicicleta:'<svg viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="20" cy="15" r="5"/><path d="M20 15l-8-9h-3M12 6l-3 15h12M7 21h6"/></svg>',
+  "m_Bicicleta fija":'<svg viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="20" cy="15" r="5"/><path d="M20 15l-8-9h-3M12 6l-3 15h12M7 21h6"/></svg>',
+  "m_Caminar a casa":'<svg viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="3.6" r="1.9"/><path d="M9 7l-2 6 3 3 1 6M7 13l-3 3M9 8l3 3 3-1M8 15l-2 7"/><path d="M19 12l6-5 6 5M21 11v10h8V11M24 21v-4h2v4"/></svg>',
   m_Escaladora:'<svg viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21h6v-4h6v-4h6V9h6"/><path d="M26 9V3"/></svg>',
   gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   copy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
@@ -1094,27 +1112,22 @@ function viewClient(c){
         :card(ex[g[0]],g[0],String(gi+1),gi))+`</div>`;
       return body+(gi<groups.length-1?link(last,false):"")}).join("")+`</div>`;
   }
-  h+=`<div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="btn primary grow" id="add-ex" style="flex-basis:100%">${ICON.plus} Agregar ejercicio</button>
-     <button class="btn" id="from-lib">Elegir de la biblioteca</button>
-     <button class="btn" id="use-tpl">Usar rutina base</button>
+  if(ex.length)h+=cardioCardHTML(d.cardio);
+  h+=`<button class="btn primary block" id="add-ex" style="margin-top:12px">${ICON.plus} Agregar ejercicio</button>
+    <div class="dayacts ${ex.length?"":"two"}"><button class="btn" id="use-tpl">Usar rutina base</button>
      ${ex.length?`<button class="btn" id="clear-day">Vaciar día</button>`:""}
-     <button class="btn" id="copy-day">Copiar día</button>
      <button class="btn" id="to-client">Pasar a otro cliente</button></div>`;
-  {const cd=d.cardio;const has=cd&&(cd.machine||cd.min);
-   h+=`<div class="card row cardiocard" style="margin-top:12px">${has?`<div class="ct-icon" style="width:48px;height:48px">${ICON["m_"+cd.machine]||ICON.m_Caminadora}</div>`:""}
-     <div class="grow"><div class="eyebrow">Cardio al final</div>${has?`<b>${esc(cd.machine||"Cualquier aparato")} · ${esc(cd.min||"–")} min</b>${cd.notes?`<div class="sub" style="white-space:normal">${esc(cd.notes)}</div>`:""}`:`<span class="muted">Sin cardio indicado</span>`}</div>
-     <button class="btn" id="cardio-edit">${has?"Editar":"Agregar"}</button></div>`}
-  return h+`</div>`+accessCard(c);
+  return h+`</div>`;
 }
-function accessCard(c){let h="";
-  h+=`<div class="card stack" style="margin-top:18px"><div class="eyebrow">Acceso del cliente a Reps</div>
-     <div class="row"><div class="grow"><div class="sub">Código</div><div class="accesscode">${esc(c.code||"——————")}</div></div>
-       <button class="btn" id="code-new">${c.code?"Cambiar código":"Crear código"}</button></div>
-     ${c.code?`<div class="sub" style="overflow-wrap:anywhere;white-space:normal">${esc(clientLink(c))}</div>
-     <button class="btn primary block" id="code-copy">${ICON.copy} Copiar mensaje para WhatsApp</button>
-     <p class="muted" style="margin:0;font-size:12px">Si cambias el código, los teléfonos ya vinculados pierden el acceso.</p>`:""}</div>`;
-  return h;
-}
+/* v130: cardio dentro de la rutina, con las opciones a la vista desde el inicio (toca un aparato y luego los minutos) */
+const CARDIO_MIN=["10","15","20","25","30","45"];
+function cardioCardHTML(cd){const m=cd?.machine||"",min=String(cd?.min||""),has=!!(m||min);
+  return `<div class="card cardiocard ${has?"on":""}" style="margin-top:12px">
+    <div class="row" style="justify-content:space-between;gap:8px"><div class="eyebrow">Cardio al final</div>${has?`<button class="mini-link" data-cdx="1">Quitar</button>`:`<span class="muted" style="font-size:12px">Opcional</span>`}</div>
+    <div class="cdopts">${MACHINES.map(x=>`<button data-cdm="${esc(x)}" class="${cardioKey(m)===x?"on":""}" aria-pressed="${cardioKey(m)===x}">${ICON["m_"+x]||""}<span>${esc(x)}</span></button>`).join("")}</div>
+    ${has?`<div class="cdmins">${CARDIO_MIN.map(n=>`<button data-cdn="${n}" class="${min===n?"on":""}">${n}<small>min</small></button>`).join("")}</div>${min&&!CARDIO_MIN.includes(min)?`<div class="muted" style="font-size:12px;margin-top:6px">Ahora: <b>${esc(min)} min</b></div>`:""}
+      <button class="cdnote" id="cardio-edit">${cd.notes?esc(cd.notes):"+ Indicaciones (inclinación, velocidad…)"}</button>`:""}
+  </div>`}
 /* ---------- Patrones de movimiento y rutinas base ---------- */
 const PATTERNS=[
  ["sentadilla","Sentadilla (dominante de rodilla)","Pierna"],["bisagra","Bisagra de cadera","Pierna"],["zancada","Zancada / unilateral","Pierna"],
@@ -1226,32 +1239,59 @@ function defaultPicks(t,c){
     picks.push(pick?.id||null);used[s.pattern]=n+1});
   return picks;
 }
+/* v130: la selección de cada cliente por rutina base (ejercicio de cada patrón, orden y biseries) se guarda en
+   clients/{id}.tplPrefs[tid].rows = [{i:slot original, p:patrón, ss, pick:libId}] y se usa la próxima vez que se asigne */
+function assignRows(t,c){
+  const picks=defaultPicks(t,c),slot=i=>t.slots[i];
+  const mk=(i,ss,pick)=>{const s=slot(i),L=S.library[pick];return {i,pattern:s.pattern,sets:s.sets||"",reps:s.reps||"",rest:s.rest||"",ss:!!ss,pick:L&&L.pattern===s.pattern?pick:picks[i]}};
+  const saved=(c?.tplPrefs?.[t.id]?.rows||[]).filter((r,k,a)=>slot(r.i)&&slot(r.i).pattern===r.p&&a.findIndex(x=>x.i===r.i)===k);
+  let rows=saved.length?saved.map(r=>mk(r.i,r.ss,r.pick)):[];
+  t.slots.forEach((s,i)=>{if(!rows.some(r=>r.i===i))rows.push(mk(i,saved.length?false:s.ss,null))});
+  if(rows.length)rows[rows.length-1].ss=false;
+  return rows}
 function assignSheet(tid,cid,day){
   const t=S.templates[tid];if(!t)return;
   const clients=Object.values(S.clients).sort((a,b)=>(a.name||"").localeCompare(b.name||""));
   if(!clients.length){toast("Primero agrega un cliente");return}
-  let c=S.clients[cid]||clients[0];day=day||todayKey();let picks=defaultPicks(t,c);
+  let c=S.clients[cid]||clients[0];day=day||todayKey();let rows=assignRows(t,c);
+  const hadPrefs=()=>!!(c.tplPrefs?.[t.id]?.rows||[]).length;
+  const G=()=>groupsOf(rows);
+  const rowHTML=(r,k)=>{const opts=libByPattern(r.pattern);
+    return `<div class="aslot"><div class="row" style="gap:6px;align-items:center"><b class="num" style="font-family:var(--display);font-size:20px;color:var(--muted);min-width:20px">${k+1}</b>
+        <div class="grow" style="min-width:0"><b>${esc(patName(r.pattern))}</b><div class="muted" style="font-size:12px">${esc(r.sets)} × ${esc(r.reps)}</div></div>
+        <button class="icon-btn" data-amv="${k}" data-dir="-1" aria-label="Subir" ${k?"":"disabled"}>${ICON.up}</button><button class="icon-btn" data-amv="${k}" data-dir="1" aria-label="Bajar" ${k<rows.length-1?"":"disabled"}>${ICON.down}</button></div>
+      ${opts.length?`<div class="opts">${opts.map(o=>`<button class="opt ${r.pick===o.id?"on":""}" data-pk="${k}" data-id="${esc(o.id)}">${thumb(o.img,"othumb",o.name)}<span>${esc(o.name)}</span></button>`).join("")}</div>`
+        :`<div class="muted" style="font-size:13px">No tienes ejercicios con este patrón. Agrégalo en Biblioteca y elige este patrón.</div>`}</div>`};
+  const linkHTML=(k,on)=>`<div class="linkrow"><button class="linkbtn ${on?"on":""}" data-alink="${k}">${ICON.link} ${on?"Separar":"Unir en biserie"}</button></div>`;
+  const listHTML=()=>{const g=G();return g.map((grp,gi)=>{const body=grp.map((k,j)=>rowHTML(rows[k],k)+(j<grp.length-1?linkHTML(k,true):"")).join("");
+      return (grp.length>1?`<div class="superset"><div class="ss-h"><b>${groupLabel(grp.length)}</b><span>sin descanso entre ejercicios · descanso al final de cada ronda</span></div>${body}</div>`:body)+(gi<g.length-1?linkHTML(grp[grp.length-1],false):"")}).join("")};
   const body=()=>{const cur=(effRoutine(c)[day]?.exercises||[]).length;
     return `<div class="grid2"><label class="f">Cliente<select class="inp" id="as-c">${clients.map(x=>`<option value="${esc(x.id)}" ${x.id===c.id?"selected":""}>${esc(x.name)}</option>`).join("")}</select></label>
       <label class="f">Día<select class="inp" id="as-d">${DAYS.map(([k,,n])=>`<option value="${k}" ${k===day?"selected":""}>${n}${(effRoutine(c)[k]?.exercises||[]).length?" · ocupado":""}</option>`).join("")}</select></label></div>
-      <div class="stack">${t.slots.map((s,i)=>{const opts=libByPattern(s.pattern);
-        return `<div class="aslot"><div class="row" style="justify-content:space-between;gap:8px"><b>${i+1}. ${esc(patName(s.pattern))}</b><span class="muted" style="font-size:13px;white-space:nowrap">${esc(s.sets)} × ${esc(s.reps)}</span></div>
-        ${opts.length?`<div class="opts">${opts.map(o=>`<button class="opt ${picks[i]===o.id?"on":""}" data-pk="${i}" data-id="${esc(o.id)}">${thumb(o.img,"othumb",o.name)}<span>${esc(o.name)}</span></button>`).join("")}</div>`
-          :`<div class="muted" style="font-size:13px">No tienes ejercicios con este patrón. Agrégalo en Biblioteca y elige este patrón.</div>`}</div>`}).join("")}</div>
+      ${hadPrefs()?`<div class="banner" style="font-size:13px">Con los ejercicios, orden y biseries que elegiste la última vez para ${esc(c.name.split(" ")[0])}.</div>`:""}
+      <div class="stack" id="as-list">${listHTML()}</div>
       <button class="btn primary block" id="as-go">${cur?`Reemplazar ${DAYS.find(x=>x[0]===day)[2].toLowerCase()} (tiene ${cur} ej.)`:`Asignar al ${DAYS.find(x=>x[0]===day)[2].toLowerCase()}`}</button>`};
-  openSheet(`<h2 style="margin-bottom:4px">Asignar ${esc(t.name)}</h2><p class="muted" style="margin:0 0 12px;font-size:13px">Elige qué ejercicio hace este cliente en cada patrón. La app recuerda su elección para la próxima vez.</p><div class="stack" id="as-body">${body()}</div>`,()=>{
-    const box=$("#as-body");
-    box.onchange=ev=>{if(ev.target.id==="as-c"){c=S.clients[ev.target.value];picks=defaultPicks(t,c);box.innerHTML=body()}if(ev.target.id==="as-d"){day=ev.target.value;box.innerHTML=body()}};
+  openSheet(`<h2 style="margin-bottom:4px">${esc(t.name)}</h2><p class="muted" style="margin:0 0 12px;font-size:13px">Elige el ejercicio de cada patrón, acomoda el orden y une biseries. Se guarda para este cliente y se usa la próxima vez.</p><div class="stack" id="as-body">${body()}</div>`,()=>{
+    const box=$("#as-body");const redraw=()=>{$("#as-list").innerHTML=listHTML()};
+    box.onchange=ev=>{if(ev.target.id==="as-c"){c=S.clients[ev.target.value];rows=assignRows(t,c);box.innerHTML=body()}if(ev.target.id==="as-d"){day=ev.target.value;box.innerHTML=body()}};
     box.onclick=async ev=>{const b=ev.target.closest("button");if(!b)return;
-      if(b.dataset.pk!=null){picks[+b.dataset.pk]=b.dataset.id;box.querySelectorAll(`[data-pk="${b.dataset.pk}"]`).forEach(x=>x.classList.toggle("on",x===b));return}
-      if(b.id==="as-go"){
+      if(b.dataset.pk!=null){rows[+b.dataset.pk].pick=b.dataset.id;box.querySelectorAll(`[data-pk="${b.dataset.pk}"]`).forEach(x=>x.classList.toggle("on",x===b));return}
+      if(b.dataset.amv!=null){const i=+b.dataset.amv,j=i+ +b.dataset.dir;if(j<0||j>=rows.length)return;[rows[i],rows[j]]=[rows[j],rows[i]];[rows[i].ss,rows[j].ss]=[rows[j].ss,rows[i].ss];redraw();return}
+      if(b.dataset.alink!=null){const k=+b.dataset.alink;if(k>=rows.length-1)return;
+        if(!rows[k].ss){const g=G(),a=g.find(x=>x.includes(k)),z=g.find(x=>x.includes(k+1));if(a&&z&&a.length+z.length>3){toast("Máximo triserie: 3 ejercicios seguidos");return}}
+        rows[k].ss=!rows[k].ss;toast(rows[k].ss?(G().find(x=>x.includes(k)).length===3?"Triserie creada":"Biserie creada"):"Separados");redraw();return}
+      if(b.id==="as-go"){b.disabled=true;
+        const R=rows.map(r=>({...r}));R[R.length-1].ss=false;evenGroups(R,"sets","rest");
         const ex=[],prefs=structuredClone(c.patternPrefs||{}),seen={};
-        t.slots.forEach((s,i)=>{const L=S.library[picks[i]];const n=seen[s.pattern]=(seen[s.pattern]||0);seen[s.pattern]=n+1;
-          if(L){(prefs[s.pattern]??=[])[n]=L.id}
-          ex.push({name:L?.name||patName(s.pattern),pattern:s.pattern,libId:L?.id||"",sets:s.sets||L?.sets||"",reps:s.reps||L?.reps||"",rest:s.rest||L?.rest||"",
-            weight:"",unit:"lb",media:L?.media||"",notes:L?.notes||"",...(L?.img?{img:L.img}:{}),load:L?.load||"",bar:L?.bar??"",equip:L?.equip||"",uni:!!L?.uni,barType:L?.barType||"",ss:!!s.ss&&i<t.slots.length-1})});
-        c.routine=c.routine||{};c.routine[dkFor(c,day)]={title:t.name,templateId:t.id,exercises:ex};
-        if(await save("clients/"+c.id,{routine:c.routine,patternPrefs:prefs},true)){closeSheet();S.tab="clientes";S.clientId=c.id;S.day=day;window.scrollTo(0,0);render();toast(`${t.name} asignada a ${c.name}`)}}};
+        R.forEach((r,k)=>{const L=S.library[r.pick];const n=seen[r.pattern]=(seen[r.pattern]||0);seen[r.pattern]=n+1;
+          if(L){(prefs[r.pattern]??=[])[n]=L.id}
+          ex.push({name:L?.name||patName(r.pattern),pattern:r.pattern,libId:L?.id||"",slot:r.i,sets:r.sets||L?.sets||"",reps:r.reps||L?.reps||"",rest:r.rest||L?.rest||"",
+            weight:"",unit:"lb",media:L?.media||"",notes:L?.notes||"",...(L?.img?{img:L.img}:{}),load:L?.load||"",bar:L?.bar??"",equip:L?.equip||"",uni:!!L?.uni,barType:L?.barType||"",ss:!!r.ss})});
+        const tp={...(c.tplPrefs||{}),[t.id]:{rows:rows.map(r=>({i:r.i,p:r.pattern,ss:!!r.ss,pick:r.pick||""})),at:Date.now()}};
+        c.routine=c.routine||{};const key=dkFor(c,day),old=c.routine[key];
+        c.routine[key]={title:t.name,templateId:t.id,exercises:ex,...(old?.cardio?{cardio:old.cardio}:{})};c.tplPrefs=tp;
+        if(await save("clients/"+c.id,{routine:c.routine,patternPrefs:prefs,tplPrefs:tp},true)){setTimeout(syncActiveSessions,0);closeSheet();S.tab="clientes";S.clientId=c.id;S.day=day;window.scrollTo(0,0);render();toast(`${t.name} asignada a ${c.name}`)}
+        else b.disabled=false}};
   });
 }
 function swapSheet(c,i){
@@ -1263,8 +1303,10 @@ function swapSheet(c,i){
     $(".sheet .opts").onclick=async ev=>{const b=ev.target.closest("[data-sw-id]");if(!b)return;const L=S.library[b.dataset.swId];
       const n=c.routine[dk(c)].exercises.slice(0,i).filter(x=>patternOf(x)===k).length;
       const prefs=structuredClone(c.patternPrefs||{});(prefs[k]??=[])[n]=L.id;
+      const tid=c.routine[dk(c)].templateId,tp=structuredClone(c.tplPrefs||{});const sr=e.slot!=null&&tid?(tp[tid]?.rows||[]).find(r=>r.i===e.slot):null;if(sr)sr.pick=L.id;
       c.routine[dk(c)].exercises[i]={...e,name:L.name,libId:L.id,pattern:k,weight:"",media:L.media||"",notes:L.notes||"",img:L.img||"",load:L.load||"",bar:L.bar??""};
-      if(await save("clients/"+c.id,{routine:c.routine,patternPrefs:prefs},true)){setTimeout(syncActiveSessions,0);closeSheet();toast("Cambiado por "+L.name)}};
+      if(sr)c.tplPrefs=tp;
+      if(await save("clients/"+c.id,{routine:c.routine,patternPrefs:prefs,...(sr?{tplPrefs:tp}:{})},true)){setTimeout(syncActiveSessions,0);closeSheet();toast("Cambiado por "+L.name)}};
   });
 }
 function pickTplSheet(c){
@@ -1610,7 +1652,7 @@ function clientLink(c){return new URL("../cliente/?id="+encodeURIComponent(c.id)
 function clientMessage(c){const tn=S.profile?.name||"tu entrenador";
   return `Hola ${c.name.split(" ")[0]}, aquí está tu app Reps para tus entrenamientos:\n${clientLink(c)}\n\nTu código: ${c.code}\n\nÁbrela en tu cel y toca "Agregar a pantalla de inicio" para instalarla. — ${tn}`}
 async function regenCode(c){const code=newCode(),prev=c.code;
-  if(!await save("clients/"+c.id,{code},true))return;
+  if(!await save("clients/"+c.id,{code},true))return;c.code=code;
   if(prev)S.db.doc("codes/"+prev).delete().catch(()=>{});
   try{const old=await S.db.query("links","clientId",c.id).get();await Promise.all(old.docs.map(d=>S.db.doc("links/"+d.id).delete()))}catch(e){}
   toast("Código nuevo: "+code)}
@@ -1646,8 +1688,14 @@ function clientSheet(c){
     <label class="f">Personaje en sus animaciones 3D<select class="inp" id="c-anim"><option value="hombre" ${c.anim!=="mujer"?"selected":""}>Hombre</option><option value="mujer" ${c.anim==="mujer"?"selected":""}>Mujer</option></select></label>
     <label class="f">Nota para el cliente (la ve en su app)<textarea class="inp" id="c-note" placeholder="Ej. Esta semana subimos 5 lb en sentadilla">${esc(c.note||"")}</textarea></label>
     <label class="f">Notas privadas (solo tú: lesiones, horarios)<textarea class="inp" id="c-notes" placeholder="Ej. Molestia en rodilla izquierda">${esc(S.priv[c.id]?.notes||c.notes||"")}</textarea></label>
+    ${isNew?"":`<div class="accbox" id="c-acc">${accessHTML(c)}</div>`}
     <button class="btn primary block" id="c-save">${isNew?"Crear cliente":"Guardar cambios"}</button>
     ${isNew?"":`<button class="btn block danger" id="c-del" data-label="Borrar cliente">Borrar cliente</button>`}</div>`,()=>{
+    /* v130: el código de acceso a Reps vive aquí (ya no en la pantalla del cliente) */
+    $("#c-acc")?.addEventListener("click",async ev=>{const b=ev.target.closest("button");if(!b)return;
+      if(b.id==="code-copy")return copyText(clientMessage(c));
+      if(b.id==="code-new"){if(c.code&&!b.dataset.armed){b.dataset.armed="1";b.textContent="Toca otra vez para cambiar";return}
+        b.disabled=true;await regenCode(c);const box=$("#c-acc");if(box)box.innerHTML=accessHTML(S.clients[c.id]||c)}});
     $("#c-save").onclick=async()=>{const name=$("#c-name").value.trim();if(!name){flagIn($("#c-name"));toast("Escribe el nombre");return}
       const data={name,goal:$("#c-goal").value.trim(),note:$("#c-note").value.trim(),anim:$("#c-anim").value==="mujer"?"mujer":"hombre",age:parseInt($("#c-age").value,10)||"",progMode:$("#c-prog").value==="aprobar"?"aprobar":"auto"};const priv={notes:$("#c-notes").value.trim()};
       if(isNew){const id="c"+uid();if(await save("clients/"+id,{...data,code:newCode(),routine:{},createdAt:Date.now()})){await save("privnotes/"+id,priv);closeSheet();S.clientId=id;S.day=todayKey();render();toast("Cliente creado")}}
@@ -1655,6 +1703,13 @@ function clientSheet(c){
     if(!isNew)armDelete($("#c-del"),async()=>{await remove("clients/"+c.id);closeSheet();S.clientId=null;render();toast("Cliente borrado")});
   });
 }
+function accessHTML(c){
+  return `<div class="eyebrow">Acceso a Reps</div>
+    <div class="row" style="margin-top:6px"><div class="grow"><div class="sub">Código</div><div class="accesscode">${esc(c.code||"——————")}</div></div>
+      <button class="btn" type="button" id="code-new">${c.code?"Cambiar código":"Crear código"}</button></div>
+    ${c.code?`<div class="sub" style="overflow-wrap:anywhere;white-space:normal;margin-top:6px">${esc(clientLink(c))}</div>
+    <button class="btn primary block" type="button" id="code-copy" style="margin-top:10px">${ICON.copy} Copiar mensaje para WhatsApp</button>
+    <p class="muted" style="margin:8px 0 0;font-size:12px">Si cambias el código, los teléfonos ya vinculados pierden el acceso.</p>`:""}`}
 function fmtRest(v){const t=parseInt(v,10)||0;if(!t)return"Sin descanso";const m=Math.floor(t/60),r=t%60;return m?(r?`${m}:${String(r).padStart(2,"0")} min`:`${m} min`):`${r} s`}
 function setRest(v){const i=$("#e-rest");if(!i)return;const t=Math.max(0,Math.min(600,parseInt(v,10)||0));i.value=String(t);const l=$("#e-rest-lbl");if(l)l.textContent=fmtRest(t)}
 document.addEventListener("click",ev=>{const b=ev.target.closest("[data-rs]");if(!b)return;ev.preventDefault();setRest((parseInt($("#e-rest")?.value,10)||0)+(+b.dataset.rs))});
@@ -1741,26 +1796,10 @@ function exFromLib(L){return{name:L.name,libId:L.id,sets:"3",reps:String(L.reps|
   load:L.load||"",bar:L.bar??"",equip:L.equip||"",uni:!!L.uni,barType:L.barType||"",pattern:L.pattern||"",media:L.media||"",notes:L.notes||"",...(L.img?{img:L.img}:{}),
   ...Object.fromEntries(["progAt","progInc","progOff","maxW","tWork","tRest"].filter(k=>L[k]!=null&&L[k]!==""&&L[k]!==false).map(k=>[k,L[k]]))}}
 /* Armar el día con ejercicios de la biblioteca: reemplaza toda la rutina o agrega al final */
-function dayFromLibSheet(c){
-  const r=c.routine=c.routine||{};const key=dk(c);const d=r[key]=r[key]||{title:"",exercises:[]};d.exercises=d.exercises||[];
-  const has=d.exercises.length;const sel=[];let mode=has?"replace":"add";
-  if(!Object.keys(S.library).length){toast("Tu biblioteca está vacía");return}
-  const btnTxt=()=>sel.length?`${mode==="replace"?"Reemplazar rutina con":"Agregar"} ${sel.length} ejercicio${sel.length===1?"":"s"}`:"Elige los ejercicios en orden";
-  openSheet(`<h2 style="margin-bottom:4px">Ejercicios de la biblioteca</h2><p class="muted" style="margin:0 0 12px;font-size:13px">Tócalos en el orden en que se harán. Cada uno trae sus series, reps y descanso de la biblioteca.</p>
-    ${has?`<div class="seg" id="dl-mode" style="margin-bottom:10px"><button data-dlm="replace" class="on">Reemplazar toda la rutina</button><button data-dlm="add">Agregar al final</button></div>`:""}
-    <div class="stack">${libPickerHTML("dl")}<button class="btn primary block" id="dl-go" disabled>${btnTxt()}</button></div>`,()=>{
-    const upd=()=>{const b=$("#dl-go");b.disabled=!sel.length;b.textContent=btnTxt()};
-    bindLibPicker("dl",{multi:true,sel,onPick:upd});
-    const m=$("#dl-mode");if(m)m.onclick=ev=>{const b=ev.target.closest("[data-dlm]");if(!b)return;mode=b.dataset.dlm;m.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));upd()};
-    $("#dl-go").onclick=async()=>{if(!sel.length)return;const nx=sel.map(id=>exFromLib(S.library[id]));
-      if(mode==="replace"){d.exercises=nx;delete d.templateId}else{if(d.exercises.length)d.exercises[d.exercises.length-1].ss=false;d.exercises.push(...nx)}
-      if(await saveRoutine(c)){closeSheet();toast(mode==="replace"?"Rutina reemplazada":"Ejercicios agregados")}};
-  });
-}
 function clearDaySheet(c){const key=dk(c);const d=c.routine?.[key];if(!d?.exercises?.length)return;
-  openSheet(`<h2 style="margin-bottom:4px">Vaciar ${esc(DAYS.find(x=>x[0]===S.day)[2].toLowerCase())}</h2><p class="muted" style="margin:0 0 14px;font-size:13px">Se quitan los ${d.exercises.length} ejercicios de este día. El nombre del día y el cardio se quedan.</p>
-    <div class="stack"><button class="btn primary block" id="cl-lib">Vaciar y elegir de la biblioteca</button><button class="btn block danger" id="cl-go" data-label="Solo vaciar el día">Solo vaciar el día</button></div>`,()=>{
-    $("#cl-lib").onclick=()=>{closeSheet();setTimeout(()=>dayFromLibSheet(c),220)};
+  openSheet(`<h2 style="margin-bottom:4px">Vaciar ${esc(DAYS.find(x=>x[0]===S.day)[2].toLowerCase())}</h2><p class="muted" style="margin:0 0 14px;font-size:13px">Cámbialo por otra rutina base (con los ejercicios que ya usa este cliente) o déjalo vacío. El cardio se queda.</p>
+    <div class="stack"><button class="btn primary block" id="cl-tpl">Cambiar por otra rutina base</button><button class="btn block danger" id="cl-go" data-label="Solo vaciar el día">Solo vaciar el día</button></div>`,()=>{
+    $("#cl-tpl").onclick=()=>{closeSheet();setTimeout(()=>pickTplSheet(c),220)};
     armDelete($("#cl-go"),async()=>{d.exercises=[];delete d.templateId;if(await saveRoutine(c)){closeSheet();toast("Día vacío")}});
   });
 }
@@ -1895,16 +1934,15 @@ document.addEventListener("pointerdown",ev=>{const h=ev.target.closest("[data-dr
     roResize(target,false,null,()=>{target.classList.remove("dragging");target.classList.add("justdropped");setTimeout(()=>target.classList.remove("justdropped"),450)})};
   h.addEventListener("pointermove",mv);h.addEventListener("pointerup",up);h.addEventListener("pointercancel",up)});
 function cardioSheet(c){
-  c.routine=c.routine||{};const d=c.routine[dk(c)]=c.routine[dk(c)]||{title:"",exercises:[]};let m=d.cardio?.machine||"";
-  openSheet(`<h2 style="margin-bottom:4px">Cardio del ${DAYS.find(x=>x[0]===S.day)[2].toLowerCase()}</h2><p class="muted" style="margin:0 0 12px;font-size:13px">Lo que debe hacer al terminar las pesas. Se le mostrará en grande al final de la rutina.</p><div class="stack">
-    <div class="machines" id="cs-m">${MACHINES.map(x=>`<button data-cm="${x}" class="${m===x?"on":""}">${ICON["m_"+x]}<span>${x}</span></button>`).join("")}</div>
+  c.routine=c.routine||{};const d=c.routine[dk(c)]=c.routine[dk(c)]||{title:"",exercises:[]};let m=cardioKey(d.cardio?.machine||"");
+  openSheet(`<h2 style="margin-bottom:4px">Cardio del ${DAYS.find(x=>x[0]===S.day)[2].toLowerCase()}</h2><p class="muted" style="margin:0 0 12px;font-size:13px">Lo que hace al terminar las pesas. Le aparece en grande al final de su rutina.</p><div class="stack">
+    <div class="machines" id="cs-m">${MACHINES.map(x=>`<button data-cm="${esc(x)}" class="${m===x?"on":""}">${ICON["m_"+x]||""}<span>${esc(x)}</span></button>`).join("")}</div>
     <label class="f">Minutos<input class="inp" id="cs-min" inputmode="numeric" value="${esc(d.cardio?.min||"")}" placeholder="20"></label>
     <label class="f">Indicaciones (opcional)<input class="inp" id="cs-notes" value="${esc(d.cardio?.notes||"")}" placeholder="Ej. Inclinación 8, velocidad 5.5 km/h"></label>
-    <button class="btn primary block" id="cs-save">Guardar cardio</button>${d.cardio?`<button class="btn block danger" id="cs-del">Quitar cardio</button>`:""}</div>`,()=>{
+    <button class="btn primary block" id="cs-save">Guardar cardio</button></div>`,()=>{
     $("#cs-m").onclick=ev=>{const b=ev.target.closest("[data-cm]");if(!b)return;m=m===b.dataset.cm?"":b.dataset.cm;document.querySelectorAll("[data-cm]").forEach(x=>x.classList.toggle("on",x.dataset.cm===m))};
     $("#cs-save").onclick=async()=>{const min=$("#cs-min").value.trim();if(!min&&!m){toast("Elige aparato o minutos");return}
-      d.cardio={machine:m,min,notes:$("#cs-notes").value.trim()};if(await saveRoutine(c)){closeSheet();toast("Cardio guardado")}};
-    $("#cs-del")?.addEventListener("click",async()=>{delete d.cardio;await save("clients/"+c.id,{routine:c.routine},true);closeSheet();toast("Cardio quitado")});
+      d.cardio={machine:m,min,notes:$("#cs-notes").value.trim()};if(await saveRoutine(c)){closeSheet();render();toast("Cardio guardado")}};
   });
 }
 
@@ -1942,16 +1980,6 @@ function toClientSheet(c){
   };
   const redraw=()=>{const w=$("#tc-wrap");if(!w)return;w.innerHTML=body();mount()};
   openSheet(`<div id="tc-wrap">${body()}</div>`,mount);
-}
-function copyDaySheet(c){
-  const src=routineOf(c)[dk(c)];
-  if(!(src?.exercises||[]).length){toast("Este día no tiene ejercicios para copiar");return}
-  openSheet(`<h2 style="margin-bottom:6px">Copiar ${DAYS.find(x=>x[0]===S.day)[2]}</h2><p class="muted" style="margin:0 0 12px">Elige a qué días copiar esta rutina. Reemplaza lo que tengan.</p>
-   <div class="stack">${DAYS.filter(([k])=>k!==S.day).map(([k,,n])=>`<label class="check"><input type="checkbox" value="${k}" class="cd"> ${n} ${(routineOf(c)[k]?.exercises||[]).length?'<span class="tag">tiene rutina</span>':""}</label>`).join("")}
-   <button class="btn primary block" id="cd-go">Copiar</button></div>`,()=>{
-    $("#cd-go").onclick=async()=>{const t=[...document.querySelectorAll(".cd:checked")].map(i=>i.value);if(!t.length){toast("Elige al menos un día");return}
-      t.forEach(k=>c.routine[k]=JSON.parse(JSON.stringify(src)));if(await saveRoutine(c)){closeSheet();toast("Copiado a "+t.length+" día(s)")}};
-  });
 }
 /* ===== Progreso automático (misma regla que Reps) =====
    Serie "Fácil" + reps meta alcanzadas (lo más alto del rango o lo que definas) → sube el peso en la siguiente serie, o en la próxima sesión. */
@@ -2810,7 +2838,8 @@ function advance(p,o={}){
 }
 let bursting=false;
 const ENERGY={bajo:{t:"Bajo",c:"var(--accent)"},medio:{t:"Medio",c:"var(--warn)"},alto:{t:"Alto",c:"var(--ok)"}};
-const MACHINES=["Caminadora","Elíptica","Bicicleta","Escaladora"];
+const MACHINES=["Caminadora","Elíptica","Bicicleta fija","Escaladora","Caminar a casa"];
+const cardioKey=m=>m==="Bicicleta"?"Bicicleta fija":m;   // v130: "Bicicleta" de rutinas viejas = bicicleta fija
 function cardioTargetHTML(t){if(!t||(!t.machine&&!t.min))return"";
   return `<div class="cardio-target"><div class="ct-icon">${ICON["m_"+t.machine]||ICON.m_Caminadora}</div><div class="grow"><div class="eyebrow">Cardio indicado</div>
     <div class="ct-big">${esc(t.min||"–")}<small>min</small></div><div class="ct-mach">${esc(t.machine||"El aparato que prefieras")}${t.notes?` · ${esc(t.notes)}`:""}</div></div></div>`}
@@ -2890,7 +2919,7 @@ function doneHTML(p){
     <div class="card stack"><div class="row" style="justify-content:space-between"><div class="eyebrow">Energía al terminar</div>${p.energyStart?`<span class="muted" style="font-size:13px">Llegó: ${energyDot(p.energyStart)}</span>`:""}</div>
       <div class="energy sm">${Object.entries(ENERGY).map(([k,f])=>`<button data-energy-end="${k}" class="${p.energyEnd===k?"on":""}" style="--fc:${f.c}"><span class="bars3">${[1,2,3].map(n=>`<i class="${n<=({bajo:1,medio:2,alto:3})[k]?"on":""}"></i>`).join("")}</span>${f.t}</button>`).join("")}</div></div>
     <div class="card stack">${p.cardioPlan?cardioTargetHTML(p.cardioPlan)+`<div class="cd-real"><div class="row" style="justify-content:space-between"><div class="eyebrow">Lo que hizo realmente</div><button class="btn" id="cd-same" style="padding:6px 10px;font-size:13px">✓ Hizo lo indicado</button></div>`:`<div class="eyebrow">Cardio</div><div class="cd-real" style="border:0;padding:0">`}
-      <div class="machines">${MACHINES.map(m=>`<button data-cardio="${m}" class="${p.cardio?.machine===m?"on":""}">${ICON["m_"+m]||""}<span>${m}</span></button>`).join("")}</div>
+      <div class="machines">${MACHINES.map(m=>`<button data-cardio="${m}" class="${cardioKey(p.cardio?.machine)===m?"on":""}">${ICON["m_"+m]||""}<span>${m}</span></button>`).join("")}</div>
       <div class="grid2"><label class="f">Minutos<input class="inp" id="cd-min" inputmode="numeric" value="${esc(p.cardio?.min||"")}" placeholder="20"></label>
         <label class="f">Distancia km (opcional)<input class="inp" id="cd-km" inputmode="decimal" value="${esc(p.cardio?.km||"")}" placeholder="2.5"></label></div></div></div>
     <div class="card stack"><div class="eyebrow">Notas finales</div>
@@ -3067,10 +3096,7 @@ document.addEventListener("click",e=>{
   if(t.dataset.day){const ix=k=>DAYS.findIndex(x=>x[0]===k);const dir=ix(t.dataset.day)-ix(S.day);S.day=t.dataset.day;if(dir)NAV={t:"day",dir};render();return}
   if(t.id==="add-ex"&&c)return exerciseSheet(c);
   if(t.id==="use-tpl"&&c)return pickTplSheet(c);
-  if(t.id==="from-lib"&&c)return dayFromLibSheet(c);
   if(t.id==="clear-day"&&c)return clearDaySheet(c);
-  if(t.id==="code-new"&&c){if(c.code&&!t.dataset.armed){t.dataset.armed="1";t.textContent="Toca otra vez para cambiar";return}return regenCode(c)}
-  if(t.id==="code-copy"&&c)return copyText(clientMessage(c));
   if(t.id==="settings")return settingsSheet();
   if(t.dataset.join)return joinLive(t.dataset.join);
   if(t.id==="notif-on")return notifOn(t);
@@ -3141,6 +3167,11 @@ document.addEventListener("click",e=>{
   if(t.id==="pec-x"){pecHide=true;try{localStorage.setItem("entreno-pec3d-hide","1")}catch(e){}render();return}
   if(t.id==="anim-x"){animHide=true;try{localStorage.setItem("entreno-anim-hide","1")}catch(e){}render();return}
   if(t.id==="cardio-edit"&&c)return cardioSheet(c);
+  if((t.dataset.cdm||t.dataset.cdn||t.dataset.cdx)&&c){const r=c.routine=c.routine||{},k=dk(c),d=r[k];if(!d)return;
+    if(t.dataset.cdx){delete d.cardio;render();saveRoutine(c).then(ok=>ok&&toast("Cardio quitado"));return}
+    const cd=d.cardio={machine:"",min:"",notes:"",...(d.cardio||{})};
+    if(t.dataset.cdm){cd.machine=t.dataset.cdm;if(!cd.min)cd.min="20"}else cd.min=t.dataset.cdn;
+    render();saveRoutine(c);return}
   if(t.dataset.swap!=null&&c)return swapSheet(c,+t.dataset.swap);
   if(t.id==="new-tpl")return tplSheet();
   if(t.id==="new-pat"){promptPattern().then(p=>{if(p){render()}});return}
@@ -3149,7 +3180,6 @@ document.addEventListener("click",e=>{
   if(t.dataset.delpat){if(!t.dataset.armed){t.dataset.armed="1";t.classList.add("armed");toast("Toca otra vez la X para borrar el patrón");setTimeout(()=>{if(t.isConnected){delete t.dataset.armed;t.classList.remove("armed")}},3000);return}return deletePattern(t.dataset.delpat)}
   if(t.dataset.tedit)return tplSheet(S.templates[t.dataset.tedit]);
   if(t.dataset.assign)return assignSheet(t.dataset.assign);
-  if(t.id==="copy-day"&&c)return copyDaySheet(c);
   if(t.id==="to-client"&&c)return toClientSheet(c);
   if(t.id==="mv-day"&&c)return moveSheet(c);
   if(t.id==="mv-undo"&&c)return undoMoves(c);
