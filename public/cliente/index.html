@@ -180,6 +180,7 @@ html.cfull .tabs{display:none!important}
 .ct-top em{font-style:normal;font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap}
 .ct-top em.ok{color:var(--ok)}.ct-top em.warn{color:var(--warn)}.ct-top em.acc{color:var(--accent)}
 .ct-sub{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ct-ask{align-self:flex-start;font-size:12px;font-weight:700;color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--surface));border-radius:999px;padding:3px 8px}
 .ct-bars{display:flex;gap:4px;margin-top:auto}
 .ct-bars i{flex:1;height:5px;border-radius:9px;background:var(--line)}
 .ct-bars i.d{background:var(--ok)}.ct-bars i.p{background:var(--accent)}
@@ -332,7 +333,7 @@ h1{font-size:34px;font-weight:800}h2{font-size:24px;font-weight:700}h3{font-size
 .feel button i{width:14px;height:14px;border-radius:50%;background:var(--fc)}
 .feel button small{font-family:var(--body);font-size:11.5px;font-weight:600;text-transform:none;letter-spacing:0;color:var(--muted);line-height:1.2;text-align:center;padding:0 2px}
 .why{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;line-height:1.35;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 11px}
-.why svg{width:16px;height:16px;flex:none;margin-top:1px}
+.why svg{width:16px;height:16px;flex:none;margin-top:1px} .whys{width:100%;text-align:left;font:inherit;font-size:13.5px;cursor:pointer;min-height:44px;align-items:center} .whys .whyd{display:none} .whys.open .whyd{display:block;margin-top:4px;color:var(--muted);font-weight:400}
 .why.peso{color:var(--ink);border-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,var(--surface))}.why.peso svg{color:var(--ok)}
 .dlbar{background:color-mix(in srgb,var(--warn) 16%,var(--surface));border:1.5px solid var(--warn);border-radius:12px;padding:9px 12px;font-size:14px;font-weight:600}
 .nextbox{display:flex;flex-direction:column;gap:8px}.nx{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.35}
@@ -929,13 +930,13 @@ function groupsOf(ex){const g=[];let cur=[];ex.forEach((e,i)=>{cur.push(i);if(!e
 function buildPlan(ex){const plan=[];groupsOf(ex).forEach((g,gi)=>{const r=Math.max(...g.map(i=>ex[i].sets));for(let s=0;s<r;s++)g.forEach(i=>{if(s<ex[i].sets)plan.push({ei:i,si:s,g:gi})})});return plan}
 /* ===== Progreso automático =====
    Si una serie se marca "Fácil" y llega a las reps meta (lo más alto del rango, o lo que defina el entrenador), sube el peso:
-   en la siguiente serie si quedan, o desde la primera serie de la próxima sesión. Queda registrado en la sesión para el aviso en Tempo. */
+   en la siguiente serie si quedan, o desde la primera serie de la próxima sesión. Queda registrado en la sesión para el aviso en Reps Coach. */
 const UPSVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
 function repTop(r){const s=String(r||"").toLowerCase();if(/\d\s*(s|seg|segundos|min|minutos)\b/.test(s))return 0;const n=(s.match(/\d+/g)||[]).map(Number);return n.length?Math.max(...n):0}
 function progAt(e){return parseInt(e.progAt,10)||repTop(e.reps)}
 function progInc(e){const v=num(e.progInc);return v>0?v:e.load==="plates1"?5:e.load?10:5}
 function wLb(r){return r?num(r.w??String(r.weight||"").match(/\d+(?:[.,]\d+)?/)?.[0]??0):0}
-/* ===== Progresión v58: lo primordial es la SERIE ANTERIOR (misma lógica en Tempo y Reps) =====
+/* ===== Progresión v58: lo primordial es la SERIE ANTERIOR (misma lógica en Reps Coach y Reps) =====
    Dentro de la sesión, cada serie sale de cómo fue la serie anterior:
    · Menos de 6 reps → baja 20% y busca 10-12 (o el rango más alto si el tope del ejercicio es otro).
    · Entre 6 y la meta sin llegar → mismo peso; la meta pasa al rango donde cayó (7 → 6-8, 9 → 8-10).
@@ -1001,7 +1002,23 @@ function planFor(e,ctx){
   if(ctx.energy==="bajo")return out(W,rStr(rt),"Llegaste con energía baja: hoy repetimos lo de la vez pasada","igual");
   if(L.en==="bajo")return out(W,rStr(rt),"La vez pasada llegaste con energía baja: repetimos ese peso","igual");
   const nx=nextFrom(e,{...R,tgt:rStr(rt)},{age:ctx.age});
+  const g=gateUp(e,ctx,L,nx,W,rt);if(g)return out(g.w,g.range,"La vez pasada (serie más pesada): "+g.why,g.kind);
   return out(nx.w,nx.range,"La vez pasada (serie más pesada): "+nx.why,nx.kind)}
+/* v129: progresión con aprobación del coach (ajuste por cliente progMode:"aprobar"). Solo frena las subidas de peso entre sesiones;
+   la decisión del coach queda en clients/{id}.progDec[ejercicio] = {date (de la sesión que la generó), st: ok | w | no, w} */
+function gateUp(e,ctx,L,nx,W,rt){const c=ctx.c;if(!c||c.progMode!=="aprobar"||nx.kind!=="peso"||!(nx.w>W))return null;
+  const d=c.progDec?.[exKey(e.name)];
+  if(d&&d.date===L.date){if(d.st==="ok")return{w:nx.w,range:nx.range,why:"Tu coach aprobó la subida: "+nx.why,kind:"peso"};
+    if(d.st==="w"&&num(d.w)>0){const w=num(d.w);return{w,range:nx.range,why:`Tu coach la ajustó a ${fmtN(w)} lb: `+nx.why,kind:w>W?"peso":w<W?"baja":"igual"}}
+    return{w:W,range:rStr(rt),why:"Tu coach decidió repetir el peso de la vez pasada",kind:"igual"}}
+  return{w:W,range:rStr(rt),why:`${nx.why.split(" → ")[0]} → subida en revisión de tu coach; hoy repite ${fmtN(W)} lb`,kind:"espera"}}
+/* v129: el porqué en corto para quien entrena (lo completo se ve al tocarlo; el coach ve todo el detalle) */
+function whyShort(kind,whyT){const lb={peso:["peso",UPSVG,"Sube de peso"],baja:["baja",DOWNSVG,"Baja el peso"],rango:["",WHYSVG,"Más reps"],ajuste:["",WHYSVG,"Ajuste de meta"],espera:["",WHYSVG,"Subida en revisión"]}[kind];
+  if(!lb||!whyT)return null;let cause=String(whyT).replace(/^((La vez pasada \(serie más pesada\)|Serie anterior|Tu coach aprobó la subida|Tu coach la ajustó a [\d.,]+ lb): )+/,"").split(" → ")[0];
+  if(kind==="espera")cause="tu coach la revisa; hoy repites el peso";else if(/^\d/.test(cause))cause="hiciste "+cause;
+  return{cls:lb[0],svg:lb[1],label:lb[2],cause}}
+function whyChip(kind,whyT,detail){const w=whyShort(kind,whyT);if(!w)return"";
+  return `<button type="button" class="why whys ${w.cls}" data-whyx aria-expanded="false">${w.svg}<span><b>${w.label}</b> · ${esc(w.cause)}<span class="whyd">${detail||esc(whyT)}</span></span></button>`}
 /* meta de la serie si (> 0) dentro de la sesión, a partir de la serie anterior ya hecha */
 function setPlan(e,prev,o){if(!prev)return null;const x=nextFrom(e,prev,{...o,same:true});if(x)x.why="Serie anterior: "+x.why;return x}
 /* --- semanas y descarga --- */
@@ -1026,22 +1043,22 @@ const autoOn=e=>!!parseRange(e.reps)&&!num(e.tWork)&&!e.progOff;
 function curPlan(ei,si){const e=P.ex[ei],pl=planOf(ei),prev=(P.res[ei]||[]).slice(0,si).filter(Boolean).at(-1);
   if(!prev||!autoOn(e))return{range:pl.ranges[si]||pl.ranges.at(-1)||e.reps,w:pl.w,why:si===0||!prev?pl.why:"",kind:pl.kind,first:true};
   const sp=setPlan(e,{...prev,w:wLb(prev),tgt:prev.tgt||pl.ranges[0]},{frozen:frozen(),dl:!!P.dl,age:CLIENT?.age});return{...sp,w:sp.w||wLb(prev),first:false}}
-/* cambios de peso dentro de la sesión (para el aviso en Tempo) */
+/* cambios de peso dentro de la sesión (para el aviso en Reps Coach) */
 function intraW(e,res){const out=[];const d=res.map((r,si)=>r?{...r,si}:null).filter(Boolean);for(let i=1;i<d.length;i++){const a=wLb(d[i-1]),b=wLb(d[i]);if(Math.abs(a-b)>.01)out.push({from:a,to:b,reps:String(d[i-1].reps),feel:d[i-1].feel||"media",set:d[i-1].si+1})}return out}
 function lastLog(name){const k=exKey(name),rs=num(CLIENT?.progReset?.[k]||0);
   return LOGS.filter(x=>exKey(x.exName)===k&&!x.dl&&(x.createdAt||0)>=rs).sort((a,b)=>b.date.localeCompare(a.date)||(b.createdAt||0)-(a.createdAt||0))[0]||null}
 function planOf(ei){P.pl=P.pl||{};const en=P.energyStart||"";const c=P.pl[ei];if(c&&c.en===en&&c.dl===!!P.dl)return c;
-  const e=P.ex[ei],p=planFor(e,{last:lastLog(e.name),energy:en,deload:!!P.dl,age:CLIENT?.age});p.en=en;p.dl=!!P.dl;P.pl[ei]=p;return p}
+  const e=P.ex[ei],p=planFor(e,{last:lastLog(e.name),energy:en,deload:!!P.dl,age:CLIENT?.age,c:CLIENT});p.en=en;p.dl=!!P.dl;P.pl[ei]=p;return p}
 const tgtOf=(ei,si)=>curPlan(ei,si).range||"";
 const FEELTXT={facil:"Pude hacer varias más",media:"Me costó, pero me quedaban 2 o 3",dificil:"Ya no podía más"};
 const DOWNSVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg>';
 const WHYSVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>';
 /* Para tu próxima sesión: qué cambia en cada ejercicio, con el porqué */
-/* lo que se guarda en la sesión para Tempo: resumen de la próxima sesión y cambios de peso (para el aviso) */
+/* lo que se guarda en la sesión para Reps Coach: resumen de la próxima sesión y cambios de peso (para el aviso) */
 function progPayload(){const nx=nextSummary(),dn=!P.dl&&deloadNext(SESSIONS,Object.keys(WEEK).length,P.energyStart,new Date());
   const prog=[];P.ex.forEach((e,i)=>{intraW(e,P.res[i]).forEach(g=>prog.push({ex:e.name,...g,unit:"lb",when:"serie"}))});
   nx.filter(x=>(x.kind==="peso"||x.kind==="baja")&&x.to).forEach(x=>{const i=P.ex.findIndex(e=>e.name===x.ex),d=P.res[i].filter(Boolean);const rf=refSet(d),F=FEEL[rf?.feel]?rf.feel:"media";
-    prog.push({ex:x.ex,from:x.from,to:x.to,unit:"lb",reps:String(rf?.reps||""),feel:F,range:x.range||"",when:"sesion"})});
+    prog.push({ex:x.ex,from:x.from,to:x.to,unit:"lb",reps:String(rf?.reps||""),feel:F,range:x.range||"",when:"sesion",...(x.cause?{why:x.cause}:{}),...(CLIENT?.progMode==="aprobar"&&x.kind==="peso"?{ask:true}:{})})});
   return{...(nx.length?{next:nx.map(x=>({ex:x.ex,kind:x.kind,t:x.t.replace(/<br>/g," · ").replace(/<[^>]+>/g,"")}))}:{}),...(dn?{deloadNext:true}:{}),...(prog.length?{prog}:{})}}
 /* v58: resumen para la próxima sesión de un ejercicio: con qué arranca la serie 1 y qué cambió hoy serie a serie */
 function nextOfEx(e,res,o){const d=(res||[]).filter(Boolean);if(!d.length||!autoOnE(e))return null;
@@ -1050,14 +1067,15 @@ function nextOfEx(e,res,o){const d=(res||[]).filter(Boolean);if(!d.length||!auto
   const why=nx.why.replace(/^La vez pasada \(serie más pesada\): /,"").replace(/^La vez pasada /,"");
   const intra=intraW(e,res||[]).map(g=>`serie ${g.set+1} ${g.to>g.from?"subió":"bajó"} a ${fmtN(g.to)} lb`).join(" · ");
   const R=refSet(sets);let cond=why.split(" → ")[0];if(!/lb/.test(cond))cond+=` con ${fmtN(wLb(R))} lb`;cond=/energía baja|recuperación/.test(why)?why:"serie más pesada: "+cond;
-  return{ex:e.name,kind:nx.kind==="rutina"?"igual":nx.kind,to:nx.w,from:wLb(R),range:nx.ranges[0],
-    t:`Serie 1: <b>${nx.w?fmtN(nx.w)+" lb":"—"}</b> · meta <b>${esc(nx.ranges[0])}</b> <span class="muted">(${esc(cond)})</span>${intra?`<br><span class="muted">Hoy: ${esc(intra)}</span>`:""}`}}
+  const ap=o.c?.progMode==="aprobar"&&nx.kind==="peso"?" · tu coach aprueba la subida":"";
+  return{ex:e.name,kind:nx.kind==="rutina"?"igual":nx.kind,to:nx.w,from:wLb(R),range:nx.ranges[0],cause:cond,
+    t:`Serie 1: <b>${nx.w?fmtN(nx.w)+" lb":"—"}</b> · meta <b>${esc(nx.ranges[0])}</b> <span class="muted">(${esc(cond)}${ap})</span>${intra?`<br><span class="muted">Hoy: ${esc(intra)}</span>`:""}`}}
 const autoOnE=e=>!!parseRange(e.reps)&&!num(e.tWork)&&!e.progOff;
-function nextSummary(){const out=[];P.ex.forEach((e,i)=>{const x=nextOfEx(e,P.res[i],{dl:P.dl,en:P.energyStart,age:CLIENT?.age});if(x)out.push(x)});return out}
+function nextSummary(){const out=[];P.ex.forEach((e,i)=>{const x=nextOfEx(e,P.res[i],{dl:P.dl,en:P.energyStart,age:CLIENT?.age,c:CLIENT});if(x)out.push(x)});return out}
 function nextHTML(list,dlNext){if(!list.length&&!dlNext)return"";const ic={peso:"↑",rango:"↗",igual:"=",descarga:"↻",baja:"↓",ajuste:"↘"};
   return `<div class="card stack"><div class="eyebrow">Para tu próxima sesión</div><div class="nextbox">${list.map(x=>`<div class="nx ${x.kind}"><i>${ic[x.kind]}</i><div><div style="font-weight:700">${esc(x.ex)}</div><div>${x.t}</div></div></div>`).join("")}
     ${dlNext?`<div class="nx descarga"><i>↻</i><div><div style="font-weight:700">La próxima semana es de recuperación</div><div>Juntaste los días cansados de esta semana: peso 20% menor para que te recuperes.</div></div></div>`:""}</div></div>`}
-/* campos extra del ejercicio que viajan de Tempo a Reps (progreso, máximo de la máquina, intervalos) */
+/* campos extra del ejercicio que viajan de Reps Coach a Reps (progreso, máximo de la máquina, intervalos) */
 const XF=["progAt","progInc","progOff","maxW","tWork","tRest"];
 function xf(e){const o={};XF.forEach(k=>{if(e&&e[k]!=null&&e[k]!=="")o[k]=e[k]});return o}
 function lastTime(name){const l=LOGS.filter(x=>exKey(x.exName)===exKey(name)&&!x.dl).sort((a,b)=>b.date.localeCompare(a.date))[0];return l?{date:l.date,sets:l.sets}:null}
@@ -1205,11 +1223,11 @@ function nextCardC(s,trans,big){const e=P.ex[s.ei],u=uOf(e),cp=curPlan(s.ei,s.si
   if(big)return `<div class="card nextcard big"><div><div class="eyebrow">${trans?"Sigue otro ejercicio":"Sigue"}</div><div style="font-weight:800;font-size:20px;line-height:1.2">${esc(e.name)}</div></div>
     ${g?`<div class="nc-g">${g}</div>`:`<div class="nc-bigw"><b>${w?fmtN(w):"—"}</b><small>${u}${e.equip==="db"?" c/u":""}${cap?" · "+esc(cap):""}</small></div>`}
     <div class="nc-stats${g?"":" two"}">${g?`<div><b>${w?fmtN(w):"—"}</b><small>${u}${e.equip==="db"?" c/u":""}${cap?" · "+esc(cap):""}</small></div>`:""}<div><b>${esc(cp.range||e.reps)}</b><small>reps meta</small></div><div><b>${s.si+1}/${e.sets}</b><small>serie</small></div></div>
-    ${cp.why&&!cp.first?`<div class="nc-why">${esc(cp.why)}</div>`:""}${e.notes?`<div class="nc-note"><b>${esc(ME.trainer)}:</b> ${esc(e.notes)}</div>`:""}</div>`;
+    ${cp.why&&!cp.first&&whyShort(cp.kind,cp.why)?`<div class="nc-why">${(w=>`<b>${w.label}</b> · ${esc(w.cause)}`)(whyShort(cp.kind,cp.why))}</div>`:""}${e.notes?`<div class="nc-note"><b>${esc(ME.trainer)}:</b> ${esc(e.notes)}</div>`:""}</div>`;
   return `<div class="card nextcard"><div class="nc-top">${thumb(e.img,e.name).replace("<img",'<img style="width:56px;height:56px;object-fit:contain;background:var(--mat);border-radius:9px"')}<div style="min-width:0"><div class="eyebrow">${trans?"Sigue otro ejercicio":"Sigue"}</div><b>${esc(e.name)}</b>
     <div class="sub">Serie ${s.si+1} de ${e.sets} · meta ${esc(cp.range||e.reps)} reps</div></div>
     ${w?`<div class="nc-w">${fmtN(w)}<small>${u}${e.equip==="db"?" c/u":""}${cap?" · "+esc(cap):""}</small></div>`:""}</div>
-    ${g?`<div class="nc-g">${g}</div>`:""}${cp.why&&!cp.first?`<div class="nc-why">${esc(cp.why)}</div>`:""}</div>`}
+    ${g?`<div class="nc-g">${g}</div>`:""}${cp.why&&!cp.first&&whyShort(cp.kind,cp.why)?`<div class="nc-why">${(w=>`<b>${w.label}</b> · ${esc(w.cause)}`)(whyShort(cp.kind,cp.why))}</div>`:""}</div>`}
 function drawUI(){drawUI0();document.querySelectorAll("iframe.anim3d[data-discos]").forEach(sendDiscos);if(P)try{phaseFx(P.phase+"|"+(P.phase==="set"||P.phase==="rest"||P.phase==="alarm"?P.plan[P.i]?.ei:""))}catch(e){}}
 /* v91: el visor 3D se conserva entre redibujos. Antes cada redibujo (discos, notas, cambios del entrenador, fin del descanso)
    destruía el iframe y volvía a cargar three.js + el personaje (1-5 s de congelón). Ahora, si el nuevo contenido trae el mismo
@@ -1257,8 +1275,6 @@ function drawUI0(){
   const lastTxt=lastSet?`La vez pasada (${fDate(lt.date)}): <b>${esc(lastSet.reps)} × ${fmtN(lastSet.w)} ${u}</b>${lastSet.feel&&FEEL[lastSet.feel]?` <i class="fd" style="background:${FEEL[lastSet.feel].c}"></i>${FEEL[lastSet.feel].t.toLowerCase()}`:""}`:"";
   const heavy=/^La vez pasada \(serie más pesada\): /.test(whyT||"");
   const act=!whyT?"":heavy&&lastTxt?(whyT.includes(" → ")?"→ "+esc(whyT.split(" → ").slice(1).join(" → ")):""):esc(whyT);
-  const lastWhyHTML=lastTxt||act?`<div class="why ${cp.kind==="peso"?"peso":cp.kind==="baja"?"baja":""}">${cp.kind==="peso"?UPSVG:cp.kind==="baja"?DOWNSVG:WHYSVG}<span>${lastTxt}${lastTxt&&act?(act.startsWith("→")?" ":". "):""}${act}</span></div>`:"";
-  const whyHTML=whyT?`<div class="why ${cp.kind==="peso"?"peso":cp.kind==="baja"?"baja":""}">${cp.kind==="peso"?UPSVG:cp.kind==="baja"?DOWNSVG:WHYSVG}<span>${esc(whyT)}</span></div>`:"";
   const MX=!e.load?num(e.maxW):0;P.xp=P.xp||{};
   if(MX>0&&P.xp[s.ei]===undefined){const src=own||done.at(-1);P.xp[s.ei]=src?.xp?[...src.xp]:num(w)>MX?greedyPlates(num(w),MX,1):null}
   const xpOn=MX>0&&Array.isArray(P.xp[s.ei]);
@@ -1271,7 +1287,7 @@ function drawUI0(){
     <div class="sdots">${Array.from({length:e.sets},(_,i)=>{const r=P.res[s.ei][i];const k=P.plan.findIndex(x=>x.ei===s.ei&&x.si===i);return r&&i!==s.si&&k>=0?`<button class="sdv" data-jump="${k}" style="--fc:${FEEL[r.feel]?.c||"#fff"}" aria-label="Corregir serie ${i+1}">${esc(r.reps)}×${fmtN(r.w)}</button>`:`<i class="${r?"done":i===s.si?"cur":""}"></i>`}).join("")}</div>${P.res[s.ei].some((r,i)=>r&&i!==s.si)?`<div class="sdhint">Toca una serie hecha para corregirla</div>`:""}</div>
     ${e.img?`<div class="pmedia">${animOf(e.img)?animFrame(animOf(e.img),e.name,false,discOf(e,s.ei)):`<img src="${esc(e.img)}" alt="${esc(e.name)}">`}</div>`:""}
     ${P.dl?`<div class="dlbar">↻ Semana de recuperación: 20% menos peso. Que todo se sienta Fácil.</div>`:""}
-    ${lastWhyHTML}
+    ${whyChip(cp.kind,whyT,lastTxt?lastTxt+(act?(act.startsWith("→")?" ":". ")+act:""):"")}
     ${e.notes?`<div class="card" style="padding:10px 12px;font-size:14px"><b>${esc(ME.trainer)}:</b> ${esc(e.notes)}</div>`:""}
     <div class="big-in"><div class="stepper"><label for="in-r">Reps hechas</label><input id="in-r" inputmode="numeric" value="${esc(reps)}"><div class="pm"><button data-st="r" data-d="-1" aria-label="Menos">−</button><button data-st="r" data-d="1" aria-label="Más">+</button></div></div>
       ${e.load?totalBoxHTML(P,s.ei):xpOn?xpBoxHTML(e,P.xp[s.ei]):`<div class="stepper"><label for="in-w">${e.equip==="db"?"Lb c/mancuerna":"Peso (lb)"}</label><input id="in-w" inputmode="decimal" value="${esc(w)}" placeholder="—"><div class="pm"><button data-st="w" data-d="-${u==="lb"?5:2.5}" aria-label="Menos">−</button><button data-st="w" data-d="${u==="lb"?5:2.5}" aria-label="Más">+</button></div></div>`}</div>
@@ -1702,7 +1718,7 @@ async function googleLogin(t){gate(`<div class="eyebrow">Reps · Entrenador</div
 function coachLogin(err){const RN=window.RepsNative;
   if(RN&&!RN.openLogin)return gate(`<div class="eyebrow">Reps · Entrenador</div><h1>Actualiza Reps</h1><p class="muted" style="margin:0">Para entrar como entrenador necesitas la versión nueva de la app.</p>
     <a class="go" href="https://github.com/diego29/entreno/releases/latest/download/reps.apk" style="text-decoration:none;display:flex;align-items:center;justify-content:center">Descargar</a><button class="btn ghost" id="coach-back" style="align-self:center">Volver</button>`);
-  gate(`<div class="eyebrow">Reps · Entrenador</div><h1>Entrar con Google</h1><p class="muted" style="margin:0">${RN?"Se abre Chrome para que elijas tu cuenta de Google y luego regresas aquí.":"Usa la misma cuenta de Google de Tempo."}</p>
+  gate(`<div class="eyebrow">Reps · Entrenador</div><h1>Entrar con Google</h1><p class="muted" style="margin:0">${RN?"Se abre Chrome para que elijas tu cuenta de Google y luego regresas aquí.":"Usa la misma cuenta de Google de Reps Coach."}</p>
     ${err?`<div style="color:var(--accent);font-weight:600;font-size:14px">${esc(err)}</div>`:""}
     <button class="go" id="coach-google">Entrar con Google</button><button class="btn ghost" id="coach-back" style="align-self:center">Volver</button>`)}
 async function coachGoogle(){const RN=window.RepsNative,b=$("#coach-google");if(!b?.dataset.intent)setIntent("");
@@ -1768,12 +1784,14 @@ function cliState(c){const today=iso(TODAY),r=effRoutineC(c),tk=dayKeyOf(TODAY),
   else if(doneToday){st="✓ Hoy";cls="ok";sub=doneToday.title||dayT||"Terminó"}
   else if((r[tk]?.exercises||[]).length){st="Pendiente";cls="warn";sub=`${dayT||"Rutina"} · hoy`}
   else{st=days.length?"Descansa":"Sin rutina";cls="";sub=days.length?`${days.length} día${days.length===1?"":"s"}/semana`:"Ármale su semana"}
-  const rank=c.self?0:lv?1:cls==="warn"?2:doneToday?3:4;return{st,cls,sub,days,rank,today:!!(r[tk]?.exercises||[]).length}}
+  const rank=c.self?0:lv?1:cls==="warn"?2:doneToday?3:4;
+  const ask=c.progMode==="aprobar"?Object.values(SW).flat().filter(x=>x.clientId===c.id).reduce((a,x)=>a+new Set((x.prog||[]).filter(g=>g.ask&&!x.progDone?.[exKey(g.ex)]).map(g=>exKey(g.ex))).size,0):0;
+  return{st,cls,sub,days,rank,ask,today:!!(r[tk]?.exercises||[]).length}}
 function viewClientsC(){const list=Object.values(CL).map(c=>({c,x:cliState(c)})).sort((a,b)=>a.x.rank-b.x.rank||(a.c.name||"").localeCompare(b.c.name||""));
   const hoy=list.filter(o=>o.x.today&&!o.c.self).length,plan=list.reduce((a,o)=>a+o.x.days.length,0),done=list.reduce((a,o)=>a+o.x.days.filter(d=>d.done).length,0);
   const tile=({c,x})=>`<button class="ctile${c.self?" me":""}" ${c.self?'data-tab="hoy"':`data-cli="${esc(c.id)}"`}>
     <span class="ct-top"><b>${c.self?"Tú":esc((c.name||"Cliente").split(" ")[0])}</b><em class="${c.self?"acc":x.cls}">${c.self?"Mi entreno":x.st}</em></span>
-    <span class="ct-sub">${esc(x.sub)}</span>
+    <span class="ct-sub">${esc(x.sub)}</span>${x.ask?`<span class="ct-ask">↑ ${x.ask} por aprobar</span>`:""}
     <span class="ct-bars">${x.days.map(d=>`<i class="${d.done?"d":d.past?"p":""}"></i>`).join("")||"<i></i>"}</span></button>`;
   return `<div class="ctop"><h1>Clientes</h1><span>${hoy} entrenan hoy · ${done}/${plan}</span></div>
     ${Object.keys(CL).length?"":`<div class="preview" style="margin:20px 0">Cargando tus clientes…</div>`}
@@ -1975,6 +1993,7 @@ let started=false;
 function noClient(){if(CLIENT)return;gate(`<div class="eyebrow">Reps</div><h1>No cargó tu plan</h1><p class="muted" style="margin:0">Revisa tu internet e intenta otra vez.</p>
     <button class="go" onclick="location.reload()">Reintentar</button><button class="btn ghost" id="nc-out" style="align-self:center">Cerrar sesión</button>`)}
 document.addEventListener("click",e=>{if(e.target.closest("#nc-out"))signOutReps()});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-whyx]");if(!b)return;const o=b.classList.toggle("open");b.setAttribute("aria-expanded",o?"true":"false")});
 function startData(){if(started)return;started=true;try{setupCoach()}catch(e){}setTimeout(()=>FB?.push?.refresh?.(CID),4000);
   try{localStorage.setItem("mi-entreno",JSON.stringify({clientId:CID}))}catch(e){}
   try{const want=location.pathname+"?id="+encodeURIComponent(CID);if(location.pathname+location.search!==want)history.replaceState(history.state,"",want)}catch(e){}
