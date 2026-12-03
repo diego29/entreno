@@ -42,6 +42,8 @@ PAT_DEF={'face-pull-polea':'hombro_post','elevacion-lateral-mancuernas':'hombro_
   # v128: variantes por agarre
   'press-pecho-nautilus':'empuje_h','press-pecho-nautilus-cerrado':'empuje_h',
   **{k:'jalon_v' for k in ('jalon-pecho-w-ancha','jalon-pecho-w-media','jalon-pecho-w-cerrada','jalon-pecho-cerrado-neutro','jalon-pecho-cerrado-prono','jalon-pecho-doble-d','jalon-pecho-soga')},
+  # v133: remo sentado en la estación del crossover con todos los agarres
+  **{k:'remo' for k in ('remo-polea-barra','remo-polea-w-ancha','remo-polea-w-media','remo-polea-w-cerrada','remo-polea-cerrado-neutro','remo-polea-cerrado-prono','remo-polea-doble-d','remo-polea-soga')},
   **{k:'ext_codo' for k in ('extension-triceps-polea-neutro','extension-triceps-polea-prono','extension-triceps-polea-doble-d')}}
 # v128: nombre corto de cada variante dentro de su patrón (lo que sale en los botones del ejercicio)
 VAR={'press-pecho-maquina':'Máquina Life Fitness','press-pecho-nautilus':'Nautilus agarre abierto','press-pecho-nautilus-cerrado':'Nautilus agarre cerrado','press-pecho-mancuernas':'Mancuernas','press-pecho-barra':'Barra','pec-fly-maquina':'Pec fly en máquina','cruce-poleas-abajo':'Poleas desde abajo',
@@ -53,7 +55,8 @@ VAR={'press-pecho-maquina':'Máquina Life Fitness','press-pecho-nautilus':'Nauti
   'extension-triceps-polea-neutro':'Agarre neutro','extension-triceps-polea-prono':'Agarre prono','extension-triceps-polea-doble-d':'Doble D',
   'jalon-pecho-abierto-barra':'Barra abierta','jalon-pecho-w-ancha':'W ancha','jalon-pecho-w-media':'W media','jalon-pecho-w-cerrada':'W cerrada',
   'jalon-pecho-cerrado-neutro':'Cerrado neutro','jalon-pecho-cerrado-prono':'Cerrado prono','jalon-pecho-doble-d':'Doble D','jalon-pecho-soga':'Soga',
-  'jalon-nautilus':'Nautilus a una mano','remo-t':'Remo T','remo-abierto-polea-sentado':'Polea con agarres D largos',
+  'jalon-nautilus':'Nautilus a una mano','remo-t':'Remo T','remo-abierto-polea-sentado':'Polea con agarres D largos','remo-polea-barra':'Polea con barra larga','remo-polea-w-ancha':'Polea W ancha','remo-polea-w-media':'Polea W media',
+  'remo-polea-w-cerrada':'Polea W cerrada','remo-polea-cerrado-neutro':'Polea cerrado neutro','remo-polea-cerrado-prono':'Polea cerrado prono','remo-polea-doble-d':'Polea doble D','remo-polea-soga':'Polea con soga',
   'sentadilla-smith':'Smith','sentadilla-libre':'Barra libre','sentadilla-hack':'Hack','prensa-inclinada':'Prensa 45°','prensa-horizontal':'Prensa horizontal','sentadilla-goblet':'Goblet',
   'extension-cuadriceps':'Máquina','aductores-maquina':'Aductores','abductores-maquina':'Abductores','pantorrilla-de-pie':'De pie','pantorrilla-sentado':'Sentado',
   'pantorrilla-prensa':'En prensa','curl-femoral-acostado':'Acostado','curl-femoral-sentado':'Sentado','peso-muerto-mancuernas':'Mancuernas','peso-muerto-barra':'Barra',
