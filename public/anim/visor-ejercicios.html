@@ -1322,7 +1322,7 @@ const DLB={az:0,sz:.07,k0:4,k1:68,bar:.225};
 const dlReach=()=>(C.L.arm+C.L.fore)*.97+.03;
 
 // ---------- hip thrust: espalda alta apoyada en la orilla del banco, barra sobre la cadera ----------
-const HT={E:V(0,.43,-.1),r0:-42,r1:-90};
+const HT={E:V(0,.48,-.1),r0:-42,r1:-90,bx:.65};   // v132: E sube 5 cm porque el banco de Blender (banco.glb) mide 45 cm, no 40
 EQ.htb=new THREE.Group();scene.add(EQ.htb);const ht={bench:mk(B(1.2,.4,.4),MP,EQ.htb),pad:mk(CY(.06,.36,20),MP,EQ.htb),legs:[0,1,2,3].map(()=>mk(B(.05,.03,.05),MFR,EQ.htb))};
 const htCb=()=>{const m=C.met,Sy=C.rest.RightArm.p.y;return V(0,Sy-.13,m.backZ)};
 function htAt(p){const rx=HT.r0+(HT.r1-HT.r0)*p,q=new THREE.Quaternion().setFromAxisAngle(V(1,0,0),rx*D2R),H=C.rest.Hips.p,hips=HT.E.clone().add(H.clone().sub(htCb()).applyQuaternion(q));return{rx,hips}}
@@ -1786,7 +1786,7 @@ function benchMk(deg){const g=new THREE.Group(),u=g.userData;['b','r','p'].forEa
   o.position.set(0,0,0);o.quaternion.identity();g.add(o);u[k]=o});benchAng(g,deg);return g}
 function benchPick(){if(!BQ)return;const fb=EQ.bench.userData.nb;if(fb){const d=ex.bancoAng||0;if(fb.userData.deg!==d)benchAng(fb,d)}
   const ub=EQ.ubench.userData.nb;if(ub&&C&&ex.place===placeUBench){const k=G.localToWorld(V(0,0,C.met.backZ));ub.position.set(0,(ex.body.seat||.45)-.45,k.z+.25)}}
-loadGLB('banco.glb',P=>{BQ=P;[[EQ.bench,0],[EQ.ubench,90]].forEach(([g,d])=>{g.children.forEach(c=>c.visible=false);const nb=benchMk(d);if(!d)nb.position.z=.2;g.add(nb);g.userData.nb=nb});benchPick()});   // plano: glúteo en el asiento, espalda y cabeza en el respaldo
+loadGLB('banco.glb',P=>{BQ=P;[[EQ.bench,0],[EQ.ubench,90]].forEach(([g,d])=>{g.children.forEach(c=>c.visible=false);const nb=benchMk(d);if(!d)nb.position.z=.2;g.add(nb);g.userData.nb=nb});benchPick();if(HTBq)htBench()});   // plano: glúteo en el asiento, espalda y cabeza en el respaldo
 /* v121: banco Scott (predicador) hecho en Blender (scott.glb): postes inclinados con ganchos en J, cojín en cuña y asiento ajustable.
    La cara de pecho del cojín queda donde se apoya la espalda; el asiento sube o baja a la altura del ejercicio. */
 var SCQ=null;
@@ -2314,7 +2314,10 @@ function chestV2(tx,tz,Pz,Py,xL){
 
 // banco plano de verdad para el hip thrust (antes era un bloque macizo): cojín redondeado, larguero y dos patas en "T" con tapones de hule
 let HTBq=null;
-function htBench(){if(HTBq)return;const g=HTBq=new THREE.Group();EQ.htb.add(g);g.position.copy(ht.bench.position).setY(0);ht.bench.visible=false;ht.legs.forEach(l=>l.visible=false);
+// v132: si ya cargó banco.glb se usa el banco de Blender (el mismo del press de pecho) en plano y atravesado: la espalda alta va en la orilla larga del respaldo
+function htBench(){if(HTBq&&(HTBq.userData.glb||!BQ))return;if(HTBq)EQ.htb.remove(HTBq);ht.bench.visible=false;ht.legs.forEach(l=>l.visible=false);
+  if(BQ){const g=HTBq=benchMk(0);g.userData.glb=1;g.rotation.y=Math.PI/2;g.position.set(HT.bx,0,HT.E.z-.145);EQ.htb.add(g);return}
+  const g=HTBq=new THREE.Group();EQ.htb.add(g);g.position.copy(ht.bench.position).setY(0);
   mk(RB(1.2,.085,.38),MP,g).position.set(0,.357,0);qBX(g,M.dark,1.12,.02,.32,0,.307,0);
   qBX(g,MFR,.98,.05,.07,0,.272,0);
   [-1,1].forEach(sx=>{qBX(g,MFR,.07,.25,.07,sx*.43,.145,0);qBX(g,MFR,.07,.045,.5,sx*.43,.0225,0);
