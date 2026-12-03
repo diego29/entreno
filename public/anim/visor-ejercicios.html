@@ -2807,33 +2807,41 @@ TSP(['hip-thrust'],{spine:p=>({x:9*p,w:[.5,.3,.2],keepChest:'rest',head:-10*p})}
    espalda con espalda: JALÓN AL PECHO al frente y REMO BAJO atrás (2 jalones + 2 remos en total).
    Todos los jalones (menos el Nautilus) y todos los remos en polea usan la estación derecha: el crossover se gira o se recorre
    para que la estación quede en el usuario. El jalón reusa asiento, rodillos, brazo, placas, tapa y barra de lat.glb (sin su torre). */
-const MTB={XB:2.27,JZ:.90,SR:-.15,TOP:2.31,LPY:.30,LPZ:-.37,FZ:-.52};MTB.HZR=MTB.FZ-.81;   // cadera del remo: el pie queda a .74 como en el banco anterior
+const MTB={XB:2.27,JZ:.90,SR:-.15,TOP:2.31,WZ:-.47,FZ:-.66};
 let MTG=null,MTR=null;
-loadGLB('multi.glb',P=>{const r=P.multi_marco;r.position.set(0,0,0);r.quaternion.identity();const l=r.clone();l.scale.set(-1,1,1);MTR={r,l};mtInit()});
-function mtInit(){if(!MTR||!LTG||!CXG||MTG)return;const {r,l}=MTR,B=LTB;CXG.marco.add(r);CXG.marco.add(l);
+// multi.glb viene en piezas (bloque, unión, jalón, remo, carro) para enseñar solo la parte de la jaula que usa cada ejercicio
+loadGLB('multi.glb',P=>{const mkB=()=>{const g=new THREE.Group(),o={g};['bloque','union','jalon','remo','carro'].forEach(n=>{const m=P['multi_'+n].clone();m.position.set(0,0,0);m.quaternion.identity();g.add(m);o[n]=m});return o};
+  const r=mkB(),l=mkB();l.g.scale.set(-1,1,1);l.carro.visible=false;MTR={r,l};mtInit()});
+function mtInit(){if(!MTR||!LTG||!CXG||MTG)return;const {r,l}=MTR,B=LTB;EQ.cross.add(r.g);EQ.cross.add(l.g);
   // placas: la pila del frente (jalón) mira a +z y la de atrás (remo) a -z; las del bloque izquierdo son solo de adorno
   const mkS=(par,z,rot)=>{const s=[];for(let i=0;i<B.n;i++){const o=LTG.stack[0].clone();o.position.set(MTB.XB,B.y0+i*B.pit,z);o.rotation.set(0,rot,0);par.add(o);s.push(o)}
     const t=LTG.tapa.clone();t.position.set(MTB.XB,B.y0+(B.n-1)*B.pit+.015,z);t.rotation.set(0,rot,0);par.add(t);return{s,t,z,g:[...s,t]}};
-  MTG={r,l,rj:mkS(r,MTB.JZ-.75,Math.PI),rr:mkS(r,MTB.SR,0),lj:mkS(l,MTB.JZ-.75,Math.PI),lr:mkS(l,MTB.SR,0),cab:[0,1,2,3].map(()=>{const m=mk(CY(.004,1,8),M.bar,EQ.cross);r.add(m);return m})};
-  // cable fijo de las pilas de adorno (del ojo de la tapa a la polea de arriba)
-  [[r,MTB.JZ-.75,2],[l,MTB.JZ-.75,-1],[l,MTB.SR,-1]].forEach(([par,z,i])=>{const m=i>=0?MTG.cab[i]:mk(CY(.004,1,8),M.bar,EQ.cross);if(i<0)par.add(m);
+  MTG={r:r.g,R:r,l:l.g,rj:mkS(r.g,MTB.JZ-.75,Math.PI),rr:mkS(r.g,MTB.SR,0),lj:mkS(l.g,MTB.JZ-.75,Math.PI),lr:mkS(l.g,MTB.SR,0),yc:.8,
+    cab:[0,1,2,3].map(()=>{const m=mk(CY(.004,1,8),M.bar,EQ.cross);r.g.add(m);return m})};
+  [[r.g,MTB.JZ-.75,2],[l.g,MTB.JZ-.75,-1],[l.g,MTB.SR,-1]].forEach(([par,z,i])=>{const m=i>=0?MTG.cab[i]:mk(CY(.004,1,8),M.bar,EQ.cross);if(i<0)par.add(m);
     between(m,V(MTB.XB,B.y0+(B.n-1)*B.pit+.115,z),V(MTB.XB,MTB.TOP-.16,z))});
-  mtLift(0);if(C&&ex&&ex.show&&ex.show.includes('cross'))placeEquipStatic()}
+  mtCarro(MTG.yc);mtLift(0);if(C&&ex&&ex.show&&ex.show.includes('cross'))placeEquipStatic()}
 function mtLift(u){if(!MTG)return;const B=LTB,S=MTG.rr;S.s.forEach((m,i)=>m.position.y=B.y0+i*B.pit+(i>=B.sel?u:0));
   const ty=B.y0+(B.n-1)*B.pit+.015+u;S.t.position.y=ty;between(MTG.cab[0],V(MTB.XB,ty+.1,MTB.SR),V(MTB.XB,MTB.TOP-.16,MTB.SR))}
-// salida del cable de la polea baja del remo (mundo) y cable de ahí al agarre
-const mtExit=()=>MTG?MTG.r.localToWorld(V(MTB.XB,MTB.LPY+.01,MTB.LPZ-.045)):V(0,.3,2);
+// carro del remo: la polea queda a la altura de las manos (yc = centro de la polea); el cable baja de la polea de regreso
+function mtCarro(yc){MTG.yc=yc;MTG.R.carro.position.set(MTB.XB,yc,MTB.WZ);between(MTG.cab[3],V(MTB.XB,MTB.TOP-.16,MTB.WZ+.05),V(MTB.XB,yc,MTB.WZ+.05))}
+// el cable sale por abajo de la polea del carro, derecho hacia el agarre
+const mtExit=()=>MTG?MTG.r.localToWorld(V(MTB.XB,MTG.yc-.05,MTB.WZ-.01)):V(0,.8,2);
 function mtGrip(w){if(!MTG)return;between(MTG.cab[1],MTG.r.worldToLocal(mtExit()),MTG.r.worldToLocal(w.clone()));MTG.cab[1].visible=true}
-// k = 'j' (jalón, el crossover gira 180°) o 'r' (remo)
+// k = 'j' (jalón, el crossover gira 180°) o 'r' (remo). Solo se ve el bloque derecho con la estación que se usa (sin torres del crossover).
 function mtPlace(k){EQ.cross.position.set(0,0,0);placeCross();crossParts(true);
-  [...cxq.grip,...cxq.dh,...cxq.clip,...cxq.cab,rdq.cuff,rdq.ring].forEach(m=>m.visible=false);
   const hw=G.localToWorld(C.rest.Hips.p.clone()),zc=CXQ.zc;
+  if(MTG){EQ.cross.children.forEach(c=>c.visible=c===MTG.r);MTG.r.position.z=zc;MTG.l.position.z=zc;
+    const R=MTG.R;R.union.visible=false;R.jalon.visible=k==='j';R.remo.visible=R.carro.visible=k==='r';
+    MTG.rj.g.forEach(m=>m.visible=k!=='j');MTG.cab[2].visible=k!=='j';MTG.cab[1].visible=MTG.cab[3].visible=k==='r';mtLift(0)}
   if(k==='j'){EQ.cross.rotation.set(0,Math.PI,0);EQ.cross.position.set(hw.x+MTB.XB,0,hw.z+MTB.JZ+zc)}
-  else{EQ.cross.rotation.set(0,0,0);EQ.cross.position.set(hw.x-MTB.XB,0,hw.z-MTB.HZR-zc)}
-  EQ.cross.updateMatrixWorld(true);
-  if(MTG){MTG.rj.g.forEach(m=>m.visible=k!=='j');MTG.cab[2].visible=k!=='j';MTG.cab[1].visible=k==='r';mtLift(0)}}
-// en los demás ejercicios del crossover la estación se ve completa y quieta
-const placeCross1=placeCross;placeCross=function(){placeCross1();if(MTG){MTG.rj.g.forEach(m=>m.visible=true);MTG.cab[2].visible=true;MTG.cab[1].visible=false;mtLift(0)}};
+  else{// remo: rodillas apenas dobladas con los pies en las pisaderas (más lejos que antes: más recorrido)
+    const D=legD(30),dz=Math.sqrt(Math.max(.1,D*D-Math.pow(hw.y-.26,2)));FRW={fz:hw.z+dz+.05};
+    EQ.cross.rotation.set(0,0,0);EQ.cross.position.set(hw.x-MTB.XB,0,hw.z+dz+.12-MTB.FZ-zc);
+    if(MTG&&ex.hand){const y=[0,1].map(p=>G.localToWorld(ex.hand('Right',-1,p).clone()).y);mtCarro((y[0]+y[1])/2-.04+.05)}}
+  EQ.cross.updateMatrixWorld(true)}
+// en los demás ejercicios del crossover se ve solo el crossover (sin las estaciones)
+const placeCross1=placeCross;placeCross=function(){EQ.cross.children.forEach(c=>c.visible=true);placeCross1();if(MTG){MTG.r.visible=MTG.l.visible=false;mtLift(0)}};
 // el agarre y la barra se pueden girar (en el remo el cable va al frente): se regresan derechos en los jalones
 const agAt0=agAt;agAt=function(k,gw){EQ.ag.quaternion.identity();return agAt0(k,gw)};
 // jalón: la máquina Life Fitness se cambia por la estación del crossover
@@ -2860,7 +2868,7 @@ function rowHand(W,close){return(s,sd,p)=>{const S=C.rest[s+'Arm'].p,sx=Math.abs
 const ROW0=EX['remo-abierto-polea-sentado'];
 const ROWB={...ROW0,show:['cross','ag'],cable:undefined,body:{rx:-3,seat:.46},
   leg:sd=>({ankle:V(sd*.15,.26,FRW?FRW.fz-.05:.9),floor:'abs',up:V(0,.42,-.9),fwd:V(sd*.1,.9,.42),pole:V(sd*.2,1,.2)}),
-  place:()=>{mtPlace('r');FRW={fz:G.localToWorld(C.rest.Hips.p.clone()).z+.74}}};
+  place:()=>mtPlace('r'),cam:{t:V(0,.8,.7),yaw:-1.95,pitch:.18,dist:4.4}};
 function mkRemo(id,nombre,k,v,W,close){EX[id]={...ROWB,nombre,var:v,ag:k,arm:rowArm(k,close),hand:rowHand(W,close),
   after:(p,gw)=>{mtGrip(agAtQ(k,gw,mtExit()));mtLift(.3*p)}}}
 mkRemo('remo-polea-w-ancha','Remo sentado en polea con barra W ancha','ag_ancha','W ancha',AGD.ag_ancha.g,false);
@@ -2877,9 +2885,9 @@ EX['remo-polea-barra']={...ROWB,nombre:'Remo sentado en polea con barra larga',v
 // el remo con agarres D largos se pasa a la estación (antes: banco suelto frente al crossover)
 EX['remo-abierto-polea-sentado']={...ROWB,show:['cable','cross'],arm:ROW0.arm,hand:ROW0.hand,var:'Agarres D largos',
   place:()=>{placeCable();[...cb.ups,cb.top,cb.base,cb.rail,cb.car,cb.wheel,...cb.stack].forEach(m=>m.visible=false);ROWB.place();CB={P:mtExit()}},
-  after:(p,gw,grips)=>{CB={P:mtExit()};ROW0.after(p,gw,grips);[0,1].forEach(i=>cxq.stacks[i].forEach((pl,k)=>pl.position.y=CXY0+k*.038));cxCables();
-    cb.cab.visible=false;mtGrip(dhClip.position.clone());mtLift(.3*p)}};
-TSP(Object.keys(EX).filter(k=>/^remo-polea-|^remo-abierto-polea/.test(k)),{torsoHands:true,spine:p=>({x:7-9*p,head:-3+5*p})});   // adelante se deja estirar; atrás casi derecho (sin echarse para atrás)
+  after:(p,gw,grips)=>{CB={P:mtExit()};ROW0.after(p,gw,grips);cxc.forEach(m=>m.visible=false);
+    const keep=new Set([dhClip,...dh.flatMap(o=>Object.values(o))]);EQ.cable.children.forEach(c=>{if(!keep.has(c))c.visible=false});mtGrip(dhClip.position.clone());mtLift(.3*p)}};
+TSP(Object.keys(EX).filter(k=>/^remo-polea-|^remo-abierto-polea/.test(k)),{torsoHands:true,spine:p=>({x:13-15*p,head:-4+6*p})});   // adelante el torso se va al frente (más recorrido); atrás casi derecho
 
 /* ===================== PRESS CON MANCUERNAS: recorrido corregido =====================
    Antes la mano iba en línea recta de abajo a arriba y el codo "salía a donde cupiera": a media repetición los codos se abrían de más,

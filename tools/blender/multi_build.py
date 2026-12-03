@@ -7,7 +7,12 @@
 #     y banco largo con riel. El usuario se sienta en z ≈ -1.26 viendo al bloque (+z).
 # Coordenadas three del crossover: x a lo ancho (entre torres), y arriba, z al frente. Este archivo arma solo el bloque DERECHO
 # (x > 0); el visor refleja la pieza (scale.x = -1) para el izquierdo.
-# Pieza: multi_marco (origen = origen del crossover: piso, al centro entre torres).
+# Piezas (origen = origen del crossover: piso, al centro entre torres), separadas para que el visor muestre solo lo que se usa:
+#   multi_bloque : bloque con las dos pilas (postes, láminas, zócalos, varillas y poleas de arriba de cada pila).
+#   multi_union  : vigas que lo unen al poste exterior de la torre del crossover.
+#   multi_jalon  : viga sobre el usuario con caja de polea, riel, poste del asiento y poste de ajuste de rodillos.
+#   multi_remo   : extensión atrás con polea de regreso, poste vertical con barrenos para el carro, apoyo de pies y banco.
+#   multi_carro  : carro que sube y baja por el poste del remo con su polea (origen en el centro de la polea).
 import bpy, bmesh, math, sys, os
 from mathutils import Vector, Matrix
 
@@ -119,64 +124,57 @@ TXO = 1.5 + .27 + .03          # cara exterior del poste exterior del crossover
 XB = 2.27                      # centro del bloque
 HX, HZ = .22, .30              # medio ancho / medio fondo del bloque (centro de los postes)
 T = .035                       # medio grueso del tubo cuadrado
-# jalón (frente)
-JZ = .90                       # cadera del usuario de jalón
-SJ = JZ - .75                  # pila del jalón  (= .15)
-PJ = JZ - .10                  # polea del frente (= .80)
-PY = 2.095
-ZP = JZ - .565                 # poste de ajuste de los rodillos (= .335)
-# remo (atrás)
+JZ = .90; SJ = JZ - .75; PJ = JZ - .10; PY = 2.095; ZP = JZ - .565      # jalón (ver lat.glb)
 SR = -.15                      # pila del remo
-LPY, LPZ = .30, -.37           # polea baja (centro)
-FZ = -.52                      # apoyo de pies
-BZ0, BZ1, BY = -.78, -1.95, .46   # banco: punta, cola y altura de la cara de arriba
+CZ = -.37                      # poste del carro del remo
+WZ = -.47                      # polea del carro y polea de regreso de arriba (el cable baja por z = WZ + .05)
+FZ = -.66                      # apoyo de pies (centro de las pisaderas)
+BZ0, BZ1, BY = -.92, -2.15, .46   # banco: punta, cola y altura de la cara de arriba
 XD = (1, 0, 0); ZD = (0, 0, 1)
-P = 'multi_marco'
 x0, x1 = XB - HX, XB + HX
 
-# ---------- bloque: 4 postes, marco de arriba, base y uniones al crossover ----------
+# ======================= BLOQUE =======================
+P = 'multi_bloque'
 for xx in (x0, x1):
     for zz in (-HZ, HZ):
         sweep(P, FRAME, [(xx, .06, zz), (xx, TOP - T, zz)], T, T, .008, ZD)
-        rbox(P, FRAME, (xx, .03, zz), (.13, .02, .13), .004)                       # placa de piso
+        rbox(P, FRAME, (xx, .03, zz), (.13, .02, .13), .004)
         rbox(P, RUBBER, (xx, .008, zz), (.11, .016, .11), .004)
 for zz in (-HZ, HZ): sweep(P, FRAME, [(x0, TOP - T, zz), (x1, TOP - T, zz)], T, T, .008, ZD)
 for xx in (x0, x1): sweep(P, FRAME, [(xx, TOP - T, -HZ), (xx, TOP - T, HZ)], T, T, .008, XD)
 for zz in (-HZ, HZ): sweep(P, FRAME, [(x0, .1, zz), (x1, .1, zz)], T, .03, .008, ZD)
 for xx in (x0, x1): sweep(P, FRAME, [(xx, .1, -HZ), (xx, .1, HZ)], .03, T, .008, XD)
-# travesaño intermedio y viga que une con el poste exterior de la torre del crossover (arriba y abajo)
 for zz in (-HZ, HZ): sweep(P, FRAME, [(x0, 1.2, zz), (x1, 1.2, zz)], T, .03, .008, ZD)
-sweep(P, FRAME, [(TXO, 2.2, 0), (x0 - T, 2.2, 0)], .035, .05, .01, ZD)
-rbox(P, FRAME, (TXO + .01, 2.2, 0), (.02, .14, .12), .004); rbox(P, FRAME, (x0 - T - .01, 2.2, 0), (.02, .14, .12), .004)
 sweep(P, FRAME, [(x0, 2.2, -HZ), (x0, 2.2, HZ)], .03, .03, .006, XD)
-sweep(P, FRAME, [(TXO, .035, 0), (x0, .035, 0)], .035, .032, .01, ZD)
-# lámina negra del lado de afuera (cubre las pilas) y separador entre las dos pilas
 rbox(P, BLACK, (x1 + .005, 1.17, 0), (.006, 1.95, 2 * HZ - .08), .003)
+rbox(P, BLACK, (x0 - .005, 1.17, 0), (.006, 1.95, 2 * HZ - .08), .003)
 rbox(P, BLACK, (XB, 1.17, 0), (2 * HX - .08, 1.95, .006), .003)
-# placa de arriba con letrero en blanco (sin marca) y tapa negra
 rbox(P, GREY, (XB, TOP - .005, 0), (2 * HX + .06, .012, 2 * HZ + .06), .004)
-
-# ---------- dos pilas: zócalo, topes y varillas guía ----------
 for sz in (SJ, SR):
     rbox(P, FRAME, (XB, .14, sz), (2 * HX - .06, .05, .2), .008)
     for dx in (-.09, .09):
         cyl(P, RUBBER, (XB + dx, .165, sz), (XB + dx, .2, sz), .026, 20)
         cyl(P, CHROME, (XB + dx, .165, sz), (XB + dx, TOP - .09, sz), .0115, 20)
-    rbox(P, FRAME, (XB, TOP - .09, sz), (2 * HX - .04, .04, .06), .006)           # travesaño que sujeta las varillas
-
-# ---------- JALÓN (frente) ----------
-# polea arriba de la pila (el cable sube por z = SJ y sale hacia la viga) y viga sobre el usuario
+    rbox(P, FRAME, (XB, TOP - .09, sz), (2 * HX - .04, .04, .06), .006)
 for sx in (-1, 1): rbox(P, FRAME, (XB + sx * .03, TOP - .14, SJ + .05), (.01, .14, .14), .004)
 wheel(P, (XB, TOP - .16, SJ + .05), .05, .024, XD)
+for sx in (-1, 1): rbox(P, FRAME, (XB + sx * .03, TOP - .14, SR), (.01, .14, .14), .004)
+wheel(P, (XB, TOP - .16, SR), .05, .024, XD)
+
+# ======================= UNIÓN AL CROSSOVER =======================
+P = 'multi_union'
+sweep(P, FRAME, [(TXO, 2.2, 0), (x0 - T, 2.2, 0)], .035, .05, .01, ZD)
+rbox(P, FRAME, (TXO + .01, 2.2, 0), (.02, .14, .12), .004); rbox(P, FRAME, (x0 - T - .01, 2.2, 0), (.02, .14, .12), .004)
+sweep(P, FRAME, [(TXO, .035, 0), (x0, .035, 0)], .035, .032, .01, ZD)
+
+# ======================= JALÓN =======================
+P = 'multi_jalon'
 sweep(P, FRAME, [(XB, TOP - .055, HZ - .03), (XB, TOP - .055, PJ + .07)], .05, .05, .01, XD)
 rbox(P, GREY, (XB, TOP - .055, PJ + .072), (.1, .1, .008), .003)
-# escuadra bajo la viga
 sweep(P, FRAME, [(XB, 1.85, HZ + .03), (XB, TOP - .1, HZ + .33)], .022, .022, .006, XD)
-# caja de la polea del frente
 for sx in (-1, 1): rbox(P, BLACK, (XB + sx * .03, PY + .07, PJ), (.01, .17, .16), .004)
 rbox(P, BLACK, (XB, PY + .135, PJ), (.07, .03, .16), .004)
 wheel(P, (XB, PY + .045, PJ), .05, .024, XD)
-# riel al piso hacia el usuario, pata delantera, poste del asiento y poste de ajuste de rodillos
 sweep(P, FRAME, [(XB, .04, HZ), (XB, .04, JZ + .34)], .04, .045, .01, XD)
 sweep(P, FRAME, [(XB - .3, .035, JZ + .34), (XB + .3, .035, JZ + .34)], .035, .04, .01, ZD)
 for sx in (-1, 1): rbox(P, RUBBER, (XB + sx * .31, .012, JZ + .34), (.07, .024, .09), .006)
@@ -188,23 +186,24 @@ sweep(P, FRAME, [(XB, .07, ZP), (XB, 1.0, ZP)], .03, .03, .008, XD)
 rbox(P, FRAME, (XB, .09, ZP), (.2, .05, .1), .006)
 for k in range(10): cyl(P, BLACK, (XB, .42 + k * .05, ZP + .029), (XB, .42 + k * .05, ZP + .032), .006, 12)
 
-# ---------- REMO (atrás) ----------
-# polea arriba de la pila del remo, segunda polea atrás y bajada del cable a la polea baja
-for sx in (-1, 1): rbox(P, FRAME, (XB + sx * .03, TOP - .14, SR - .06), (.01, .14, .2), .004)
-wheel(P, (XB, TOP - .16, SR), .05, .024, XD)
-wheel(P, (XB, TOP - .16, LPZ + .05), .05, .024, XD)
-cyl(P, CHROME, (XB, TOP - .11, SR), (XB, TOP - .11, LPZ + .05), .0035, 8)
-cyl(P, CHROME, (XB, TOP - .16, LPZ + .1), (XB, LPY, LPZ + .05), .0035, 8)
-# polea baja: cachetes, rueda, y soporte al zócalo
-for sx in (-1, 1): rbox(P, BLACK, (XB + sx * .032, LPY, LPZ), (.01, .16, .16), .004)
-wheel(P, (XB, LPY, LPZ), .05, .024, XD)
-rbox(P, FRAME, (XB, LPY - .12, LPZ + .02), (.09, .1, .1), .006)
-sweep(P, FRAME, [(XB, .1, -HZ), (XB, .1, LPZ + .02)], .03, .03, .008, XD)
+# ======================= REMO =======================
+P = 'multi_remo'
+# extensión de arriba hacia atrás con la polea de regreso; el cable baja de ahí al carro
+sweep(P, FRAME, [(XB, TOP - .055, -HZ + .03), (XB, TOP - .055, WZ - .08)], .05, .05, .01, XD)
+rbox(P, GREY, (XB, TOP - .055, WZ - .082), (.1, .1, .008), .003)
+for sx in (-1, 1): rbox(P, BLACK, (XB + sx * .03, TOP - .13, WZ), (.01, .15, .16), .004)
+wheel(P, (XB, TOP - .16, WZ), .05, .024, XD)
+cyl(P, CHROME, (XB, TOP - .11, SR), (XB, TOP - .11, WZ), .0035, 8)
+# poste vertical del carro con barrenos (la polea sube a la altura de las manos y el cable va en línea recta)
+sweep(P, FRAME, [(XB, .1, CZ), (XB, 1.5, CZ)], .03, .03, .008, XD)
+for yy in (1.2, .1): sweep(P, FRAME, [(XB, yy, -HZ), (XB, yy, CZ)], .025, .025, .006, XD)
+sweep(P, FRAME, [(XB, 1.5, CZ), (XB, TOP - .1, -HZ + .02)], .022, .022, .006, XD)
+for k in range(24): cyl(P, BLACK, (XB, .35 + k * .045, CZ - .029), (XB, .35 + k * .045, CZ - .032), .006, 12)
 # riel largo al piso bajo el apoyo de pies y el banco
 sweep(P, FRAME, [(XB, .04, -HZ), (XB, .04, BZ1 - .05)], .045, .045, .01, XD)
 sweep(P, FRAME, [(XB - .3, .035, BZ1 - .05), (XB + .3, .035, BZ1 - .05)], .035, .04, .01, ZD)
 for sx in (-1, 1): rbox(P, RUBBER, (XB + sx * .31, .012, BZ1 - .05), (.07, .024, .09), .006)
-# apoyo de pies: travesaño y dos pisaderas antiderrapantes inclinadas hacia el usuario (hueco al centro para el cable)
+# apoyo de pies: dos pisaderas antiderrapantes inclinadas (hueco al centro para el cable)
 tilt = math.radians(28)
 sweep(P, FRAME, [(XB, .06, FZ + .1), (XB, .22, FZ + .03)], .03, .03, .008, XD)
 sweep(P, FRAME, [(XB - .19, .22, FZ + .03), (XB + .19, .22, FZ + .03)], .022, .022, .006, ZD)
@@ -213,12 +212,12 @@ for sx in (-1, 1):
     bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1); bmesh.ops.scale(bm, vec=Vector((.15, .32, .012)), verts=bm.verts)
     bmesh.ops.bevel(bm, geom=bm.edges[:] + bm.verts[:], offset=.004, segments=2, affect='EDGES', profile=.5)
     link(bm, P, DIAM, M3=Matrix.Translation((cx, .30, FZ)) @ Matrix.Rotation(tilt, 4, 'X'))
-    for k in range(7):                                                                  # rayas del antiderrapante
+    for k in range(7):
         y = -.13 + k * .043
         bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1); bmesh.ops.scale(bm, vec=Vector((.11, .008, .004)), verts=bm.verts)
         link(bm, P, GREY, M3=Matrix.Translation((cx, .30, FZ)) @ Matrix.Rotation(tilt, 4, 'X') @ Matrix.Translation((0, y, -.008)))
     sweep(P, FRAME, [(cx, .22, FZ + .03), (cx, .30 + .15 * math.cos(tilt) - .02, FZ + .15 * math.sin(tilt) + .02)], .012, .012, .004, XD)
-# banco: cojín largo con franja roja, tabla, larguero y dos patas (adelante vertical, atrás en diagonal)
+# banco largo con franja roja
 L = BZ0 - BZ1; zc = (BZ0 + BZ1) / 2
 rbox(P, UPH, (XB, BY - .04, zc), (.30, .08, L), .025)
 rbox(P, GREY, (XB, BY - .085, zc), (.25, .014, L - .03), .003)
@@ -228,14 +227,24 @@ sweep(P, FRAME, [(XB, .08, BZ0 - .12), (XB, BY - .13, BZ0 - .12)], .035, .035, .
 sweep(P, FRAME, [(XB, .08, BZ1 + .3), (XB, BY - .13, BZ1 + .12)], .035, .035, .008, XD)
 for zz in (BZ0 - .12, BZ1 + .3): rbox(P, FRAME, (XB, .07, zz), (.12, .02, .12), .004)
 
+# ======================= CARRO (origen = centro de la polea) =======================
+P = 'multi_carro'
+dz = CZ - WZ                                                         # del centro de la polea al poste
+rbox(P, GREY, (0, .05, dz), (.1, .16, .1), .008)                     # manga sobre el poste
+for sx in (-1, 1): rbox(P, BLACK, (sx * .032, .02, dz / 2), (.01, .14, dz + .1), .004)   # cachetes
+wheel(P, (0, 0, 0), .05, .024, XD)
+cyl(P, CHROME, (.05, .08, dz), (.075, .08, dz), .006, 12); cyl(P, RED, (.075, .08, dz), (.105, .08, dz), .018, 24)   # perno con perilla roja
+
 # ---------- unir y exportar ----------
-for o in bpy.data.objects: o.select_set(False)
-objs = [o for o in bpy.data.objects if o.get('part') == P]
-for o in objs: o.select_set(True)
-bpy.context.view_layer.objects.active = objs[0]
-bpy.ops.object.convert(target='MESH'); bpy.ops.object.join()
-j = bpy.context.view_layer.objects.active; j.name = P
-bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+PARTS = ('multi_bloque', 'multi_union', 'multi_jalon', 'multi_remo', 'multi_carro')
+for part in PARTS:
+    for o in bpy.data.objects: o.select_set(False)
+    objs = [o for o in bpy.data.objects if o.get('part') == part]
+    for o in objs: o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.ops.object.convert(target='MESH'); bpy.ops.object.join()
+    j = bpy.context.view_layer.objects.active; j.name = part
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 print('TRIS', [(o.name, len(o.data.polygons)) for o in bpy.data.objects])
 bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_yup=True, export_apply=True)
 print('OUT', OUT, os.path.getsize(OUT))
