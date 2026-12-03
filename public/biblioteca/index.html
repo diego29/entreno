@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Figtree:wght@400;500;600;700&display=swap">
 <style>
 /* Catálogo de los ejercicios del motor 3D: rejilla de fichas → hoja con el visor vivo, los valores para tu biblioteca y las correcciones pendientes.
-   Mismos colores y letras que Tempo y Reps. */
+   Mismos colores y letras que Reps y Reps Coach. */
 :root{
   --bg:#EEF0F3;--surface:#FFFFFF;--surface2:#F6F7F9;--ink:#15181E;--muted:#5E6573;--line:#D9DDE3;
   --accent:#D63A2B;--accent-ink:#B3271A;--accent-soft:#FBE4E1;--ok:#1F7A44;--ok-soft:#E1F2E8;--warn:#8A5A12;--warn-soft:#FBF0DC;
@@ -310,7 +310,7 @@ async function boot(){
     if(!u||u.isAnonymous){$("#who").innerHTML=`<button class="btn" type="button" data-act="login">Entrar con Google</button>`;loadLocalNotes();drawAll();return}
     try{const t=await fb.db.doc("meta/trainer").get();S.trainer=!!t&&t.uid===u.uid}catch(e){S.trainer=false}
     if(!S.trainer){$("#who").innerHTML=`<span class="pill warn">Esta cuenta no es la del entrenador</span><button class="btn ghost" type="button" data-act="logout">Salir</button>`;drawAll();return}
-    S.db=fb.db;$("#who").innerHTML=EMB?"":`<a class="btn" href="../entrenador/">Volver a Tempo</a>`;
+    S.db=fb.db;$("#who").innerHTML=EMB?"":`<a class="btn" href="../entrenador/">Volver a Reps Coach</a>`;
     unsub.push(fb.db.collection("library").onSnapshot(s=>{S.lib={};s.docs.forEach(d=>S.lib[d.id]={id:d.id,...d.data()});drawAll()}));
     unsub.push(fb.db.doc("privnotes/_anim3d").onSnapshot(d=>{
       const local=(()=>{try{return JSON.parse(localStorage.getItem("bib3d-notas")||"[]")}catch(e){return[]}})();

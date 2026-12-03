@@ -131,7 +131,7 @@ async function start() {
     async disable(owner) {
       try { localStorage.setItem("entreno-push-off-" + owner, "1"); } catch (e) {}
       try { await F.deleteDoc(F.doc(fs, `push/${owner}/devices/${devId()}`)); } catch (e) { console.warn("push off", e); }
-      // no se borra el token del navegador: Tempo y Reps en el mismo cel comparten el mismo; solo se quita el registro de esta app
+      // no se borra el token del navegador: Reps Coach y Reps en el mismo cel comparten el mismo; solo se quita el registro de esta app
       return true;
     },
     async enable(owner) {
@@ -181,7 +181,7 @@ async function start() {
       catch (e) { add(false, "Service worker", String(e.message || e)); return out; }
       let t = "";
       { let er = ""; try { er = localStorage.getItem("entreno-apk-err") || ""; } catch (e) {}
-        if (APK && !NATIVE) add(false, "App de Android " + APK, "sin token nativo" + (er ? " · " + er : "") + ". Ajustes → Apps → Tempo → Forzar detención y ábrela otra vez");
+        if (APK && !NATIVE) add(false, "App de Android " + APK, "sin token nativo" + (er ? " · " + er : "") + ". Ajustes → Apps → Reps Coach → Forzar detención y ábrela otra vez");
         else if (APK || NATIVE) add(true, "App de Android " + APK, "avisos nativos activos");
         else add(true, "App de Android", "no: estás en Chrome o en la app instalada desde Chrome"); }
       try { t = await token(); add(!!t, NATIVE ? "Token nativo (app de Android)" : "Token de Firebase", t ? "…" + t.slice(-8) : "vacío"); } catch (e) { add(false, "Token de Firebase", (e?.code || "") + " " + (e?.message || "")); return out; }

@@ -25,7 +25,7 @@ public class PushService extends FirebaseMessagingService {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (nm == null || nm.getNotificationChannel(CHANNEL) != null) return;
-        NotificationChannel ch = new NotificationChannel(CHANNEL, "Avisos de Tempo", NotificationManager.IMPORTANCE_HIGH);
+        NotificationChannel ch = new NotificationChannel(CHANNEL, "Avisos de Reps Coach", NotificationManager.IMPORTANCE_HIGH);
         ch.setDescription("Entrenamientos, descansos y mensajes de tus clientes");
         ch.enableVibration(true);
         nm.createNotificationChannel(ch);
@@ -75,7 +75,7 @@ public class PushService extends FirebaseMessagingService {
         PendingIntent pi = PendingIntent.getActivity(this, id, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_notification_icon)
-                .setContentTitle(title == null ? "Tempo" : title)
+                .setContentTitle(title == null ? "Reps Coach" : title)
                 .setContentText(body == null ? "" : body)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(body == null ? "" : body))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
