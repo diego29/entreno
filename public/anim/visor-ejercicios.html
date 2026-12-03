@@ -2889,6 +2889,33 @@ EX['remo-abierto-polea-sentado']={...ROWB,show:['cable','cross'],arm:ROW0.arm,ha
     const keep=new Set([dhClip,...dh.flatMap(o=>Object.values(o))]);EQ.cable.children.forEach(c=>{if(!keep.has(c))c.visible=false});mtGrip(dhClip.position.clone());mtLift(.3*p)}};
 TSP(Object.keys(EX).filter(k=>/^remo-polea-|^remo-abierto-polea/.test(k)),{torsoHands:true,spine:p=>({x:13-15*p,head:-4+6*p})});   // adelante el torso se va al frente (más recorrido); atrás casi derecho
 
+/* ===================== v134 · REMO T en Blender (tbr.glb) =====================
+   Misma estructura que ya estaba aprobada, ahora con tubos de verdad (cuadrados con esquinas redondeadas, tapas, soleras,
+   zapatas). Los discos los sigue poniendo el visor. Más rango: abajo los brazos cuelgan completos y arriba las manos llegan
+   al abdomen con los codos bien atrás. Dos variantes: agarre abierto (puños a los lados) y agarre cerrado neutro. */
+let TBG=null;loadGLB('tbr.glb',P=>{TBG=P;if(C&&ex&&ex.equip==='mtbr')placeEquipStatic()});
+const TBK={close:false};
+const tbH=(sd,a,x)=>TBK.close?V(sd*.05,TBM.yokeH*.55,TBM.yokeZ).applyAxisAngle(V(1,0,0),a).add(TBM.P):tbHandle(sd,a,x);
+tbSolve=function(){const L=C.L.arm+C.L.fore,Sw=G.localToWorld(C.rest.RightArm.p.clone()),d=a=>tbH(-1,a).distanceTo(Sw)-.085;
+  let a0=-.05;while(a0>-1.2&&d(a0)>.995*L)a0-=.005;                      // abajo: brazos colgando completos (escápulas abiertas)
+  let a1=a0;while(a1>-1.5&&d(a1)>(TBK.close?.48:.52)*L)a1-=.005;         // arriba: manos al abdomen, codos bien atrás
+  TBA.a0=a0;TBA.a1=a1;
+  const Hw=G.localToWorld(C.rest.RightUpLeg.p.clone()),Ll=C.L.thigh+C.L.shin,fy=C.rest.RightFoot.p.y;let az=-.4;
+  while(az>-.7){const A=V(-.16,fy+tbSurf(az),az);if(A.distanceTo(Hw)>=.97*Ll)break;az-=.005}
+  TBA.az=az};
+function placeTB3(close){TBK.close=close;buildTB2();if(!TBG)return;const g=EQ.mtbr,L=TBQ.lev;
+  g.children.forEach(c=>{if(c!==L)c.visible=false});
+  L.children.forEach(c=>{const p=c.geometry&&c.geometry.parameters;c.visible=c.material===M.plate||(p&&p.radiusTop===.03&&p.height===.046)});   // solo los discos y sus bujes
+  const m=TBG.tbr_marco.clone(),l=TBG.tbr_palanca.clone();[m,l].forEach(o=>{o.position.set(0,0,0);o.quaternion.identity()});g.add(m);L.add(l)}
+const RT=EX['remo-t'];
+EX['remo-t']={...RT,nombre:'Remo T con apoyo de pecho, agarre abierto',var:'Agarre abierto',place:()=>placeTB3(false),
+  hand:(s,sd,p)=>{const a=TBA.a0+(TBA.a1-TBA.a0)*p,Hd=tbH(sd,a,.265+.075*p),Sw=G.localToWorld(C.rest[s+'Arm'].p.clone());
+    return toLocalP(Hd.addScaledVector(Sw.sub(Hd).normalize(),.085))}};
+EX['remo-t-cerrado']={...EX['remo-t'],nombre:'Remo T con apoyo de pecho, agarre cerrado',var:'Agarre cerrado',place:()=>placeTB3(true),
+  arm:{pole:sd=>V(sd*.3,.55,-.8),ext:8,curl:[45,75,50],axis:sd=>V(0,.35,1),palm:sd=>V(-sd,0,0)},
+  hand:(s,sd,p)=>{const a=TBA.a0+(TBA.a1-TBA.a0)*p,Hd=tbH(sd,a),Sw=G.localToWorld(C.rest[s+'Arm'].p.clone());
+    return toLocalP(Hd.addScaledVector(Sw.sub(Hd).normalize(),.085))}};
+
 /* ===================== PRESS CON MANCUERNAS: recorrido corregido =====================
    Antes la mano iba en línea recta de abajo a arriba y el codo "salía a donde cupiera": a media repetición los codos se abrían de más,
    el antebrazo se inclinaba hacia adentro y la mancuerna se ladeaba. Ahora manda el brazo: el brazo (hombro→codo) gira en su plano y el
