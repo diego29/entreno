@@ -2497,7 +2497,7 @@ function loaderHTML(p,ei){
     ${barSVG(p,ei)}
     <div class="plates">${PLATES.map(w=>`<button class="pbtn" data-plate="${w}" style="--pc:${PL[w].c};--pt:${PL[w].t};--ps:${PL[w].b}px" aria-label="Agregar disco de ${w} lb">${w}</button>`).join("")}</div>
     <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
-      ${NO_BAR(e.load)?`<span class="muted" style="font-size:13px">Solo cuentan los discos: ${e.load==="smith"?"la barra del Smith":"la máquina"} no suma peso.</span>`:`<div class="seg bars">${BARS.map(([v,l])=>`<button data-bar="${v}" class="${p.bars[ei]===v?"on":""}">${l}</button>`).join("")}</div>`}
+      ${NO_BAR(e.load)?`<span class="muted" style="font-size:13px">Solo cuentan los discos: ${e.load==="smith"?"la barra del Smith":"la máquina"} no suma peso.</span>`:""}
       <button class="btn ghost" id="pl-clear" ${pl.length?"":"disabled"}>Vaciar</button></div>
     <div class="muted" style="font-size:13px">${esc(plateBreak(p,ei))}. Toca un disco en la barra para quitarlo.</div></div>`;
 }
@@ -2776,7 +2776,7 @@ function drawPlayer0(){
   const pl=planOfP(p,s.ei),cp=curPlanP(p,s.ei,s.si),tgt=own?.tgt||cp.range||e.reps,pw=cp.w;const bump=!own&&!cp.first&&cp.w&&prevSet&&Math.abs(cp.w-wLb(prevSet))>.01?cp.w:null;
   const ld=e.load;
   if(ld){p.plates=p.plates||{};p.bars=p.bars||{};
-    if(p.plates[s.ei]==null){p.bars[s.ei]=NO_BAR(e.load)?0:(last?.bar??(e.bar??45));p.plates[s.ei]=last?.plates?[...last.plates]:pw&&Math.abs(pw-num(firstNum(e.weight)))>.01?greedyPlates(pw,p.bars[s.ei],multOf(e)):e.plates?.length?[...e.plates]:greedyPlates(num(firstNum(e.weight)),p.bars[s.ei],multOf(e));persist()}}
+    if(p.plates[s.ei]==null){p.bars[s.ei]=NO_BAR(e.load)?0:+(e.bar??(e.load==="plates2"?45:0));/* v131: la barra la fija el coach al configurar el ejercicio */p.plates[s.ei]=last?.plates?[...last.plates]:pw&&Math.abs(pw-num(firstNum(e.weight)))>.01?greedyPlates(pw,p.bars[s.ei],multOf(e)):e.plates?.length?[...e.plates]:greedyPlates(num(firstNum(e.weight)),p.bars[s.ei],multOf(e));persist()}}
   const w=dr?.w!=null?dr.w:bump!=null?String(bump):last&&last.w!=null?String(Math.round(toUnit(last.w,setUnit(last),u)*10)/10):last?firstNum(last.weight):pw?String(pw):firstNum(e.weight);
   const MX=!ld?num(e.maxW):0;p.xp=p.xp||{};
   if(MX>0&&p.xp[s.ei]===undefined){const src=own||prevSet||last;p.xp[s.ei]=src?.xp?[...src.xp]:num(w)>MX?greedyPlates(num(w),MX,1):null}
