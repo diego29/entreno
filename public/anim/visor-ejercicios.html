@@ -2308,18 +2308,13 @@ Object.assign(EX,{
     arm:CURL_ARM('neutro',V(0,0,1)),clear:.03,hand:(s,sd,p)=>curlHand(s,sd,p,{a0:6,a1:128,grip:'neutro',ex:.07,ez:-.05}),
     cam:{t:V(0,1.0,0),yaw:1.0,pitch:.14,dist:3.5}}
 });
-// apertura unilateral en pec fly (como el video): espalda en el cojín, empuñadura derecha al frente y se abre al costado; la izquierda descansa en el muslo
-const flyUniPhi=p=>{const f=FLY;return f.phi1+(f.phi0-f.phi1)*p};
+// v131: apertura posterior unilateral (Diego): sentado HACIA ATRÁS con el pecho en el cojín, igual que la apertura posterior,
+// pero solo trabaja un brazo (el derecho); el izquierdo sostiene su puño al frente sin moverse.
+const rfUniPhi=(sd,p)=>{const f=RF;return sd<0?f.phiFront+(f.phiOpen-f.phiFront)*p:f.phiFront};
 Object.assign(EX,{
-  'apertura-unilateral-pec-fly':{nombre:'Apertura posterior unilateral en pec fly',grupo:'Hombro',equip:'fly',show:['mfly'],musc:{deltPost:1,espalda:.5},
-    body:{rx:0,seat:.48},leg:sd=>({ankle:V(sd*.2,0,.5),pole:V(0,.6,1),fwd:V(sd*.1,0,1)}),
-    arm:{pole:sd=>sd<0?V(sd*.2,-1,-.6):V(sd*.6,-.4,-.5),ext:5,curl:[45,75,50],axis:sd=>V(0,-sd,0)},
-    hand:(s,sd,p)=>{if(sd>0){ex.arm.curl=[35,45,35];const k=G.localToWorld(C.rest.LeftUpLeg.p.clone()).add(V(.04,.13,.24));return toLocalP(k)}
-      ex.arm.curl=[45,75,50];const f=FLY,phi=flyUniPhi(p),d=V(sd*Math.cos(phi),0,Math.sin(phi)),palm=V(0,-sd,0).cross(d).normalize();
-      return flyT(s,f,d,palm,sd)},
-    place:()=>{placeFly();const f=FLY,b=fly.back.position;buildPrecor({face:1,padC:V(0,b.y+.04,b.z+.005),seatY:ex.body.seat,seatZ:fly.seat.position.z,sx:f.sx,py:f.py,Sz:f.Sz,rh:f.rh,drop:f.py-f.handY})},
-    after:p=>{const f=FLY,ph=flyUniPhi(p);RFQ.arms.forEach(([a,sd])=>a.rotation.y=Math.atan2(-Math.sin(sd<0?ph:f.phi1),sd*Math.cos(sd<0?ph:f.phi1)));precorStack(p)},
-    cam:{t:V(0,1.05,.05),yaw:-.35,pitch:.2,dist:4.4}}
+  'apertura-unilateral-pec-fly':{...EX['apertura-posterior-maquina'],nombre:'Apertura posterior unilateral en pec fly',
+    hand:(s,sd,p)=>{const f=RF,phi=rfUniPhi(sd,p),d=V(sd*Math.cos(phi),0,Math.sin(phi)),palm=V(0,-sd,0).cross(d).normalize();return flyT(s,f,d,palm,sd)},
+    after:p=>{RFQ.arms.forEach(([a,sd])=>{const phi=rfUniPhi(sd,p);a.rotation.y=Math.atan2(-Math.sin(phi),sd*Math.cos(phi))});precorStack(p)}}
 });
 // face pull sentado: banco de remo, pies en la plataforma, torso un poco atrás; polea de frente a la altura de la cara
 EQ.frow=new THREE.Group();scene.add(EQ.frow);
@@ -2802,7 +2797,7 @@ function placeCrossLat(){EQ.cross.position.set(0,0,0);placeCross();crossParts(tr
 Object.assign(EX['elevacion-lateral-polea-grillete'],{equip:'cross',show:['cross'],place:placeCrossLat,after:p=>rearAfterUni(p),
   cam:{t:V(.25,1.05,.1),yaw:.3,pitch:.12,dist:4.6}});
 TSP(['face-pull-polea','face-pull-sentado','deltoides-posterior-polea'],{torsoHands:true,spine:p=>({x:-6*p,w:[.1,.35,.55],head:-3*p})});
-TSP(['apertura-posterior-maquina'],{spine:p=>({x:-5*p,w:[0,.35,.65],head:-2*p})});                                           // pecho contra el cojín: solo se arquea la dorsal alta
+TSP(['apertura-posterior-maquina','apertura-unilateral-pec-fly'],{spine:p=>({x:-5*p,w:[0,.35,.65],head:-2*p})});                                           // pecho contra el cojín: solo se arquea la dorsal alta
 TSP(['elevacion-piernas-maquina','elevacion-piernas-colgado'],{torsoHands:true,spine:p=>({x:3+17*p,w:[.5,.3,.2],keepChest:true})});
 TSP(['elevacion-piernas-colgado'],{scap:()=>V(0,.02,0)});                                                                 // colgado: hombro un poco arriba, sin doblar los codos   // arriba la pelvis se enrolla
 TSP(['hip-thrust'],{spine:p=>({x:9*p,w:[.5,.3,.2],keepChest:'rest',head:-10*p})});                                           // arriba: pelvis metida, costillas abajo y barbilla al pecho
