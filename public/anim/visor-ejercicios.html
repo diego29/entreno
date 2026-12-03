@@ -428,10 +428,15 @@ const EX={
     leg:sd=>({ankle:V(sd*.17,0,.52),pole:V(0,.6,1),fwd:V(0,0,1)}),
     arm:{gripB:.27,gripT:.27,dyB:-.08,dyT:-.08,chest:.06,pole:sd=>V(sd*.8,-.2,-.55),ext:12,curl:[40,70,50],axis:sd=>V(1,0,0)},
     cam:{t:V(-.15,.95,0),yaw:.95,pitch:.2,dist:4.4}},
-  'press-pecho-nautilus':{nombre:'Press de pecho en máquina Nautilus vertical',equip:'machine',grupo:'Pecho',musc:{pec:1},show:['machine'],mq:'nvc',
+  'press-pecho-nautilus':{nombre:'Press de pecho en máquina Nautilus con agarre abierto',equip:'machine',grupo:'Pecho',musc:{pec:1},show:['machine'],mq:'nvc',hx:.1,
     body:{rx:-10,seat:.48},
     leg:sd=>({ankle:V(sd*.17,0,.52),pole:V(0,.6,1),fwd:V(0,0,1)}),
     arm:{gripB:.27,gripT:.27,dyB:-.08,dyT:-.08,chest:.06,pole:sd=>V(sd*.8,-.2,-.55),ext:12,curl:[40,70,50],axis:sd=>V(1,0,0)},
+    cam:{t:V(-.15,1.08,0),yaw:.95,pitch:.2,dist:4.7}},
+  'press-pecho-nautilus-cerrado':{nombre:'Press de pecho en máquina Nautilus con agarre cerrado',equip:'machine',grupo:'Pecho',musc:{pec:1},show:['machine'],mq:'nvc',hx:0,hd:.1,
+    body:{rx:-10,seat:.48},
+    leg:sd=>({ankle:V(sd*.17,0,.52),pole:V(0,.6,1),fwd:V(0,0,1)}),
+    arm:{gripB:.27,gripT:.27,dyB:-.08,dyT:-.08,chest:.06,pole:sd=>V(sd*.45,-1,-.35),ext:8,curl:[45,75,55],axis:sd=>V(0,1,0),palm:sd=>V(-sd,0,0)},
     cam:{t:V(-.15,1.08,0),yaw:.95,pitch:.2,dist:4.7}},
   'press-pecho-mancuernas':{nombre:'Press de pecho con mancuernas',equip:'dumbbell',grupo:'Pecho',musc:{pec:1},show:['bench','dbR','dbL'],
     body:{rx:-90,bench:true},
@@ -2125,12 +2130,12 @@ loadGLB('cross.glb',P=>{const hide=new Set([...EQ.cross.children].filter(c=>c.is
    lfc = Life Fitness: torre en "∩" a la derecha del usuario, palancas que pivotean ABAJO al frente con leva al centro.
    nvc = Nautilus vertical: torre blanca, columna trasera con viga encima y palancas que CUELGAN del eje de arriba.
    Las palancas de Blender van dentro de los mismos grupos 'levers' que ya giran con la mano; la pila sube con la extensión. */
-const PCB={lfc:{PY:.30,PZ:.31,XL:.36,R0:.645,TX:-.80,TZ:-.22,TOP:1.95,lift:.2},nvc:{PY:1.80,PZ:.10,XL:.36,R0:.87,TX:-.78,TZ:-.18,TOP:2.02,lift:.18},n:14,y0:.24,pit:.032,sel:9};
+const PCB={lfc:{PY:.30,PZ:.31,XL:.36,R0:.645,TX:-.80,TZ:-.22,TOP:1.95,lift:.2},nvc:{PY:1.80,PZ:.10,XL:.36,R0:.87,TX:-.78,TZ:-.18,TOP:2.02,lift:.18,n:18,y0:.22,sel:12},n:14,y0:.24,pit:.032,sel:9};
 let PCG=null;
 loadGLB('pecho.glb',P=>{const G2={};['lfc','nvc'].forEach(k=>{const root=new THREE.Group();EQ.machine.add(root);root.visible=false;
     const add=(o,par)=>{o.position.set(0,0,0);o.quaternion.identity();(par||root).add(o);return o};
     const g={root,marco:add(P[k+'_marco']),seat:add(P[k+'_asiento']),back:add(P[k+'_respaldo']),stack:[],lev:[],cab:mk(CY(.004,1,8),M.bar,root)};
-    for(let i=0;i<PCB.n;i++)g.stack.push(add(P[k+'_placa'].clone()));g.tapa=add(P[k+'_tapa']);
+    for(let i=0;i<(PCB[k].n||PCB.n);i++)g.stack.push(add(P[k+'_placa'].clone()));g.tapa=add(P[k+'_tapa']);
     levers.forEach((L,i)=>{const o=add(i?P[k+'_palanca'].clone():P[k+'_palanca'],L);o.visible=false;g.lev.push(o)});
     if(P[k+'_leva']){g.leva=new THREE.Group();root.add(g.leva);add(P[k+'_leva'],g.leva)}
     G2[k]=g});
@@ -2143,11 +2148,11 @@ function pcPlace(){if(!PCG||!MACH)return;const k=ex.mq||'lfc',B=PCB[k],g=PCG[k];
   const hz=seat.position.z-.02;g.root.position.set(0,0,hz);
   g.seat.position.set(0,seat.position.y,.02);g.back.position.copy(back.position).setZ(back.position.z-hz);g.back.quaternion.copy(back.quaternion);
   // pivote fijo de la máquina; la mano sigue un círculo alrededor de él (abajo al frente en la Life Fitness, arriba en la Nautilus)
-  const yb=MACH.yb,zb=MACH.zb;Object.assign(MACH,{Py:B.PY,Pz:B.PZ+hz,xL:B.XL,dn:k==='nvc'});
+  const yb=MACH.yb,zb=MACH.zb,hd=ex.hd||0;Object.assign(MACH,{Py:B.PY,Pz:B.PZ+hz,xL:B.XL,dn:k==='nvc',hx:ex.hx==null?-.09:ex.hx});
   if(MACH.dn)MACH.R=Math.hypot(yb-MACH.Py,zb-MACH.Pz);
-  levers.forEach((L,i)=>{const sd=i?1:-1;L.position.set(sd*B.XL,B.PY,B.PZ+hz);const o=g.lev[i];o.scale.set(i?-1:1,MACH.R/B.R0,1);o.rotation.x=MACH.dn?Math.PI:0});
+  levers.forEach((L,i)=>{const sd=i?1:-1;L.position.set(sd*B.XL,B.PY,B.PZ+hz);const o=g.lev[i];o.scale.set(i?-1:1,MACH.R/(B.R0+hd),1);o.rotation.x=MACH.dn?Math.PI:0});
   if(g.leva)g.leva.position.set(0,B.PY,B.PZ);pcLift(0)}
-function pcLift(p){if(!PCG||ex.equip!=='machine')return;const k=ex.mq||'lfc',B=PCB[k],g=PCG[k],u=B.lift*p,N=PCB;
+function pcLift(p){if(!PCG||ex.equip!=='machine')return;const k=ex.mq||'lfc',B=PCB[k],g=PCG[k],u=B.lift*p,N={...PCB,...B};
   g.stack.forEach((m,i)=>m.position.set(B.TX,N.y0+i*N.pit+(i>=N.sel?u:0),B.TZ));
   const ty=N.y0+(N.n-1)*N.pit+.015+u;g.tapa.position.set(B.TX,ty,B.TZ);between(g.cab,V(B.TX,ty+.1,B.TZ),V(B.TX,B.TOP-.16,B.TZ));
   if(g.leva)g.leva.rotation.x=(levers[0].rotation.x+levers[1].rotation.x)/2}
@@ -2799,7 +2804,7 @@ function pose(p){
   SIDES.forEach(([s,sd])=>{
     torsoHand(1);let T;if(ex.hand)T=ex.hand(s,sd,p);else{const tg=armTargets(s,sd);T=tg.Tb.clone().lerp(tg.Tt,p)}
     if(ex.equip==='machine'&&MACH){const z=MACH.zb+(MACH.zt-MACH.zb)*p,y=MACH.Py+(MACH.dn?-1:1)*Math.sqrt(Math.max(0,MACH.R*MACH.R-(z-MACH.Pz)*(z-MACH.Pz)));
-      T=toLocalP(V(sd*(MACH.xL-.09),y,z)).add(V(0,.03,-.085))}            // la mano sigue el arco del brazo de la máquina
+      T=toLocalP(V(sd*(MACH.xL+(MACH.hx==null?-.09:MACH.hx)),y,z)).add(V(0,.03,-.085))}            // la mano sigue el arco del brazo de la máquina
     T=guardPoint(T,ex.clear||.075);torsoHand(0);torsoScapAuto(s,sd,T,A.pole(sd));const Sh=C.rest[s+'Arm'].p,pl=safePole(Sh,T,C.L.arm,C.L.fore,A.pole(sd),sd);
     const r=poseArm(s,sd,T,pl,A.axis(sd),A.ext,A.curl,A.palm?A.palm(sd):null);
     grips[s]={c:r.W.clone().addScaledVector(r.hd,.085).addScaledVector(r.hp,.03),ax:r.across};

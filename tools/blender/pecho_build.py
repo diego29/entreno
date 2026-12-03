@@ -252,8 +252,70 @@ plates(None, 'lfc_placa', 'lfc_tapa', GREY)
 # ============================ NAUTILUS (nvc_) ============================================
 # =========================================================================================
 P = 'nvc_marco'
-stack_tower(P, WHITE, N_TX, N_TZ, N_TOP, False, LIGHT)
-rbox(P, BLACK, (N_TX, N_TOP + .012, N_TZ), (.47, .025, .39), .008)                 # tapa negra arriba de la torre
+def slab_xy(part, m, pts, thick, z):
+    """placa plana con contorno en el plano (x, y) y grosor en z"""
+    bm = bmesh.new(); a = [bm.verts.new((x, y, z - thick / 2)) for (x, y) in pts]; b = [bm.verts.new((x, y, z + thick / 2)) for (x, y) in pts]
+    bm.faces.new(a); bm.faces.new(list(reversed(b))); n = len(pts)
+    for k in range(n): bm.faces.new((a[k], b[k], b[(k + 1) % n], a[(k + 1) % n]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return link(bm, part, m, smooth=False)
+
+def nautilus_tower(P, TX, TZ, TOP):
+    """torre Nautilus como la foto: marcos al frente y atrás con la esquina de arriba-afuera redondeada, pila DE FRENTE (placas anchas
+       hacia el usuario), placa de instrucciones clara arriba, caja guarda abajo, varillas, polea y tapa negra."""
+    XO, XI, ZF, ZB = TX - .215, TX + .215, TZ + .17, TZ - .17; T2 = .0375; yT = TOP - T2
+    for z in (ZF, ZB):
+        sweep(P, WHITE, [(XI, .05, z), (XI, yT, z), (XO, yT, z), (XO, .05, z)], T2, .03, .014, ZD, fil=[0, .04, .24, 0])
+        for x in (XO, XI): rbox(P, RUBBER, (x, .012, z), (.09, .024, .07), .006)
+    # largueros de los lados (arriba y abajo) que unen frente y atrás
+    for x in (XO, XI):
+        for y in (.09, TOP - .06): sweep(P, WHITE, [(x, y, ZB), (x, y, ZF)], .03, .03, .01, XD)
+    # placa de instrucciones clara (sin imágenes) al frente, sigue la curva de arriba-afuera
+    ri = .24 - T2 + .01; xi, yi = XO + T2 - .006, yT - T2 + .006; xa = XI - T2 + .006; yb = TOP - .52
+    c3 = [Vector((xi + ri, yi, 0)), Vector((xi, yi, 0)), Vector((xi, yi - ri, 0))]
+    arc = [(1 - s) ** 2 * c3[0] + 2 * (1 - s) * s * c3[1] + s * s * c3[2] for s in [k / 12 for k in range(13)]]
+    slab_xy(P, LIGHT, [(xa, yb), (xa, yi)] + [(v.x, v.y) for v in arc] + [(xi, yb)], .008, ZF)
+    rbox(P, BLACK, (TX + .02, TOP - .2, ZF + .006), (.2, .035, .003), .001)            # franja negra del logo
+    rbox(P, RED, (TX - .09, TOP - .2, ZF + .007), (.035, .035, .003), .001)
+    for k in range(4): rbox(P, GREY, (TX + .07, TOP - .29 - k * .035, ZF + .006), (.13, .008, .002), .001)   # renglones de texto
+    rbox(P, BLACK, (TX, TOP + .012, TZ), (.48, .025, .40), .008)                       # tapa negra de arriba
+    # piso de la torre, zócalo de la pila con topes de hule, varillas guía
+    rbox(P, WHITE, (TX, .025, TZ), (.5, .05, .42), .01)
+    rbox(P, BLACK, (TX, .11, TZ), (.32, .12, .2), .008)
+    for dx in (-.09, .09):
+        cyl(P, RUBBER, (TX + dx, .17, TZ), (TX + dx, .2, TZ), .028, 20)
+        cyl(P, CHROME, (TX + dx, .17, TZ), (TX + dx, TOP - .09, TZ), .0115, 20)
+        rbox(P, BLACK, (TX + dx, TOP - .1, TZ), (.05, .03, .05), .006)                  # bujes de arriba
+    # caja guarda abajo, al frente de la pila (blanca, abierta arriba) como en la foto
+    rbox(P, WHITE, (TX, .2, ZF - .03), (.4, .3, .012), .004)
+    for sx in (-1, 1): rbox(P, WHITE, (TX + sx * .195, .2, TZ + .05), (.012, .3, .24), .004)
+    rbox(P, BLACK, (TX, .2, ZF - .022), (.36, .26, .003), .001)
+    # riel negro del perno selector (cuelga de la tapa) y polea de arriba
+    for sx in (-1, 1): rbox(P, WHITE, (TX + .05, TOP - .16, TZ + sx * .03), (.14, .14, .01), .004)
+    wheel(P, (TX + .05, TOP - .16, TZ), .05, .024, ZD)
+
+def nautilus_plates(PP, TP):
+    """placa ancha hacia el frente: etiqueta blanca con número a la derecha, ranura del selector, bujes; tapa con vástago y perno"""
+    rbox(PP, PLATE, (0, 0, 0), (.28, .03, .17), .005)
+    for dx in (-.09, .09):
+        cyl(PP, CHROME, (dx, -.0158, 0), (dx, .0158, 0), .0135, 16)
+        cyl(PP, GREY, (dx, .0152, 0), (dx, .0162, 0), .02, 20)
+    rbox(PP, GREY, (0, 0, .07), (.03, .031, .06), .002)                                # ranura del selector (frente)
+    cyl(PP, BLACK, (0, 0, .0852), (0, 0, .088), .006, 12)                              # agujero del perno
+    rbox(PP, LIGHT, (.1, 0, .0858), (.05, .02, .002), .001)                            # etiqueta con el número
+    for k, w in enumerate((.008, .014)): rbox(PP, BLACK, (.088 + k * .016, 0, .0872), (w, .011, .001), .0003)
+    # tapa: placa gruesa, vástago selector que baja por el centro de la pila, ojo del cable y perno rojo
+    rbox(TP, BLACK, (0, .025, 0), (.28, .05, .17), .006)
+    rbox(TP, GREY, (0, .051, 0), (.2, .003, .1), .001)
+    for dx in (-.09, .09): cyl(TP, CHROME, (dx, .0, 0), (dx, .056, 0), .014, 16)
+    cyl(TP, CHROME, (0, .05, 0), (0, .085, 0), .012, 16)
+    torus(TP, CHROME, (0, .1, 0), .016, .004)
+    cyl(TP, CHROME, (0, 0, 0), (0, -.19, 0), .009, 12)                                  # vástago (baja hasta la placa 13 de 18)
+    for k in range(4): rbox(TP, GREY, (0, -.03 - k * .042, 0), (.016, .006, .016), .001)  # barrenos del vástago
+    cyl(TP, CHROME, (0, -.175, .03), (0, -.175, .1), .005, 10); rbox(TP, RED, (0, -.175, .115), (.03, .028, .03), .006)   # perno rojo
+    cyl(TP, BLACK, (0, -.175, .13), (0, -.175, .16), .012, 16)
+
+nautilus_tower(P, N_TX, N_TZ, N_TOP)
 # base: riel central, travesaño trasero a la torre, pie del frente
 sweep(P, WHITE, [(0, .04, -.55), (0, .04, .42)], .045, .045, .015, XD)
 sweep(P, WHITE, [(N_TX + .2, .04, -.42), (.3, .04, -.42)], .045, .045, .015, ZD)
@@ -265,7 +327,7 @@ CZ = -.33
 sweep(P, WHITE, [(0, .08, -.40), (0, 1.0, CZ), (0, N_TOP - .02, CZ - .02), (0, N_TOP - .02, N_PZ + .1)], .05, .045, .015, XD, fil=[0, .3, .22, 0])
 rbox(P, WHITE, (0, .07, -.40), (.15, .02, .15), .004)
 # arco del lado de la torre: de la parte alta de la torre hacia la viga (como el tubo curvo de la foto)
-tube(P, WHITE, [(N_TX + .2, N_TOP - .35, N_TZ + .14), (-.42, N_TOP - .1, -.05), (-.1, N_TOP - .02, N_PZ - .02)], .036, .25)
+tube(P, WHITE, [(N_TX + .215, N_TOP - .35, N_TZ + .12), (-.42, N_TOP - .1, -.05), (-.1, N_TOP - .02, N_PZ - .02)], .036, .25)
 # travesaño del eje arriba con cuelgas a cada lado
 sweep(P, WHITE, [(-N_XL - .02, N_TOP - .02, N_PZ), (N_XL + .02, N_TOP - .02, N_PZ)], .04, .045, .015, ZD)
 for sx in (-1, 1):
@@ -275,24 +337,27 @@ for sx in (-1, 1):
     cyl(P, CHROME, (x - sx * .045, N_PY, N_PZ), (x + sx * .0, N_PY, N_PZ), .02, 20)
 # polea y cable de las palancas a la torre (estático)
 cyl(P, CABLE, (0, N_PY + .02, N_PZ), (0, N_TOP - .05, N_PZ - .2), .0065, 10)
-cyl(P, CABLE, (0, N_TOP - .05, N_PZ - .2), (N_TX + .15, N_TOP - .05, N_TZ), .0065, 10)
-cyl(P, CABLE, (N_TX + .15, N_TOP - .05, N_TZ), (N_TX + .05, N_TOP - .11, N_TZ), .0065, 10)
+cyl(P, CABLE, (0, N_TOP - .05, N_PZ - .2), (N_TX + .05, N_TOP - .11, N_TZ), .0065, 10)
 rbox(P, BLACK, (0, N_PY + .02, N_PZ), (.12, .12, .14), .02)                          # caja de la leva arriba
 # columna corta del asiento y estribo para los pies (Nitro: barra para empezar empujando con el pie)
 sweep(P, WHITE, [(-.22, .045, .3), (.22, .045, .3)], .02, .02, .008, ZD)
 seat_part('nvc_asiento', WHITE, red=False)
 cyl('nvc_asiento', BLACK, (.05, -.2, 0), (.08, -.2, 0), .02, 24)
 back_part('nvc_respaldo', WHITE, h=.82, w=.33)
-# --- palanca derecha (origen en el pivote, cuelga; empuñadura hacia +x) ---
+# --- palanca derecha (origen en el pivote, cuelga). Abajo remata en una "T de lado" (fotos de Diego):
+#     · agarre ABIERTO: tubo horizontal hacia AFUERA (-x) a la altura del pivote menos R0 (la mano en x = -(XL + .10))
+#     · agarre CERRADO: la palanca sigue derecha hacia abajo y es el agarre neutro vertical (mano en y = -(R0 + .10))
 P = 'nvc_palanca'; R = N_R0
-cyl(P, WHITE, (-.045, 0, 0), (.035, 0, 0), .055, 28)
-tube(P, WHITE, [(0, .02, 0), (-.03, -R * .45, .09), (0, -R * .88, .06), (.06, -R, 0)], .03, .1)
-cyl(P, WHITE, (.03, -R, 0), (.065, -R, 0), .034, 24)
-grip(P, (.065, -R, 0), (.19, -R, 0), .023)
-# empuñadura vertical (segundo agarre de la Nitro) hacia el frente
-tube(P, WHITE, [(-.03, -R * .45, .09), (-.03, -R * .55, .2), (-.03, -R * .7, .2)], .022, .04)
-grip(P, (-.03, -R * .7 + .01, .2), (-.03, -R * .86, .2), .021)
-plates(None, 'nvc_placa', 'nvc_tapa', BLACK)
+cyl(P, WHITE, (-.035, 0, 0), (.045, 0, 0), .056, 28)                                 # maza del eje
+cyl(P, BLACK, (-.04, 0, 0), (-.036, 0, 0), .045, 28)
+tube(P, WHITE, [(0, .03, 0), (0, -.16, .075), (0, -.42, .06), (0, -R + .04, 0), (0, -R - .03, 0)], .031, .12)   # brazo: sale al frente y baja recto
+cyl(P, WHITE, (0, -R - .03, 0), (0, -R - .045, 0), .036, 24)                           # casquillo arriba del agarre vertical
+grip(P, (0, -R - .045, 0), (0, -R - .2, 0), .023)                                      # agarre cerrado (neutro)
+cyl(P, WHITE, (0, -R, 0), (-.05, -R, 0), .029, 24)                                     # brazo de la T hacia afuera
+cyl(P, WHITE, (-.05, -R, 0), (-.06, -R, 0), .034, 24)
+grip(P, (-.06, -R, 0), (-.175, -R, 0), .023)                                          # agarre abierto (horizontal)
+cyl(P, WHITE, (-.02, -R + .02, 0), (0, -R + .045, 0), .02, 16)                         # cartabón de la T
+nautilus_plates('nvc_placa', 'nvc_tapa')
 
 # ---------- unir y exportar ----------
 PARTS = ('lfc_marco', 'lfc_asiento', 'lfc_respaldo', 'lfc_palanca', 'lfc_leva', 'lfc_placa', 'lfc_tapa',

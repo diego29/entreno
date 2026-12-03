@@ -40,11 +40,11 @@ PAT_DEF={'face-pull-polea':'hombro_post','elevacion-lateral-mancuernas':'hombro_
   'extension-cuadriceps':'ext_rodilla','abductores-maquina':'abd_cadera','curl-femoral-acostado':'curl_fem','peso-muerto-mancuernas':'bisagra','hip-thrust':'ext_cadera',
   'bulgara-mancuernas':'zancada','plancha-lateral-derecha':'core_estab','elevacion-piernas-acostado':'core_flex',
   # v128: variantes por agarre
-  'press-pecho-nautilus':'empuje_h',
+  'press-pecho-nautilus':'empuje_h','press-pecho-nautilus-cerrado':'empuje_h',
   **{k:'jalon_v' for k in ('jalon-pecho-w-ancha','jalon-pecho-w-media','jalon-pecho-w-cerrada','jalon-pecho-cerrado-neutro','jalon-pecho-cerrado-prono','jalon-pecho-doble-d','jalon-pecho-soga')},
   **{k:'ext_codo' for k in ('extension-triceps-polea-neutro','extension-triceps-polea-prono','extension-triceps-polea-doble-d')}}
 # v128: nombre corto de cada variante dentro de su patrón (lo que sale en los botones del ejercicio)
-VAR={'press-pecho-maquina':'Máquina Life Fitness','press-pecho-nautilus':'Máquina Nautilus vertical','press-pecho-mancuernas':'Mancuernas','press-pecho-barra':'Barra','pec-fly-maquina':'Pec fly en máquina','cruce-poleas-abajo':'Poleas desde abajo',
+VAR={'press-pecho-maquina':'Máquina Life Fitness','press-pecho-nautilus':'Nautilus agarre abierto','press-pecho-nautilus-cerrado':'Nautilus agarre cerrado','press-pecho-mancuernas':'Mancuernas','press-pecho-barra':'Barra','pec-fly-maquina':'Pec fly en máquina','cruce-poleas-abajo':'Poleas desde abajo',
   'fondos-maquina-hammer':'Máquina Hammer','elevacion-frontal-mancuernas':'Mancuernas','elevacion-frontal-barra-fija':'Barra fija','press-hombro-maquina-hammer':'Máquina Hammer',
   'press-hombro-mancuernas-banco':'Mancuernas','face-pull-polea':'Face pull de pie','face-pull-sentado':'Face pull sentado','apertura-posterior-maquina':'Pec fly invertido',
   'apertura-unilateral-pec-fly':'Pec fly a una mano','deltoides-posterior-polea':'Polea a una mano','elevacion-lateral-mancuernas':'Mancuernas de pie',
