@@ -175,21 +175,14 @@ sweep(P, FRAME, [(0, .2, ZF + .015), (0, 1.0, ZF + .015)], .03, .03, .008, XD)
 rbox(P, FRAME, (0, .17, ZF + .03), (.2, .06, .08), .006)
 for k in range(10): cyl(P, BLACK, (0, .42 + k * .05, ZF - .016), (0, .42 + k * .05, ZF - .013), .006, 12)
 
-# ======================= PLACA DE LA PILA =======================
-P = 'lat_placa'
-rbox(P, PLATE, (0, 0, 0), (.27, .03, .17), .005)
-for dx in (-.09, .09): cyl(P, CHROME, (dx, .0152, 0), (dx, .0158, 0), .019, 20)
-rbox(P, RED, (0, 0, -.0852), (.03, .011, .002), .001)                     # etiqueta roja hacia el usuario
-cyl(P, BLACK, (0, 0, -.087), (0, 0, -.084), .005, 10)                     # agujero del selector
-# ======================= TAPA =======================
-P = 'lat_tapa'
-rbox(P, GREY, (0, .02, 0), (.27, .04, .17), .006)
-for dx in (-.09, .09): cyl(P, CHROME, (dx, .04, 0), (dx, .046, 0), .022, 20)
-cyl(P, CHROME, (0, .04, 0), (0, .075, 0), .012, 16)
-bpy.ops.mesh.primitive_torus_add(major_radius=.016, minor_radius=.004, location=(0, 0, 0))
-t = bpy.context.object; t.matrix_world = C @ Matrix.Translation((0, .09, 0)); t.data.materials.append(CHROME); t['part'] = P
-rbox(P, RED, (0, -.15, -.09), (.024, .022, .05), .004)                    # perno selector rojo
-cyl(P, CHROME, (0, -.15, -.06), (0, -.15, .0), .005, 10)
+# ======================= PLACA DE LA PILA y TAPA (diseño detallado compartido: placas.py) =======================
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import placas
+LIGHT = mat('placa_clara', (.55, .56, .57), .5, .1)
+def _ring(part, m, c):
+    bpy.ops.mesh.primitive_torus_add(major_radius=.016, minor_radius=.004, location=(0, 0, 0))
+    t = bpy.context.object; t.matrix_world = C @ Matrix.Translation(c); t.data.materials.append(m); t['part'] = part
+placas.build(rbox, cyl, _ring, dict(PLATE=PLATE, CHROME=CHROME, GREY=GREY, BLACK=BLACK, LIGHT=LIGHT, RED=RED),
+             'lat_placa', 'lat_tapa', .27, .03, .17, -1, 4 * .032 + .015, .09)      # 14 placas, suben de la 10 (sel 9) en adelante
 
 # ======================= ASIENTO =======================
 P = 'lat_asiento'

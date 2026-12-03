@@ -428,12 +428,12 @@ const EX={
     leg:sd=>({ankle:V(sd*.17,0,.52),pole:V(0,.6,1),fwd:V(0,0,1)}),
     arm:{gripB:.27,gripT:.27,dyB:-.08,dyT:-.08,chest:.06,pole:sd=>V(sd*.8,-.2,-.55),ext:12,curl:[40,70,50],axis:sd=>V(1,0,0)},
     cam:{t:V(-.15,.95,0),yaw:.95,pitch:.2,dist:4.4}},
-  'press-pecho-nautilus':{nombre:'Press de pecho en máquina Nautilus con agarre abierto',equip:'machine',grupo:'Pecho',musc:{pec:1},show:['machine'],mq:'nvc',hx:.1,
+  'press-pecho-nautilus':{nombre:'Press de pecho en máquina Nautilus con agarre abierto',equip:'machine',grupo:'Pecho',musc:{pec:1},show:['machine'],mq:'nvc',hx:.145,
     body:{rx:-10,seat:.48},
     leg:sd=>({ankle:V(sd*.17,0,.52),pole:V(0,.6,1),fwd:V(0,0,1)}),
     arm:{gripB:.27,gripT:.27,dyB:-.08,dyT:-.08,chest:.06,pole:sd=>V(sd*.8,-.2,-.55),ext:12,curl:[40,70,50],axis:sd=>V(1,0,0)},
     cam:{t:V(-.15,1.08,0),yaw:.95,pitch:.2,dist:4.7}},
-  'press-pecho-nautilus-cerrado':{nombre:'Press de pecho en máquina Nautilus con agarre cerrado',equip:'machine',grupo:'Pecho',musc:{pec:1},show:['machine'],mq:'nvc',hx:0,hd:.1,
+  'press-pecho-nautilus-cerrado':{nombre:'Press de pecho en máquina Nautilus con agarre cerrado',equip:'machine',grupo:'Pecho',musc:{pec:1},show:['machine'],mq:'nvc',hx:.06,hd:.1,
     body:{rx:-10,seat:.48},
     leg:sd=>({ankle:V(sd*.17,0,.52),pole:V(0,.6,1),fwd:V(0,0,1)}),
     arm:{gripB:.27,gripT:.27,dyB:-.08,dyT:-.08,chest:.06,pole:sd=>V(sd*.45,-1,-.35),ext:8,curl:[45,75,55],axis:sd=>V(0,1,0),palm:sd=>V(-sd,0,0)},
@@ -2130,7 +2130,7 @@ loadGLB('cross.glb',P=>{const hide=new Set([...EQ.cross.children].filter(c=>c.is
    lfc = Life Fitness: torre en "∩" a la derecha del usuario, palancas que pivotean ABAJO al frente con leva al centro.
    nvc = Nautilus vertical: torre blanca, columna trasera con viga encima y palancas que CUELGAN del eje de arriba.
    Las palancas de Blender van dentro de los mismos grupos 'levers' que ya giran con la mano; la pila sube con la extensión. */
-const PCB={lfc:{PY:.30,PZ:.31,XL:.36,R0:.645,TX:-.80,TZ:-.22,TOP:1.95,lift:.2},nvc:{PY:1.80,PZ:.10,XL:.36,R0:.87,TX:-.78,TZ:-.18,TOP:2.02,lift:.18,n:18,y0:.22,sel:12},n:14,y0:.24,pit:.032,sel:9};
+const PCB={lfc:{PY:.30,PZ:.31,XL:.36,R0:.645,TX:-.80,TZ:-.22,TOP:1.95,lift:.2},nvc:{PY:1.82,PZ:.08,XL:.20,R0:.89,TX:-.78,TZ:-.18,TOP:2.02,lift:.18,n:18,y0:.22,sel:12},n:14,y0:.24,pit:.032,sel:9};
 let PCG=null;
 loadGLB('pecho.glb',P=>{const G2={};['lfc','nvc'].forEach(k=>{const root=new THREE.Group();EQ.machine.add(root);root.visible=false;
     const add=(o,par)=>{o.position.set(0,0,0);o.quaternion.identity();(par||root).add(o);return o};

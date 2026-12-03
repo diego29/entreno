@@ -145,19 +145,14 @@ for sd in (-1, 1):
     rbox(P, FRAME, (sd * .2, 2.168, 0), (.06, .012, .08), .003)
     sweep(P, FRAME, [(sd * .2, 2.17, 0), (sd * .2, 2.1, 0)], .02, .02, .006, ZD)
 
-# ======================= PLACA DE LA PILA =======================
-P = 'cross_placa'
-rbox(P, PLATE, (0, 0, 0), (.30, .034, .15), .006)
-for dx in (-.1, .1): cyl(P, CHROME, (dx, .0172, 0), (dx, .0178, 0), .02, 20)       # bujes de las varillas
-rbox(P, RED, (0, 0, .0752), (.035, .012, .002), .001)                                # número/etiqueta roja al frente
-
-# ======================= TAPA (placa superior) =======================
-P = 'cross_tapa'
-rbox(P, GREY, (0, .02, 0), (.30, .04, .15), .006)
-for dx in (-.1, .1): cyl(P, CHROME, (dx, .04, 0), (dx, .046, 0), .024, 20)
-cyl(P, CHROME, (0, .04, 0), (0, .075, 0), .012, 16)
-bpy.ops.mesh.primitive_torus_add(major_radius=.016, minor_radius=.004, location=(0, 0, 0))
-t = bpy.context.object; t.matrix_world = C @ Matrix.Translation((0, .09, 0)); t.data.materials.append(CHROME); t['part'] = P
+# ======================= PLACA DE LA PILA y TAPA (diseño detallado compartido: placas.py) =======================
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import placas
+LIGHT = mat('placa_clara', (.55, .56, .57), .5, .1)
+def _ring(part, m, c):
+    bpy.ops.mesh.primitive_torus_add(major_radius=.016, minor_radius=.004, location=(0, 0, 0))
+    t = bpy.context.object; t.matrix_world = C @ Matrix.Translation(c); t.data.materials.append(m); t['part'] = part
+placas.build(rbox, cyl, _ring, dict(PLATE=PLATE, CHROME=CHROME, GREY=GREY, BLACK=BLACK, LIGHT=LIGHT, RED=RED),
+             'cross_placa', 'cross_tapa', .30, .034, .15, 1, 3 * .038 + .017, .1)  # 12 placas, suben de la 9 en adelante
 
 # ======================= CARRO AJUSTABLE (torre derecha, polea hacia -x) =======================
 P = 'cross_carro'

@@ -25,7 +25,7 @@ SEAT = .48                                    # altura del asiento (visor: ex.bo
 L_PY, L_PZ, L_XL, L_R0 = .30, .31, .36, .645   # pivote de las palancas y largo de palanca de referencia
 L_TX, L_TZ, L_TOP = -.80, -.22, 1.95           # centro de la pila y altura de la torre
 # --- Nautilus ---
-N_PY, N_PZ, N_XL, N_R0 = 1.80, .10, .36, .87
+N_PY, N_PZ, N_XL, N_R0 = 1.82, .08, .20, .89     # foto de Diego: palancas frente a los hombros, T a la altura del pecho
 N_TX, N_TZ, N_TOP = -.78, -.18, 2.02
 
 def mat(name, col, rough, metal):
@@ -171,20 +171,13 @@ def stack_tower(P, FR, TX, TZ, TOP, curved, place_mat):
     rbox(P, BLACK, (0, .62, ZF + .045), (.05, .9, .01), .003)
     PRE = Matrix.Identity(4)
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import placas
+PM = dict(PLATE=PLATE, CHROME=CHROME, GREY=GREY, BLACK=BLACK, LIGHT=LIGHT, RED=RED)
 def plates(pre, PP, TP, FR):
-    """placa y tapa de la pila (ya giradas como la torre)"""
+    """placa y tapa detalladas (placas.py), giradas como la torre de la Life Fitness (frente hacia el asiento)"""
     global PRE
     PRE = Matrix.Rotation(-math.pi / 2, 4, 'Y')
-    rbox(PP, PLATE, (0, 0, 0), (.27, .03, .17), .005)
-    for dx in (-.09, .09): cyl(PP, CHROME, (dx, .0152, 0), (dx, .0158, 0), .019, 20)
-    rbox(PP, RED, (0, 0, -.0852), (.03, .011, .002), .001)
-    cyl(PP, BLACK, (0, 0, -.087), (0, 0, -.084), .005, 10)
-    rbox(TP, FR, (0, .02, 0), (.27, .04, .17), .006)
-    for dx in (-.09, .09): cyl(TP, CHROME, (dx, .04, 0), (dx, .046, 0), .022, 20)
-    cyl(TP, CHROME, (0, .04, 0), (0, .075, 0), .012, 16)
-    torus(TP, CHROME, (0, .09, 0), .016, .004)
-    rbox(TP, RED, (0, -.15, -.09), (.024, .022, .05), .004)
-    cyl(TP, CHROME, (0, -.15, -.06), (0, -.15, .0), .005, 10)
+    placas.build(rbox, cyl, lambda p, m, c: torus(p, m, c, .016, .004), PM, PP, TP, .27, .03, .17, -1, 4 * .032 + .015, .09)
     PRE = Matrix.Identity(4)
 
 def seat_part(P, FR, red=True):
@@ -295,25 +288,7 @@ def nautilus_tower(P, TX, TZ, TOP):
     wheel(P, (TX + .05, TOP - .16, TZ), .05, .024, ZD)
 
 def nautilus_plates(PP, TP):
-    """placa ancha hacia el frente: etiqueta blanca con número a la derecha, ranura del selector, bujes; tapa con vástago y perno"""
-    rbox(PP, PLATE, (0, 0, 0), (.28, .03, .17), .005)
-    for dx in (-.09, .09):
-        cyl(PP, CHROME, (dx, -.0158, 0), (dx, .0158, 0), .0135, 16)
-        cyl(PP, GREY, (dx, .0152, 0), (dx, .0162, 0), .02, 20)
-    rbox(PP, GREY, (0, 0, .07), (.03, .031, .06), .002)                                # ranura del selector (frente)
-    cyl(PP, BLACK, (0, 0, .0852), (0, 0, .088), .006, 12)                              # agujero del perno
-    rbox(PP, LIGHT, (.1, 0, .0858), (.05, .02, .002), .001)                            # etiqueta con el número
-    for k, w in enumerate((.008, .014)): rbox(PP, BLACK, (.088 + k * .016, 0, .0872), (w, .011, .001), .0003)
-    # tapa: placa gruesa, vástago selector que baja por el centro de la pila, ojo del cable y perno rojo
-    rbox(TP, BLACK, (0, .025, 0), (.28, .05, .17), .006)
-    rbox(TP, GREY, (0, .051, 0), (.2, .003, .1), .001)
-    for dx in (-.09, .09): cyl(TP, CHROME, (dx, .0, 0), (dx, .056, 0), .014, 16)
-    cyl(TP, CHROME, (0, .05, 0), (0, .085, 0), .012, 16)
-    torus(TP, CHROME, (0, .1, 0), .016, .004)
-    cyl(TP, CHROME, (0, 0, 0), (0, -.19, 0), .009, 12)                                  # vástago (baja hasta la placa 13 de 18)
-    for k in range(4): rbox(TP, GREY, (0, -.03 - k * .042, 0), (.016, .006, .016), .001)  # barrenos del vástago
-    cyl(TP, CHROME, (0, -.175, .03), (0, -.175, .1), .005, 10); rbox(TP, RED, (0, -.175, .115), (.03, .028, .03), .006)   # perno rojo
-    cyl(TP, BLACK, (0, -.175, .13), (0, -.175, .16), .012, 16)
+    placas.build(rbox, cyl, lambda p, m, c: torus(p, m, c, .016, .004), PM, PP, TP, .28, .03, .17, 1, 5 * .032 + .015, .09)   # 18 placas, sel 12
 
 nautilus_tower(P, N_TX, N_TZ, N_TOP)
 # base: riel central, travesaño trasero a la torre, pie del frente
@@ -350,13 +325,14 @@ back_part('nvc_respaldo', WHITE, h=.82, w=.33)
 P = 'nvc_palanca'; R = N_R0
 cyl(P, WHITE, (-.035, 0, 0), (.045, 0, 0), .056, 28)                                 # maza del eje
 cyl(P, BLACK, (-.04, 0, 0), (-.036, 0, 0), .045, 28)
-tube(P, WHITE, [(0, .03, 0), (0, -.16, .075), (0, -.42, .06), (0, -R + .04, 0), (0, -R - .03, 0)], .031, .12)   # brazo: sale al frente y baja recto
-cyl(P, WHITE, (0, -R - .03, 0), (0, -R - .045, 0), .036, 24)                           # casquillo arriba del agarre vertical
-grip(P, (0, -R - .045, 0), (0, -R - .2, 0), .023)                                      # agarre cerrado (neutro)
-cyl(P, WHITE, (0, -R, 0), (-.05, -R, 0), .029, 24)                                     # brazo de la T hacia afuera
-cyl(P, WHITE, (-.05, -R, 0), (-.06, -R, 0), .034, 24)
-grip(P, (-.06, -R, 0), (-.175, -R, 0), .023)                                          # agarre abierto (horizontal)
-cyl(P, WHITE, (-.02, -R + .02, 0), (0, -R + .045, 0), .02, 16)                         # cartabón de la T
+# brazo: baja frente al hombro y se abre un poco hacia afuera hasta la T (como en la foto del usuario sentado)
+tube(P, WHITE, [(0, .03, 0), (0, -.16, .07), (-.02, -.46, .06), (-.06, -R + .05, 0), (-.06, -R - .03, 0)], .031, .12)
+cyl(P, WHITE, (-.06, -R - .03, 0), (-.06, -R - .045, 0), .036, 24)                     # casquillo arriba del agarre vertical
+grip(P, (-.06, -R - .045, 0), (-.06, -R - .2, 0), .023)                                # agarre cerrado (neutro), mano en x = -(XL + .06)
+cyl(P, WHITE, (-.06, -R, 0), (-.085, -R, 0), .029, 24)                                 # brazo de la T hacia afuera
+cyl(P, WHITE, (-.085, -R, 0), (-.095, -R, 0), .034, 24)
+grip(P, (-.095, -R, 0), (-.195, -R, 0), .023)                                          # agarre abierto (horizontal), mano en x = -(XL + .145)
+cyl(P, WHITE, (-.075, -R + .02, 0), (-.06, -R + .045, 0), .02, 16)                     # cartabón de la T
 nautilus_plates('nvc_placa', 'nvc_tapa')
 
 # ---------- unir y exportar ----------
