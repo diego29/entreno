@@ -159,27 +159,40 @@ def num(txt, h):
     o.data.materials.clear(); o.data.materials.append(BLACK); o['part'] = 'lfp_n' + txt
 for k in range(N): num(str(10 + 15 * k), .0115)          # 10, 25, 40, 55 …
 num('5', .0145)
-# ---------- torre (solo para ver la pila) ----------
+# ---------- torre Life Fitness (como la de la foto de Diego, vista de frente) ----------
+# Marco en "∩" de frente: dos postes planos y anchos a los lados de la pila (cubren todo el costado, sin hueco: 7 cm de ancho y
+# 21 cm de fondo), con 5 cm de holgura entre la placa y el poste de cada lado; esquina de arriba a la izquierda muy redondeada
+# (izquierda de quien ve la pila = +x) y la derecha casi recta. Placa de instrucciones negra (sin imágenes) arriba, al frente.
 P = 'lfp_torre'
-TOP, ZF, ZB, SX = 1.72, -.17, .17, .165
-T2 = .0375; yT = TOP - T2
-for sd in (-1, 1):
-    x = sd * SX
-    sweep(P, FRAME, [(x, .05, ZB), (x, yT, ZB), (x, yT, ZF), (x, .05, ZF)], T2, .025, .008, XD, fil=[0, .26, .03, 0])
-    ri = .26 - T2 + .012; zi, yi = ZB - T2 + .008, yT - T2 + .008; za = ZF + T2 - .008; yb = TOP - .46
-    corner = [Vector((0, yi, zi - ri)), Vector((0, yi, zi)), Vector((0, yi - ri, zi))]
-    arc = [(1 - s) ** 2 * corner[0] + 2 * (1 - s) * s * corner[1] + s * s * corner[2] for s in [k / 12 for k in range(13)]]
-    slab_zy(P, BLACK, [(za, yb), (za, yi)] + [(v.z, v.y) for v in arc] + [(zi, yb)], .012, x)
-    for zz in (ZF, ZB): rbox(P, RUBBER, (x, .012, zz), (.06, .024, .09), .006)
-rbox(P, FRAME, (0, .12, 0), (2 * SX - .04, .14, ZB - ZF - .06), .01)
+TOP = 1.72
+GAP, TW, TD2 = .05, .035, .105                 # holgura por lado, medio ancho del tubo (x), medio fondo del tubo (z)
+X = W / 2 + GAP + TW                           # centro de cada poste
+yT = TOP - .04
+sweep(P, FRAME, [(X, .05, 0), (X, yT, 0), (-X, yT, 0), (-X, .05, 0)], TW, TD2, .012, ZD, fil=[0, .26, .05, 0])
+for sx in (-1, 1): rbox(P, RUBBER, (sx * X, .012, 0), (.08, .024, 2 * TD2 + .02), .006)
+def slab_xy(part, m, pts, thick, z):
+    bm = bmesh.new(); a = [bm.verts.new((x, y, z - thick / 2)) for (x, y) in pts]; b = [bm.verts.new((x, y, z + thick / 2)) for (x, y) in pts]
+    bm.faces.new(a); bm.faces.new(list(reversed(b))); n = len(pts)
+    for k in range(n): bm.faces.new((a[k], b[k], b[(k + 1) % n], a[(k + 1) % n]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return link(bm, part, m, smooth=False)
+# placa negra de instrucciones: llena el arco de arriba entre los postes (sin imágenes)
+xi = X - TW; yi = yT - .04; R0 = .26 - .04
+cx0, cy0 = X - .26, yT - .26                     # centro del arco de la esquina redondeada
+arc = [(cx0 + R0 * math.cos(a), cy0 + R0 * math.sin(a)) for a in [math.radians(d) for d in range(0, 91, 6)]]
+pts = [(xi, TOP - .36)] + arc + [(-xi, yi), (-xi, TOP - .36)]
+slab_xy(P, BLACK, pts, .01, -TD2 - .004)
+rbox(P, WHITE, (-.06, TOP - .33, -TD2 - .0095), (.16, .012, .001), .0005)   # franja clara del nombre de la máquina
+# base de la pila entre los postes, topes y varillas guía
+rbox(P, FRAME, (0, .12, 0), (2 * xi, .14, 2 * TD2 - .02), .01)
+rbox(P, FRAME, (0, .02, 0), (2 * X + .08, .04, 2 * TD2 + .1), .008)
 for dx in (-RODS, RODS):
-    cyl(P, RUBBER, (dx, .19, 0), (dx, .2, 0), .026, 20); cyl(P, CHROME, (dx, .19, 0), (dx, TOP - .06, 0), .0115, 20)
-rbox(P, FRAME, (0, TOP - .045, 0), (2 * SX, .08, ZB - ZF + .06), .008)
+    cyl(P, RUBBER, (dx, .19, 0), (dx, .2, 0), .026, 20); cyl(P, CHROME, (dx, .19, 0), (dx, yT - .03, 0), .0115, 20)
+# polea de arriba (dentro del travesaño)
 for sx in (-1, 1): rbox(P, FRAME, (sx * .03, TOP - .14, .03), (.01, .14, .14), .004)
 wheel(P, (0, TOP - .16, .045), .045, .024, XD)
-rbox(P, FRAME, (0, .02, 0), (2 * SX + .1, .04, ZB - ZF + .14), .008)
-# soporte de las microcargas (repisa bajo la placa de instrucciones)
-for sx in (-1, 1): rbox(P, FRAME, (sx * .095, TOP - .655, .0), (.03, .02, .14), .004)
+# repisa de las microcargas: sale de cada poste hacia la pila, bajo la placa de instrucciones
+for sx in (-1, 1): rbox(P, FRAME, (sx * (xi - .05), TOP - .655, 0), (.1, .02, .12), .004)
 PARTS = sorted({o.get('part') for o in bpy.data.objects if o.get('part')})
 for part in PARTS:
     for o in bpy.data.objects: o.select_set(False)
