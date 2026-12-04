@@ -1,11 +1,11 @@
 # Pila de placas Life Fitness (fotos de Diego, dic 2026), para todas las máquinas Life Fitness:
-#   placas de 15 lb, grises (un solo gris para placas, tapa y microcargas), 1.9 cm de grueso (lo que mide una placa de acero
-#   de 15 lb de 27 x 17 cm), etiqueta blanca con el número a la derecha del frente, bujes de las varillas y ranura del selector;
+#   placas de 15 lb (la de arriba marca 10: 10, 25, 40 …), grises (un solo gris para placas, tapa y microcargas), rectángulo
+#   largo y angosto de 27 x 15 cm y 2.1 cm de alto, etiqueta blanca con el número a la derecha del frente, bujes de las varillas y ranura del selector;
 #   tapa gris con bujes rojos, vástago cromado con barrenos y ojo del cable; perno rojo aparte (va en la placa elegida);
-#   dos microcargas de 5 lb arriba de la pila, cada una con su "5" y su perilla.
+#   dos microcargas de 5 lb fijas arriba; al usarse se sueltan y caen sobre la tapa de la pila.
 # Coordenadas three: frente de la pila hacia -z (lado del usuario), x a lo ancho, y arriba. Piezas:
 #   lfp_placa (origen al centro) · lfp_tapa (origen en su base; vástago hasta 14 placas) · lfp_perno (origen en la punta, entra en +z)
-#   lfp_micro (una microcarga, origen al centro) · lfp_n15 … lfp_n210, lfp_n5 (números en relieve, origen al centro, frente a -z)
+#   lfp_micro (una microcarga, origen al centro) · lfp_n10 … lfp_n205, lfp_n5 (números en relieve, origen al centro, frente a -z)
 #   lfp_torre (solo para ver la pila: marcos Life Fitness, varillas, base, placa de instrucciones sin imágenes)
 import bpy, bmesh, math, sys, os
 from mathutils import Vector, Matrix
@@ -114,7 +114,7 @@ def tube_curve(part, m, pts, r, fil=.03):
 
 WHITE = mat('etiqueta', (.85, .86, .86), .5, 0.0)
 XD = (1, 0, 0); ZD = (0, 0, 1)
-W, T, D, RODS, N, PIT = .27, .019, .17, .09, 14, .021
+W, T, D, RODS, N, PIT = .27, .021, .15, .09, 14, .023
 # ---------- placa ----------
 P = 'lfp_placa'
 rbox(P, PLATE, (0, 0, 0), (W, T, D), .004)
@@ -157,7 +157,7 @@ def num(txt, h):
     o.matrix_world = Matrix(((-1, 0, 0, 0), (0, 0, 1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))   # se lee de frente (desde -z three)
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     o.data.materials.clear(); o.data.materials.append(BLACK); o['part'] = 'lfp_n' + txt
-for k in range(1, N + 1): num(str(15 * k), .0115)
+for k in range(N): num(str(10 + 15 * k), .0115)          # 10, 25, 40, 55 …
 num('5', .0145)
 # ---------- torre (solo para ver la pila) ----------
 P = 'lfp_torre'
