@@ -2851,7 +2851,7 @@ TSP(['hip-thrust'],{torsoHands:true,spine:p=>({x:9*p,w:[.5,.3,.2],keepChest:'res
    espalda con espalda: JALÓN AL PECHO al frente y REMO BAJO atrás (2 jalones + 2 remos en total).
    Todos los jalones (menos el Nautilus) y todos los remos en polea usan la estación derecha: el crossover se gira o se recorre
    para que la estación quede en el usuario. El jalón reusa asiento, rodillos, brazo, placas, tapa y barra de lat.glb (sin su torre). */
-const MTB={XB:2.27,JZ:.90,SR:-.15,TOP:2.31,WZ:-.47,FZ:-.66,CZ:-.37,PT:1.555};   // v134: PT = polea de la punta del poste del carro
+const MTB={XB:2.27,JZ:.90,SR:-.15,TOP:2.31,WZ:-.47,FZ:-.66,CZ:-.37,PT:1.555,ZJ:.03,PJ:.80};   // v135: torres de lado; ZJ = centro de la torre del jalón, PJ = polea sobre el usuario, PT = polea arriba del poste del frente de la torre del remo
 let MTG=null,MTR=null;
 // multi.glb viene en piezas (bloque, unión, jalón, remo, carro) para enseñar solo la parte de la jaula que usa cada ejercicio
 loadGLB('multi.glb',P=>{const mkB=()=>{const g=new THREE.Group(),o={g};['jalon','remo','carro'].forEach(n=>{const m=P['multi_'+n].clone();m.position.set(0,0,0);m.quaternion.identity();g.add(m);o[n]=m});return o};
@@ -3091,7 +3091,7 @@ const lfHide=arr=>arr.forEach(m=>{if(m)m.visible=false});
    en lugar de la torre que tenía. Solo se gira para que el frente con los números vea al usuario. */
 const LFPARK=LFD.TOP-.47+.0225,LFWHEEL=V(0,LFD.TOP-.16,.045);
 function lfModule(par,key,o){const u=par.userData;if(!u[key]){const g=new THREE.Group();par.add(g);const S={g,o,st:new THREE.Group()};
-    if(LFP){const t=LFP.lfp_torre.clone();t.position.set(0,0,0);t.quaternion.identity();t.scale.set(1,1,1);g.add(t)}g.add(S.st);
+    if(LFP){const t=LFP[o.torre||'lfp_torre'].clone();t.position.set(0,0,0);t.quaternion.identity();t.scale.set(1,1,1);g.add(t)}g.add(S.st);
     u[key]=S;S.mod=1;LFS.push(S);lfBuildM(S)}
   const S=u[key];S.g.position.set(o.x,0,o.z);S.g.rotation.y=o.rot||0;S.g.visible=o.show!==false;return S}
 function lfBuildM(S){const real=S.g;S.g=S.st;S.o.base=.2;S.o.park=LFPARK;lfBuild(S);S.g=real}
@@ -3146,12 +3146,16 @@ function scfAfter(p){if(!SCF.g)return;const c=scfRoll(p),a=scfAng(c),PV=SCF.PV;
 const MTLF={k:'r'};
 const mtPlace0=mtPlace;mtPlace=function(k){MTLF.k=k;mtPlace0(k)};
 const mtLift1=mtLift;
-// v134: sin bloque doble ni marco de arriba: cada ejercicio enseña UNA sola torre Life Fitness (la que usa) y multi.glb se agarra de ella
+// v135: como las Life Fitness de las fotos de Diego, cada ejercicio enseña UNA torre DE LADO (la pila mira al costado, el usuario
+// queda en línea con el canto de la torre). Jalón: torre alta (lfp_torre_j) cuya viga sale hacia el usuario hasta la polea.
+// Remo: torre normal; el poste del frente de la torre es el riel del carro. multi.glb trae solo lo que se agarra de la torre.
 mtLift=function(u){mtLift1(u);if(!MTG)return;lfHide([...MTG.rj.g,...MTG.rr.g,MTG.cab[0],MTG.cab[2]]);if(!LFP)return;
-  const j=MTLF.k==='j',Sj=lfModule(MTG.r,'lfmj',{x:MTB.XB,z:MTB.JZ-.75,rot:Math.PI,max:LFMAX.cross,show:j}),Sr=lfModule(MTG.r,'lfmr',{x:MTB.XB,z:MTB.SR,max:LFMAX.cross,show:!j});
-  [MTG.r.userData.lfj,MTG.r.userData.lfr].forEach(S=>{if(S)S.g.visible=false});lfHide([...MTG.rj.g,...MTG.rr.g]);
-  if(!MTLF.c)MTLF.c=[0,1].map(()=>{const m=mk(CY(.004,1,8),M.bar,EQ.cross);MTG.r.add(m);return m});lfHide([MTG.cab[0],MTG.cab[2]]);
-  [[Sj,MTB.JZ-.75,j,MTB.TOP-.16],[Sr,MTB.SR,!j,LFD.TOP-.16]].forEach(([S,z,act,y],i)=>{const r=lfSet(S,act?u:0);MTLF.c[i].visible=false;if(r&&act){MTLF.c[i].visible=true;between(MTLF.c[i],V(MTB.XB,r,z),V(MTB.XB,y,z))}})};
+  const j=MTLF.k==='j',X=MTB.XB,Sj=lfModule(MTG.r,'lfmj2',{x:X,z:MTB.ZJ,rot:Math.PI/2,max:LFMAX.cross,torre:'lfp_torre_j',show:j}),Sr=lfModule(MTG.r,'lfmr2',{x:X,z:MTB.SR,rot:-Math.PI/2,max:LFMAX.cross,show:!j});
+  if(!MTLF.c)MTLF.c=[0,1,2,3].map(()=>{const m=mk(CY(.004,1,8),M.bar,EQ.cross);MTG.r.add(m);return m});
+  const rj=lfSet(Sj,j?u:0),rr=lfSet(Sr,j?0:u);MTLF.c.forEach(m=>m.visible=false);
+  const seg=(i,a,b)=>{MTLF.c[i].visible=true;between(MTLF.c[i],a,b)};
+  if(j&&rj){const yw=MTB.TOP-.16;seg(0,V(X,rj,MTB.ZJ),V(X,yw,MTB.ZJ));seg(1,V(X,yw+.045,MTB.ZJ),V(X,yw+.045,MTB.PJ))}
+  if(!j&&rr){const yw=LFD.TOP-.16;seg(2,V(X,rr,MTB.SR),V(X,yw,MTB.SR));seg(3,V(X,yw+.045,MTB.SR),V(X,yw+.045,MTB.WZ))}};
 // extensión de cuádriceps y prensa horizontal: la torre armada en el visor se cambia por la pila Life Fitness tal cual
 let TWOLD=[];
 upgradeTowers=function(){TWOLD.forEach(g=>{if(g.parent)g.parent.remove(g)});for(let i=LFS.length-1;i>=0;i--)if(LFS[i].tw)LFS.splice(i,1);upgradeTowers_orig();TWOLD=TWA.map(a=>a.T.g);if(!LFP)return;

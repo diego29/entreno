@@ -118,7 +118,7 @@ def tube_curve(part, m, pts, r, fil=.03):
 # ======================= MEDIDAS =======================
 TOP = 2.31                     # altura de la viga del jalón
 LFT = 1.72                     # alto de la torre Life Fitness (lfp_torre)
-LFX = .22                      # centro de los postes de la torre (± x desde su centro)
+LFX = .22                      # centro de los postes de la torre (± desde su centro, a lo largo de z porque va de lado)
 LFD = .105                     # medio fondo de los postes de la torre
 LFB = .155                     # medio fondo de la base de la torre
 XB = 2.27                      # centro de la torre
@@ -133,21 +133,20 @@ BZ0, BZ1, BY = -.92, -2.15, .46   # banco: punta, cola y altura de la cara de ar
 XD = (1, 0, 0); ZD = (0, 0, 1)
 
 # ======================= JALÓN =======================
+# Torre de jalón Life Fitness (lfp_torre_j, la pone el visor) DE LADO: centro en z = ZJ, frente de la pila hacia el costado; la viga
+# de la torre sale hacia el usuario y termina sobre él en PJ. Aquí solo: caja de polea al final de la viga, pata trasera en "A",
+# riel al piso desde la base de la torre, poste del asiento y poste de rodillos.
 P = 'multi_jalon'
-# columna sobre el travesaño de la torre (el cable sube por dentro) con placa de unión abajo y tapa arriba
-rbox(P, FRAME, (XB, LFT + .006, SJ), (.16, .014, .16), .004)
-sweep(P, FRAME, [(XB, LFT + .01, SJ), (XB, TOP - .01, SJ)], .05, .05, .01, XD)
-rbox(P, GREY, (XB, TOP - .004, SJ), (.11, .01, .11), .003)
-# viga sobre el usuario y tirante diagonal
-sweep(P, FRAME, [(XB, TOP - .055, SJ + .05), (XB, TOP - .055, PJ + .07)], .05, .05, .01, XD)
-rbox(P, GREY, (XB, TOP - .055, PJ + .072), (.1, .1, .008), .003)
-sweep(P, FRAME, [(XB, 1.95, SJ + .05), (XB, TOP - .1, SJ + .33)], .022, .022, .006, XD)
+ZJ = .03
 for sx in (-1, 1): rbox(P, BLACK, (XB + sx * .03, PY + .07, PJ), (.01, .17, .16), .004)
 rbox(P, BLACK, (XB, PY + .135, PJ), (.07, .03, .16), .004)
 wheel(P, (XB, PY + .045, PJ), .05, .024, XD)
-# riel al piso desde la base de la torre, pie de apoyo, poste del asiento y poste de rodillos
-rbox(P, FRAME, (XB, .04, SJ + LFB + .02), (.14, .08, .04), .006)
-sweep(P, FRAME, [(XB, .04, SJ + LFB + .02), (XB, .04, JZ + .34)], .04, .045, .01, XD)
+zb = ZJ - LFX - .035                                       # cara de atrás del poste trasero
+rbox(P, FRAME, (XB, .62, zb - .008), (.12, .12, .016), .004)
+sweep(P, FRAME, [(XB, .62, zb - .01), (XB, .05, zb - .42)], .03, .04, .008, XD)
+rbox(P, FRAME, (XB, .03, zb - .42), (.24, .03, .1), .006); rbox(P, RUBBER, (XB, .008, zb - .42), (.22, .016, .09), .004)
+rbox(P, FRAME, (XB, .04, ZJ + LFB + .02), (.14, .08, .04), .006)
+sweep(P, FRAME, [(XB, .04, ZJ + LFB + .02), (XB, .04, JZ + .34)], .04, .045, .01, XD)
 sweep(P, FRAME, [(XB - .3, .035, JZ + .34), (XB + .3, .035, JZ + .34)], .035, .04, .01, ZD)
 for sx in (-1, 1): rbox(P, RUBBER, (XB + sx * .31, .012, JZ + .34), (.07, .024, .09), .006)
 sweep(P, FRAME, [(XB, .07, JZ - .02), (XB, .40, JZ - .02)], .045, .045, .01, XD)
@@ -159,27 +158,22 @@ rbox(P, FRAME, (XB, .09, ZP), (.2, .05, .1), .006)
 for k in range(10): cyl(P, BLACK, (XB, .42 + k * .05, ZP + .029), (XB, .42 + k * .05, ZP + .032), .006, 12)
 
 # ======================= REMO =======================
+# Torre Life Fitness normal DE LADO (como la foto de Diego): centro en z = SR, esquina redonda atrás; el poste del frente de la
+# torre (z = CZ) es el riel del carro. Arriba, en la cara del frente de ese poste, la polea por donde baja el cable al carro.
 P = 'multi_remo'
-zf = SR - LFD                                  # cara del frente de los postes de la torre
-# poste vertical del carro con barrenos
-sweep(P, FRAME, [(XB, .06, CZ), (XB, PT - .07, CZ)], .03, .03, .008, XD)
-rbox(P, FRAME, (XB, .03, CZ), (.13, .02, .13), .004); rbox(P, RUBBER, (XB, .008, CZ), (.11, .016, .11), .004)
-for k in range(24): cyl(P, BLACK, (XB, .35 + k * .045, CZ - .029), (XB, .35 + k * .045, CZ - .032), .006, 12)
-# amarres a los dos postes de la torre (abajo y a media altura): "U" que abraza la pila sin tocar las placas
-for yy in (.1, 1.2):
-    for sx in (-1, 1):
-        rbox(P, FRAME, (XB + sx * LFX, yy, zf - .006), (.09, .09, .012), .003)
-        sweep(P, FRAME, [(XB + sx * LFX, yy, zf - .01), (XB + sx * LFX, yy, CZ)], .025, .025, .006, XD)
-    sweep(P, FRAME, [(XB - LFX, yy, CZ), (XB + LFX, yy, CZ)], .025, .025, .006, ZD)
-# brazo de arriba: sale de la placa negra de la torre y llega a la polea de la punta del poste (el cable va por dentro)
-rbox(P, FRAME, (XB, PT + .05, SR - LFD - .012), (.1, .1, .012), .003)
-sweep(P, FRAME, [(XB, PT + .05, SR - LFD - .015), (XB, PT + .05, CZ + .045)], .03, .03, .008, XD)
-for sx in (-1, 1): rbox(P, FRAME, (XB + sx * .032, PT, CZ), (.01, .18, .15), .004)
-rbox(P, FRAME, (XB, PT - .075, CZ), (.074, .02, .08), .004)
-wheel(P, (XB, PT, CZ), .05, .024, XD)
+zf = CZ - .035                                             # cara del frente del poste delantero de la torre
+rbox(P, FRAME, (XB, PT + .01, zf - .006), (.12, .2, .012), .003)
+for sx in (-1, 1): rbox(P, FRAME, (XB + sx * .032, PT, (zf + WZ) / 2 - .01), (.01, .14, zf - WZ + .07), .004)
+wheel(P, (XB, PT, WZ), .05, .024, XD)
+rbox(P, BLACK, (XB, PT + .05, zf - .002), (.04, .02, .006), .002)     # ojo por donde sale el cable del poste
+for k in range(24): cyl(P, BLACK, (XB, .35 + k * .045, zf - .001), (XB, .35 + k * .045, zf - .004), .006, 12)   # barrenos del carro
+zb = SR + LFX + .035                                       # cara de atrás del poste trasero: pata en "A"
+rbox(P, FRAME, (XB, .62, zb + .008), (.12, .12, .016), .004)
+sweep(P, FRAME, [(XB, .62, zb + .01), (XB, .05, zb + .42)], .03, .04, .008, XD)
+rbox(P, FRAME, (XB, .03, zb + .42), (.24, .03, .1), .006); rbox(P, RUBBER, (XB, .008, zb + .42), (.22, .016, .09), .004)
 # riel largo al piso desde la base de la torre bajo el apoyo de pies y el banco
-rbox(P, FRAME, (XB, .04, SR - LFB - .02), (.14, .08, .04), .006)
-sweep(P, FRAME, [(XB, .04, SR - LFB - .02), (XB, .04, BZ1 - .05)], .045, .045, .01, XD)
+rbox(P, FRAME, (XB, .04, SR - .26 - .02), (.14, .08, .04), .006)
+sweep(P, FRAME, [(XB, .04, SR - .26 - .02), (XB, .04, BZ1 - .05)], .045, .045, .01, XD)
 sweep(P, FRAME, [(XB - .3, .035, BZ1 - .05), (XB + .3, .035, BZ1 - .05)], .035, .04, .01, ZD)
 for sx in (-1, 1): rbox(P, RUBBER, (XB + sx * .31, .012, BZ1 - .05), (.07, .024, .09), .006)
 # apoyo de pies: dos pisaderas antiderrapantes inclinadas (hueco al centro para el cable)
@@ -207,12 +201,14 @@ sweep(P, FRAME, [(XB, .08, BZ1 + .3), (XB, BY - .13, BZ1 + .12)], .035, .035, .0
 for zz in (BZ0 - .12, BZ1 + .3): rbox(P, FRAME, (XB, .07, zz), (.12, .02, .12), .004)
 
 # ======================= CARRO (origen = centro de la polea) =======================
+# abraza el poste delantero de la torre (21 cm de ancho en x, 7 cm en z); la polea va al frente
 P = 'multi_carro'
-dz = CZ - WZ                                                         # del centro de la polea al poste
-rbox(P, GREY, (0, .05, dz), (.1, .16, .1), .008)                     # manga sobre el poste
-for sx in (-1, 1): rbox(P, BLACK, (sx * .032, .02, dz / 2), (.01, .14, dz + .1), .004)   # cachetes
+dz = CZ - WZ; ff = dz - .035                                         # cara del frente del poste
+rbox(P, GREY, (0, .05, ff - .012), (.25, .2, .024), .006)            # placa al frente del poste
+for sx in (-1, 1): rbox(P, GREY, (sx * .118, .05, dz), (.024, .2, .1), .006)   # orejas a los lados del poste
+for sx in (-1, 1): rbox(P, BLACK, (sx * .032, .02, ff / 2 - .01), (.01, .14, ff + .06), .004)   # cachetes de la polea
 wheel(P, (0, 0, 0), .05, .024, XD)
-cyl(P, CHROME, (.05, .08, dz), (.075, .08, dz), .006, 12); cyl(P, RED, (.075, .08, dz), (.105, .08, dz), .018, 24)   # perno con perilla roja
+cyl(P, CHROME, (.13, .08, dz), (.15, .08, dz), .006, 12); cyl(P, RED, (.15, .08, dz), (.18, .08, dz), .018, 24)   # perno con perilla roja
 
 # ---------- unir y exportar ----------
 PARTS = ('multi_jalon', 'multi_remo', 'multi_carro')
