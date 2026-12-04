@@ -140,7 +140,7 @@ XB = .315                                # placas laterales del cojín con las c
 XC = -.43                                # leva (lado derecho del usuario, junto a la torre)
 RB, LH = .28, .20                        # perno de los manerales en el yugo y largo de los manerales
 TX, TZ = -.60, .15                       # torre Life Fitness a la derecha del usuario (la pone el visor)
-ZC, ZF = .32, .95                        # poste central (entre las piernas) y travesaño del frente
+ZC, ZF, ZL = .32, .66, .33               # poste central (entre las piernas), travesaño del frente (más corto) y arranque de la pata bajo el bastidor
 P = 'prf_marco'
 # ---------- base: riel del lado de la torre con esquina redonda y travesaño del frente hasta el centro (como tu foto) ----------
 sweep(P, FRAME, [(TX, .035, TZ + .2), (TX, .035, ZF), (.07, .035, ZF)], .045, .04, .01, YD, fil=[0, .16, 0])
@@ -152,15 +152,20 @@ def under(z):
     """punto de la cara de abajo del bastidor del cojín a la profundidad z"""
     s = (z - (PS.z - NP.z * (TP + .03))) / TU.z
     return PS + TU * s - NP * (TP + .03)
-UC = under(ZC); UF = under(ZC + .1); YR = .15            # YR: altura del travesaño bajo que une el poste con la pata
-F0, F1 = V(0, .05, ZF - .03), V(0, UF.y - .01, UF.z + .01)    # pata del frente: del travesaño del frente al bastidor
-ZR = F0.z + (F1.z - F0.z) * (YR - F0.y) / (F1.y - F0.y)       # donde la pata pasa a la altura del travesaño bajo
+UC = under(ZC); YR = .15                                   # YR: altura del travesaño bajo que une el poste con la pata
+# pata del frente: arco corto (como la línea naranja de Diego) que sale de abajo del bastidor y baja en curva al travesaño del frente
+FT = under(ZL) + NP * .012                                # arriba: metida en el bastidor (ya no flota)
+FC, FB = V(0, .36, ZL + .07), V(0, .04, ZF - .02)            # control de la curva y pie
+def arc(t): return FT * (1 - t) ** 2 + FC * 2 * (1 - t) * t + FB * t * t
+LEG = [arc(k / 16) for k in range(17)]
+sweep(P, FRAME, [(p.x, p.y, p.z) for p in LEG], .04, .045, .01, XD)
+rbox(P, FRAME, (0, FT.y + .005, FT.z), (.1, .012, .09), .003)                     # placa donde la pata se atornilla al bastidor
+ZR = next(p.z for p in LEG if p.y <= YR)                     # donde la pata pasa a la altura del travesaño bajo
 sweep(P, FRAME, [(0, .03, ZC), (0, .60, ZC)], .04, .045, .01, XD)               # poste del asiento: del piso a la altura del asiento (como lo marcó Diego), no llega al cojín
 rbox(P, BLACK, (0, .603, ZC), (.08, .01, .09), .003)                              # tapón de arriba
 rbox(P, FRAME, (0, .004, ZC), (.12, .008, .12), .002)                             # placa de anclaje al piso
 for k in range(9): cyl(P, BLACK, (-.042, .3 + k * .035, ZC), (-.046, .3 + k * .035, ZC), .006, 12)   # barrenos del asiento
-sweep(P, FRAME, [(0, F0.y, F0.z), (0, F1.y, F1.z)], .04, .045, .01, XD)
-sweep(P, FRAME, [(0, YR, ZC - .045), (0, YR, ZR)], .035, .04, .01, XD)            # travesaño bajo: del pie del poste a la pata
+sweep(P, FRAME, [(0, YR, ZC + .02), (0, YR, ZR + .01)], .035, .04, .01, XD)       # travesaño bajo: del poste a la pata (entra en los dos)
 # ---------- bastidor bajo el cojín y placas laterales con las chumaceras del eje ----------
 c = PS + TU * ((S0 + S1) / 2) - NP * (TP + .015)
 obox(P, FRAME, c, (.44, .03, S1 - S0 - .02), RP, .006)
@@ -183,6 +188,14 @@ sweep(P, FRAME, [(XC - .04, PV.y - .12, PV.z), (XC - .04, .07, PV.z), (TX + .03,
 c = PS + TU * ((S0 + S1) / 2) - NP * (TP / 2)
 obox(P, UPH, c, (.62, TP, S1 - S0), RP, .045)
 obox(P, GREY, c - NP * (TP / 2 + .004), (.54, .01, S1 - S0 - .05), RP, .003)
+# ---------- cojín de pecho vertical: con el de brazos forma una "V" invertida (el pecho se recarga aquí) ----------
+TOP = PS + TU * S1                                         # orilla de arriba del cojín de brazos (lado del usuario)
+ZP, HP, TPC, WP = TOP.z - .09, .24, .07, .40               # cara del pecho, alto, grueso y ancho
+YP = TOP.y - .005                                          # arriba: se junta con la orilla del cojín de brazos
+rbox(P, UPH, (0, YP - HP / 2, ZP + TPC / 2), (WP, HP, TPC), .03)
+rbox(P, GREY, (0, YP - HP / 2, ZP + TPC + .006), (WP - .05, HP - .04, .012), .003)    # tabla del respaldo
+YK = YP - HP + .05; ZK = next(p.z for p in LEG if p.y <= YK)
+sweep(P, FRAME, [(0, YK, ZP + TPC + .01), (0, YK, ZK)], .05, .03, .006, YD)        # escuadra: del respaldo del cojín de pecho a la pata
 # ---------- poleas del cable: pie de la torre, bajo la leva y esquina ----------
 BX = TX - .09
 wheel(P, (BX, .1, TZ), .04, .02, ZD)
