@@ -113,9 +113,13 @@ function buildModel(obj,height,only){   // only: músculos a pintar en este ejer
   const root=obj;G.add(root);
   const meshes=[];root.traverse(o=>{if(o.isMesh){meshes.push(o);o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false}});
   root.updateMatrixWorld(true);
-  const bx=new THREE.Box3();meshes.forEach(m=>bx.expandByObject(m));
+  // v136: la caja se mide con la malla ya deformada por los huesos (pose de reposo), no con la geometría de amarre: en los cuerpos
+  // de Blender las dos no coinciden y los pies quedaban 4-5 cm arriba del piso o de la máquina en todos los ejercicios
+  const skinBox=()=>{const bx=new THREE.Box3(),v=new THREE.Vector3();meshes.forEach(m=>{if(!m.isSkinnedMesh){bx.expandByObject(m);return}
+    m.skeleton.update();const pos=m.geometry.attributes.position;for(let i=0;i<pos.count;i++){v.fromBufferAttribute(pos,i);m.boneTransform(i,v);bx.expandByPoint(v.applyMatrix4(m.matrixWorld))}});return bx};
+  const bx=skinBox();
   root.scale.multiplyScalar(height/(bx.max.y-bx.min.y));root.updateMatrixWorld(true);
-  const b2=new THREE.Box3();meshes.forEach(m=>b2.expandByObject(m));
+  const b2=skinBox();
   root.position.y-=b2.min.y;root.position.x-=(b2.min.x+b2.max.x)/2;root.position.z-=(b2.min.z+b2.max.z)/2;root.updateMatrixWorld(true);
   const bones={};root.traverse(o=>{if(o.isBone&&!bones[nameOf(o)])bones[nameOf(o)]=o});   // el FBX duplica cada hueso por malla: el primero es el que mueve la jerarquía
   const need=['Hips','RightArm','RightForeArm','RightHand','LeftArm','LeftForeArm','LeftHand','RightUpLeg','RightLeg','RightFoot','RightToeBase','LeftUpLeg','LeftLeg','LeftFoot','LeftToeBase','RightHandMiddle1','LeftHandMiddle1'];
@@ -127,7 +131,7 @@ function buildModel(obj,height,only){   // only: músculos a pintar en este ejer
   const chain={};
   SIDES.forEach(([s])=>{
     chain[s+'Arm']=dirTo(s+'Arm',s+'ForeArm');chain[s+'ForeArm']=dirTo(s+'ForeArm',s+'Hand');chain[s+'Hand']=dirTo(s+'Hand',s+'HandMiddle1');
-    FINGERS.forEach(f=>{for(let k=1;k<=3;k++){const d=dirTo(s+'Hand'+f+k,s+'Hand'+f+(k+1));if(d)chain[s+'Hand'+f+k]=d}});
+    [...FINGERS,'Thumb'].forEach(f=>{for(let k=1;k<=3;k++){const d=dirTo(s+'Hand'+f+k,s+'Hand'+f+(k+1))||(k>1&&rest[s+'Hand'+f+k]?dirTo(s+'Hand'+f+(k-1),s+'Hand'+f+k):null);if(d)chain[s+'Hand'+f+k]=d}});   // v129: también la última falange y el pulgar
     chain[s+'UpLeg']=dirTo(s+'UpLeg',s+'Leg');chain[s+'Leg']=dirTo(s+'Leg',s+'Foot');chain[s+'Foot']=dirTo(s+'Foot',s+'ToeBase');
   });
   const len=(a,b)=>rest[a].p.distanceTo(rest[b].p);
@@ -282,19 +286,83 @@ function ik(S,T,L1,L2,pole,maxFlex){const d=T.clone().sub(S);let dist=d.length()
 const toLocalP=p=>p.clone().sub(G.position).applyQuaternion(Ginv),toLocalD=d=>d.clone().applyQuaternion(Ginv);
 const FRONT=V(0,0,1),UPB=V(0,1,0),PALM0=V(0,-1,0);
 
-function poseArm(s,sd,T,pole,axis,ext,curl,palmWant){
+/* v130: radio del agarre (m): puños de hule de máquina .023, barra del jalón .021, barra olímpica/Z .0145, mancuerna .016, poleas .017 */
+let HSQ=0;const GRIP_PT={},GRIP_AX={},GRIP_R={};let GRIPC=null;
+/* v130: puños reales de las máquinas hechas con cilindros (pec fly, Hammer, tríceps, fondos, predicador, remo T…): cilindros oscuros o grises
+   visibles de 1.7–3.2 cm de radio y 7–40 cm de largo. La mano toma el más cercano (a menos de 7 cm) y se acomoda a su centro y eje. */
+function gripCands(){if(GRIPC)return GRIPC;GRIPC=[];Object.values(EQ).forEach(g=>{if(!g.visible)return;g.traverse(m=>{
+    if(!m.isMesh||!m.geometry||m.geometry.type!=='CylinderGeometry')return;const q=m.geometry.parameters,c=m.material&&m.material.color;
+    if(!c||c.r+c.g+c.b>1.5)return;const rr=q.radiusTop*Math.abs(m.scale.x),hh=q.height*Math.abs(m.scale.y);if(rr<.017||rr>.032||hh<.07||hh>.4)return;
+    let o=m,vis=true;while(o){if(!o.visible){vis=false;break}o=o.parent}if(vis)GRIPC.push(m)})});return GRIPC}
+function snapGrip(s,c){const L=gripCands();if(!L.length)return;let best=null,bd=.07;
+  L.forEach(m=>{if(!m.geometry||!m.geometry.parameters)return;m.updateMatrixWorld(true);const h=m.geometry.parameters.height*Math.abs(m.scale.y),a=toLocalD(V(0,1,0).applyQuaternion(m.getWorldQuaternion(new THREE.Quaternion()))).normalize(),
+    o=toLocalP(m.getWorldPosition(V())),t=Math.max(-h/2+.045,Math.min(h/2-.045,c.clone().sub(o).dot(a))),pt=o.clone().addScaledVector(a,t),d=pt.distanceTo(c);
+    if(d<bd){bd=d;best={pt,a,r:m.geometry.parameters.radiusTop*Math.abs(m.scale.x)}}});
+  if(best){GRIP_PT[s]=best.pt;GRIP_AX[s]=best.a;GRIP_R[s]=best.r}}
+function gripR(){if(ex.gripR)return ex.gripR;return{machine:.023,lat:.021,barbell:.0145,ez:.0145,fbar:.0145,dumbbell:.016,cross:.017}[ex.equip]||.018}
+function poseArm(s,sd,T,pole,axis,ext,curl,palmWant,_pass2){
   const R=C.rest,S=R[s+'Arm'].p,res=ik(S,T,C.L.arm,C.L.fore,pole),E=res.E,W=res.T;
   const up=E.clone().sub(S).normalize(),fo=W.clone().sub(E).normalize();
-  const palm=palmWant?palmWant.clone().addScaledVector(fo,-palmWant.dot(fo)).normalize():axis.clone().normalize().cross(fo).normalize();      // palma pedida o eje del agarre × antebrazo
+  let palm=palmWant?palmWant.clone().addScaledVector(fo,-palmWant.dot(fo)).normalize():axis.clone().normalize().cross(fo).normalize();      // palma pedida o eje del agarre × antebrazo
+  if(_pass2&&GRIP_AX[s]){const pa=GRIP_AX[s].clone().cross(fo);if(pa.lengthSq()>1e-4){pa.normalize();if(pa.dot(palm)<0)pa.negate();palm=pa}}   // v130: palma según el eje REAL del puño
   aim(s+'Arm',up,FRONT,fo.clone().addScaledVector(up,-fo.dot(up)));
   aim(s+'ForeArm',fo,PALM0,palm);
   const extQ=new THREE.Quaternion().setFromAxisAngle(fo.clone().cross(palm).normalize(),-ext*D2R); // dorso de la mano hacia atrás
   const hd=fo.clone().applyQuaternion(extQ),hp=palm.clone().applyQuaternion(extQ);
   aim(s+'Hand',hd,PALM0,hp);
   const ax=hd.clone().cross(hp).normalize();
-  FINGERS.forEach(f=>{let acc=0;curl.forEach((c,k)=>{acc+=c;const q=new THREE.Quaternion().setFromAxisAngle(ax,acc*D2R);
-    aim(s+'Hand'+f+(k+1),hd.clone().applyQuaternion(q),PALM0,hp.clone().applyQuaternion(q))})});
-  return{W,hd,hp,across:ax}
+  /* v130: el tubo va en la PALMA (antes de los nudillos), no debajo de ellos: el centro del agarre queda a gD de la muñeca
+     (nudillos − radio − 6 mm) y a po del eje de la mano. Para no mover el equipo, la mano se recorre y el brazo se vuelve a
+     resolver (segunda pasada) dejando el agarre donde siempre estuvo: W + hd·.085 + hp·.03. */
+  const rG=(_pass2&&GRIP_R[s])||gripR(),po=.016+rG,grab=curl.length===3&&curl[0]+curl[1]+curl[2]>=100&&!ex.noContact&&C.bones[s+'HandIndex1'];
+  if(!C.kd)C.kd={};if(C.kd[s]==null&&C.bones[s+'HandIndex1']){const h=R[s+'Hand'].p;C.kd[s]=(R[s+'HandIndex1'].p.distanceTo(h)+R[s+'HandMiddle1'].p.distanceTo(h))/2}
+  const gD=grab?Math.min(.085,(C.kd[s]||.095)-rG-.006):.085;
+  // agarre fijo (palanca de máquina): GRIP_PT[s] es el centro real del puño; la muñeca se resuelve para que la palma quede sobre él
+  const n2=_pass2||0;
+  if(grab&&!n2&&!GRIP_PT[s])snapGrip(s,W.clone().addScaledVector(hd,.085).addScaledVector(hp,.03));
+  if(grab&&n2<3){const Gp=GRIP_PT[s]||(n2?null:W.clone().addScaledVector(hd,.085).addScaledVector(hp,.03));
+    if(Gp){if(!n2&&!GRIP_PT[s])GRIP_PT[s]=Gp;return poseArm(s,sd,Gp.clone().addScaledVector(hd,-gD).addScaledVector(hp,-po),pole,axis,ext,curl,palmWant,n2+1)}}
+  if(n2){GRIP_PT[s]=null;GRIP_AX[s]=null;GRIP_R[s]=null}
+  /* v129: mano más natural. Antes los 4 dedos se doblaban igual, juntos, sin la última falange y con el pulgar tieso en pose T.
+     Ahora: el meñique se cierra más que el índice, los dedos se abren un poco en abanico (menos al apretar), la última falange
+     se dobla y el pulgar rodea el agarre del lado del índice. */
+  if(!C.idx){C.idx={};SIDES.forEach(([q])=>{const h0=C.chain[q+'Hand'],a0=h0.clone().cross(PALM0),R0=C.rest;
+    C.idx[q]=R0[q+'HandIndex1']&&R0[q+'HandPinky1']?Math.sign(R0[q+'HandIndex1'].p.clone().sub(R0[q+'HandPinky1'].p).dot(a0))||1:1})}
+  const g=Math.max(0,Math.min(1,(curl[0]+curl[1]+curl[2])/200)),sg=C.idx[s],idx=ax.clone().multiplyScalar(sg);
+  const FSP={Index:[.9,7],Middle:[1,1.5],Ring:[1.06,-3.5],Pinky:[1.14,-8.5]};
+  /* v130: dedos que cierran HASTA TOCAR el agarre. El agarre es un cilindro de radio rG (grosor real del tubo/puño) que pasa a
+     .085 m de la muñeca y a po = palma + rG del eje de la mano: la palma queda apoyada encima, sin meterse. Cada dedo se dobla
+     (misma forma de curl del ejercicio) hasta que su falange media o la punta tocan la superficie, y ahí se detiene: en un tubo
+     delgado cierra más, en uno grueso menos, y ya no atraviesa. Al empujar (fase concéntrica) aprieta un poco más. */
+  let Gc=null,FL=null,HBw=null;
+  if(grab){HBw=C.bones[s+'Hand'];HBw.updateMatrixWorld(true);Gc=W.clone().addScaledVector(hd,gD).addScaledVector(hp,po);
+    if(!C.fl)C.fl={};if(!C.fl[s]){C.fl[s]={};FINGERS.forEach(f=>{const r=n=>C.rest[s+'Hand'+f+n].p,L1=r(1).distanceTo(r(2)),L2=r(2).distanceTo(r(3));C.fl[s][f]=[L1,L2,L2*.82]})}FL=C.fl[s]}
+  const RF=.0085,dAx=p=>{const v=p.clone().sub(Gc);return v.addScaledVector(ax,-v.dot(ax)).length()};
+  FINGERS.forEach(f=>{const[m,spr]=FSP[f],sq=new THREE.Quaternion().setFromAxisAngle(hp,-sg*spr*(1-.55*g)*D2R),h0=hd.clone().applyQuaternion(sq),a0=ax.clone().applyQuaternion(sq);
+    // ángulo de cada articulación: sin agarre, la forma de curl del ejercicio; con agarre, se cierra UNA POR UNA hasta tocar
+    // (la primera falange baja hasta el tubo, la segunda lo rodea, la punta se acomoda), como un puño real alrededor del agarre
+    const ang=curl.map((c,k)=>c*m*(k===2?.8:1)*(1+.18*g));
+    if(grab){const K=toLocalP(C.bones[s+'Hand'+f+'1'].getWorldPosition(V())),L=FL[f],MX=[96*m,108,82],lim=rG+RF;
+      const hit=(A,km)=>{let acc=0,p=K.clone();for(let k=0;k<=km;k++){acc+=A[k];const q=p;p=p.clone().addScaledVector(h0.clone().applyAxisAngle(a0,acc*D2R),L[k]);
+        for(const u of [.35,.7,1])if(dAx(q.clone().lerp(p,u))<lim)return true}return false};
+      const A=[0,0,0];
+      for(let k=0;k<3;k++){let lo=0,hi=-1;for(let a=4;a<=MX[k];a+=4){A[k]=a;if(hit(A,k)){hi=a;break}lo=a}
+        if(hi>0)for(let i=0;i<5;i++){const md=(lo+hi)/2;A[k]=md;if(hit(A,k))hi=md;else lo=md}
+        A[k]=hi>0&&hi<=4?ang[k]:lo}                                                                   // ya metido desde el inicio: curva normal
+      for(let k=0;k<3;k++)ang[k]=A[k]}
+    let acc=0;curl.forEach((c,k)=>{acc+=ang[k];const q=new THREE.Quaternion().setFromAxisAngle(a0,acc*D2R);
+      aim(s+'Hand'+f+(k+1),h0.clone().applyQuaternion(q),PALM0,hp.clone().applyQuaternion(q))})});
+  // pulgar: relajado apunta hacia adelante y al lado del índice; al agarrar rodea el tubo por debajo (hacia la palma) y la punta regresa hacia los dedos
+  const t1=hd.clone().multiplyScalar(.55-.35*g).addScaledVector(idx,.75).addScaledVector(hp,.15+.45*g).normalize(),
+    t2=hd.clone().multiplyScalar(.45-.65*g).addScaledVector(idx,.6-.25*g).addScaledVector(hp,.15+.9*g).normalize(),
+    t3=hd.clone().multiplyScalar(.4-1.05*g).addScaledVector(idx,.45-.4*g).addScaledVector(hp,.1+.8*g).normalize();
+  // al agarrar, el pulgar se cierra hacia la falange media del índice (se opone a los dedos alrededor del tubo)
+  const HB=C.bones[s+'Hand'];if(g>.4&&C.bones[s+'HandIndex2']&&C.bones[s+'HandThumb1']){HB.updateMatrixWorld(true);
+    const wp=n=>toLocalP(C.bones[n].getWorldPosition(V())),P1=wp(s+'HandThumb1'),T=wp(s+'HandIndex2').lerp(wp(s+'HandMiddle2'),.25).addScaledVector(hd,-.012),
+      dT=T.clone().sub(P1).normalize(),k=Math.min(1,(g-.4)/.4);
+    t1.lerp(dT.clone().addScaledVector(hd,-.25).normalize(),k).normalize();t2.lerp(dT,k).normalize();t3.lerp(dT.clone().addScaledVector(hp,.35).normalize(),k).normalize()}
+  aim(s+'HandThumb1',t1,PALM0,hp);aim(s+'HandThumb2',t2,PALM0,hp);aim(s+'HandThumb3',t3,PALM0,hp);
+  return{W,hd,hp,across:ax,po:grab?po:.03,gD}
 }
 function poseLeg(s,ankleW,poleW,fwdW,floor,upW){
   const R=C.rest,H=R[s+'UpLeg'].p;ankleW=ankleW.clone();if(floor!=='abs')ankleW.y=R[s+'Foot'].p.y+.003+(floor||0);const T=toLocalP(ankleW),pole=toLocalD(poleW),fwd=toLocalD(fwdW).normalize(),upL=toLocalD(upW||UPV);
@@ -427,7 +495,17 @@ const EX={
     body:{rx:-10,seat:.48},
     leg:sd=>({ankle:V(sd*.17,0,.52),pole:V(0,.6,1),fwd:V(0,0,1)}),
     arm:{gripB:.27,gripT:.27,dyB:-.08,dyT:-.08,chest:.06,pole:sd=>V(sd*.8,-.2,-.55),ext:12,curl:[40,70,50],axis:sd=>V(1,0,0)},
-    cam:{t:V(.15,.95,.05),yaw:-1.0,pitch:.2,dist:4.2}},
+    cam:{t:V(-.15,.95,0),yaw:.95,pitch:.2,dist:4.4}},
+  'press-pecho-nautilus':{nombre:'Press de pecho en máquina Nautilus con agarre abierto',equip:'machine',grupo:'Pecho',musc:{pec:1},show:['machine'],mq:'nvc',hx:.145,
+    body:{rx:-10,seat:.48},
+    leg:sd=>({ankle:V(sd*.17,0,.52),pole:V(0,.6,1),fwd:V(0,0,1)}),
+    arm:{gripB:.27,gripT:.27,dyB:-.08,dyT:-.08,chest:.06,pole:sd=>V(sd*.8,-.2,-.55),ext:12,curl:[40,70,50],axis:sd=>V(1,0,0)},
+    cam:{t:V(-.15,1.08,0),yaw:.95,pitch:.2,dist:4.7}},
+  'press-pecho-nautilus-cerrado':{nombre:'Press de pecho en máquina Nautilus con agarre cerrado',equip:'machine',grupo:'Pecho',musc:{pec:1},show:['machine'],mq:'nvc',hx:.06,hd:.1,
+    body:{rx:-10,seat:.48},
+    leg:sd=>({ankle:V(sd*.17,0,.52),pole:V(0,.6,1),fwd:V(0,0,1)}),
+    arm:{gripB:.27,gripT:.27,dyB:-.08,dyT:-.08,chest:.06,pole:sd=>V(sd*.45,-1,-.35),ext:8,curl:[45,75,55],axis:sd=>V(0,1,0),palm:sd=>V(-sd,0,0)},
+    cam:{t:V(-.15,1.08,0),yaw:.95,pitch:.2,dist:4.7}},
   'press-pecho-mancuernas':{nombre:'Press de pecho con mancuernas',equip:'dumbbell',grupo:'Pecho',musc:{pec:1},show:['bench','dbR','dbL'],
     body:{rx:-90,bench:true},
     leg:sd=>({ankle:V(sd*.3,0,.62),pole:V(sd*.25,.35,1),fwd:V(sd*.25,0,1)}),
@@ -443,7 +521,7 @@ const EX={
     leg:sd=>({ankle:V(sd*.17,0,.5),pole:V(0,.6,1),fwd:V(0,0,1)}),
     arm:{pole:sd=>V(sd*.2,-1,-.6),ext:5,curl:[45,75,50],axis:sd=>V(0,-sd,0)},
     hand:(s,sd,p)=>{const f=FLY,phi=f.phi0+(f.phi1-f.phi0)*p,d=V(sd*Math.cos(phi),0,Math.sin(phi)),palm=V(0,-sd,0).cross(d).normalize();
-      return toLocalP(V(sd*f.sx+f.rh*d.x,f.handY,f.Sz+f.rh*d.z).addScaledVector(d,-.085).addScaledVector(palm,-.03))},
+      return flyT(s,f,d,palm,sd)},
     after:p=>{const f=FLY,phi=f.phi0+(f.phi1-f.phi0)*p;fly.arms.forEach((a,i)=>{const sd=i?1:-1;a.g.rotation.y=Math.atan2(-Math.sin(phi),sd*Math.cos(phi))})},
     cam:{t:V(0,1.05,.05),yaw:-.55,pitch:.2,dist:4.4}},
   'fondos-maquina-hammer':{nombre:'Fondos en máquina tipo Hammer',equip:'dip',grupo:'Pecho',musc:{pec:1},show:['dip'],
@@ -588,7 +666,7 @@ Object.assign(EX,{
     body:{rx:0,seat:.48},leg:sd=>({ankle:V(sd*.2,0,.42),pole:V(0,.6,1),fwd:V(0,0,1)}),
     arm:{pole:sd=>V(sd*.2,-1,-.4),ext:5,curl:[45,75,50],axis:sd=>V(0,-sd,0)},place:placeRFly,
     hand:(s,sd,p)=>{const f=RF,phi=f.phiFront+(f.phiOpen-f.phiFront)*p,d=V(sd*Math.cos(phi),0,Math.sin(phi)),palm=V(0,-sd,0).cross(d).normalize();
-      return toLocalP(V(sd*f.sx+f.rh*d.x,f.handY,f.Sz+f.rh*d.z).addScaledVector(d,-.085).addScaledVector(palm,-.03))},
+      return flyT(s,f,d,palm,sd)},
     after:p=>{const f=RF,phi=f.phiFront+(f.phiOpen-f.phiFront)*p;rf.arms.forEach((a,i)=>{const sd=i?1:-1;a.g.rotation.y=Math.atan2(-Math.sin(phi),sd*Math.cos(phi))})},
     cam:{t:V(0,1.1,.3),yaw:-2.4,pitch:.25,dist:4.5}}
 });
@@ -668,23 +746,23 @@ function pushdown(s,sd,p,x0,x1){const S=C.rest[s+'Arm'].p,L2=C.L.fore*.98,ex_=Ma
   return V(sd*(x0+(x-x0)*p),E.y-L2*Math.cos(f),E.z+L2*Math.sin(f))}
 const standLegs=sd=>{const pF=C.rest[(sd<0?'Right':'Left')+'Foot'].p;return{ankle:V(pF.x,0,pF.z+.02),pole:V(0,.2,1),fwd:V(sd*.1,0,1)}};
 Object.assign(EX,{
-  'extension-triceps-polea-soga':{nombre:'Extensión de tríceps en polea con soga',grupo:'Brazo',equip:'cable',show:['cable'],musc:{triceps:1},
+  'extension-triceps-polea-soga':{nombre:'Extensión de tríceps en polea con soga',grupo:'Brazo',equip:'cross',show:['cable','cross'],musc:{triceps:1},
     body:{stand:true,rx:10},leg:standLegs,cable:{dist:.48,y:Sw=>Math.min(1.9,Sw.y+.5)},
-    arm:{pole:sd=>V(sd*.15,0,-1),ext:5,curl:[50,80,60],axis:sd=>V(0,-sd,0),palm:sd=>V(-sd,0,0)},place:placeCable,
+    arm:{pole:sd=>V(sd*.15,0,-1),ext:5,curl:[50,80,60],axis:sd=>V(0,-sd,0),palm:sd=>V(-sd,0,0)},place:()=>placeCrossFP(),
     hand:(s,sd,p)=>pushdown(s,sd,p,.08,null),
     after:(p,gw,grips)=>{const a=gw('Right'),b=gw('Left'),m=a.clone().add(b).multiplyScalar(.5),dir=CB.P.clone().sub(m).normalize(),att=m.clone().addScaledVector(dir,.28);
       cb.ropes.forEach(r=>r.visible=true);cb.ends.forEach(r=>r.visible=true);cb.sleeve.visible=true;
       [['Right',a],['Left',b]].forEach(([s,g],i)=>{let ax=grips[s].ax.clone().applyQuaternion(G.quaternion).normalize();if(ax.dot(att.clone().sub(g))<0)ax.negate();
         const top=g.clone().addScaledVector(ax,.05),knob=g.clone().addScaledVector(ax,-.07);bar3(cb.ropes[i*2],att,top,1);bar3(cb.ropes[i*2+1],top,knob,1);cb.ends[i].position.copy(knob).addScaledVector(ax,-.02);alignY(cb.ends[i],ax)});
-      cb.sleeve.position.copy(att);alignY(cb.sleeve,dir);cb.clip.position.copy(att).addScaledVector(dir,.04);cb.clip.lookAt(CB.P);between(cb.cab,att.clone().addScaledVector(dir,.06),CB.P)},
+      cb.sleeve.position.copy(att);alignY(cb.sleeve,dir);cb.clip.position.copy(att).addScaledVector(dir,.04);cb.clip.lookAt(CB.P);between(cb.cab,att.clone().addScaledVector(dir,.06),CB.P);cxUp(p)},
     cam:{t:V(0,1.2,.25),yaw:-1.25,pitch:.15,dist:4.3}},
-  'extension-triceps-polea-barra':{nombre:'Extensión de tríceps en polea con barra',grupo:'Brazo',equip:'cable',show:['cable','tbar'],musc:{triceps:1},
+  'extension-triceps-polea-barra':{nombre:'Extensión de tríceps en polea con barra',grupo:'Brazo',equip:'cross',show:['cable','tbar','cross'],musc:{triceps:1},
     body:{stand:true,rx:10},leg:standLegs,cable:{dist:.48,y:Sw=>Math.min(1.9,Sw.y+.5)},
-    arm:{pole:sd=>V(sd*.15,0,-1),ext:10,curl:[45,75,50],axis:sd=>V(1,0,0)},place:placeCable,
+    arm:{pole:sd=>V(sd*.15,0,-1),ext:10,curl:[45,75,50],axis:sd=>V(1,0,0)},place:()=>placeCrossFP(),
     hand:(s,sd,p)=>pushdown(s,sd,p,.13,.13),
     after:(p,gw)=>{const a=gw('Right'),b=gw('Left'),m=a.clone().add(b).multiplyScalar(.5);EQ.tbar.position.copy(m);
       cb.ropes.forEach(r=>r.visible=false);cb.ends.forEach(r=>r.visible=false);cb.sleeve.visible=false;
-      const top=m.clone().add(V(0,.06,0));cb.clip.position.copy(top);cb.clip.lookAt(CB.P);between(cb.cab,top,CB.P)},
+      const top=m.clone().add(V(0,.06,0));cb.clip.position.copy(top);cb.clip.lookAt(CB.P);between(cb.cab,top,CB.P);cxUp(p)},
     cam:{t:V(0,1.2,.25),yaw:-1.25,pitch:.15,dist:4.3}}
 });
 
@@ -971,6 +1049,11 @@ function placeHack(){const P=hk.pool,{m,Sy,Hy,rz}=hkLoc();P.reset();
   hk.plat.position.copy(sole.clone().addScaledVector(up,-.02).add(V(0,0,.04)));hk.plat.rotation.set(-HK.b,0,0);
   P.BR(V(-.28,.03,sole.z),V(-.28,sole.y-.05,sole.z),.06);P.BR(V(.28,.03,sole.z),V(.28,sole.y-.05,sole.z),.06);P.BR(V(-.34,.03,sole.z),V(.34,.03,sole.z),.07);
   P.BR(V(0,.03,sole.z),V(0,.03,ends[0][0].z-.3),.08);P.done()}
+/* v136: discos de colores en los cuernos del hack (los de la serie, por lado; sin datos: un 45). Mismo tamaño y color que en la app. */
+function hkDiscos(i,P,sd){const h=hk.horns[i];h.pl.forEach(m=>m.visible=false);const key=JSON.stringify(DISCOS);
+  if(!h.cp||h.cpk!==key){if(h.cp)EQ.hack.remove(h.cp);const g=h.cp=new THREE.Group();h.cpk=key;EQ.hack.add(g);let off=.07;
+    (DISCOS||[45]).slice().sort((a,b)=>b-a).forEach(w=>{const t=PLT[w][1];if(off+t>.29)return;const m=plateMesh(w);m.position.set(sd*(off+t/2),0,0);g.add(m);off+=t+.003})}
+  h.cp.position.copy(P)}
 function hackAfter(p,gw){const {m,Sy,Hy,rz}=hkLoc(),L=v=>G.localToWorld(v);
   hk.back.position.copy(L(V(0,(Hy+Sy)/2+.02,m.backZ-.045)));hk.back.quaternion.copy(G.quaternion);
   const F=hk.frame;F.reset();
@@ -979,7 +1062,7 @@ function hackAfter(p,gw){const {m,Sy,Hy,rz}=hkLoc(),L=v=>G.localToWorld(v);
     hk.sl[i].position.copy(L(V(sd*.24,(Hy+Sy)/2,rz)));hk.sl[i].quaternion.copy(G.quaternion);
     F.BR(L(V(sd*.12,Sy+.06,m.backZ-.08)),L(V(sd*.12,Sy+.09,(m.chestZ+m.backZ)/2-.03)),.04);                 // brazo del cojín de hombro
     F.BR(g.clone(),L(V(sd*.24,Sy-.02,rz)),.035);                          // soporte de la empuñadura
-    F.BR(L(V(sd*.24,Hy+.05,rz)),L(V(sd*.4,Hy+.05,rz)),.05);placeHorn(hk.horns[i],L(V(sd*.4,Hy+.05,rz)),V(sd,0,0))});
+    F.BR(L(V(sd*.24,Hy+.05,rz)),L(V(sd*.4,Hy+.05,rz)),.05);placeHorn(hk.horns[i],L(V(sd*.4,Hy+.05,rz)),V(sd,0,0));hkDiscos(i,L(V(sd*.4,Hy+.05,rz)),sd)});
   F.BR(L(V(-.24,Hy-.15,rz)),L(V(-.24,Sy+.1,rz)),.06);F.BR(L(V(.24,Hy-.15,rz)),L(V(.24,Sy+.1,rz)),.06);F.BR(L(V(-.24,Sy+.06,m.backZ-.08)),L(V(.24,Sy+.06,m.backZ-.08)),.05);F.done()}
 
 // prensas: asiento + respaldo fijos al cuerpo, empuñaduras a los lados de la cadera, plataforma en un carro
@@ -1390,7 +1473,7 @@ Object.assign(EX,{
   'prensa-una-pierna':{nombre:'Prensa horizontal a una pierna',grupo:'Pierna',equip:'lfp',show:['lfp'],musc:{cuadriceps:1,gluteo:.7},
     body:{stand:true},bodyAt:p=>({rx:LF.rx,hips:lf1Hips(p)}),
     leg:(sd,p)=>{if(sd<0)return{ankle:V(LF1.x,LF.ay+LF1.dy,LF.F-footY()),floor:'abs',up:V(0,0,-1),fwd:V(-.1,1,0),pole:V(-.3,1,-.1)};
-      const J=jointW('Left'),l=V(.13,.2,LF.F+.1).sub(J).normalize();return{ankle:J.addScaledVector(l,(C.L.thigh+C.L.shin)*.97),floor:'abs',up:l.clone().negate(),fwd:V(0,l.z,-l.y),pole:V(0,1,0)}},
+      const J=jointW('Left');return{ankle:V(.24,0,J.z+.42),pole:V(.15,.3,1),fwd:V(.12,0,1)}},   // v136: la pierna libre apoya el pie en el piso
     arm:{pole:sd=>V(sd*.7,-.2,-.6),ext:5,curl:[50,75,50],axis:sd=>V(0,0,1),palm:sd=>V(-sd,0,0)},clear:.03,
     hand:(s,sd)=>toLocalP(G.localToWorld(C.rest.Hips.p.clone()).add(V(sd*.33,0,.12))).add(V(0,-.06,-.03)),
     place:placeLF,after:p=>lfAfter(p,lf1Hips),cam:{t:V(0,.8,.3),yaw:1.25,pitch:.2,dist:4.2}}
@@ -1451,9 +1534,9 @@ Object.assign(EX,{
   'curl-predicador-maquina':{nombre:'Curl de bíceps predicador en máquina',grupo:'Brazo',equip:'prea',show:['prea'],musc:{biceps:1,braquiorradial:.4},
     body:{rx:14,seat:.55},leg:sd=>({ankle:V(sd*.2,0,.5),pole:V(0,.6,1),fwd:V(sd*.1,0,1)}),arm:CURL_ARM('sup',V(1,0,0)),clear:.02,
     hand:(s,sd,p)=>preacherHand(s,sd,p),place:placePR,after:prAfter,cam:{t:V(0,.95,.2),yaw:1.25,pitch:.2,dist:3.3}},
-  'curl-martillo-polea-soga':{nombre:'Curl martillo en polea con soga',grupo:'Brazo',equip:'cable',show:['cable'],musc:{braquiorradial:1,biceps:.7},
-    body:{stand:true},leg:standLegs,cable:{dist:.62,y:()=>.16},place:placeCable,arm:CURL_ARM('neutro',V(0,0,1)),clear:.03,
-    hand:(s,sd,p)=>curlHand(s,sd,p,{a0:18,a1:128,grip:'neutro',ex:.05,ez:.06,fx:.16}),after:(p,gw,grips)=>ropeAfter(gw,grips),cam:{t:V(0,1,.15),yaw:.9,pitch:.1,dist:3.4}}
+  'curl-martillo-polea-soga':{nombre:'Curl martillo en polea con soga',grupo:'Brazo',equip:'cross',show:['cable','cross'],musc:{braquiorradial:1,biceps:.7},
+    body:{stand:true},leg:standLegs,cable:{dist:.62,y:()=>.16},place:()=>placeCrossFP(),arm:CURL_ARM('neutro',V(0,0,1)),clear:.03,
+    hand:(s,sd,p)=>curlHand(s,sd,p,{a0:18,a1:128,grip:'neutro',ex:.05,ez:.06,fx:.16}),after:(p,gw,grips)=>{ropeAfter(gw,grips);cxUp(p)},cam:{t:V(0,1.05,.4),yaw:-1.3,pitch:.12,dist:4.3}}
 });
 
 /* ===================== CORE ===================== */
@@ -1468,7 +1551,8 @@ const CORE_ARM=(pole,palm,axis)=>({pole,ext:0,curl:[45,70,50],axis:axis||(sd=>V(
 
 // ---------- plancha (antebrazos y puntas de los pies) ----------
 const plS=()=>V(0,C.L.arm*.97+.05,0);
-function plankRx(){let lo=60,hi=90;const v=ankleRestMid().sub(Smid());for(let i=0;i<24;i++){const m=(lo+hi)/2,y=plS().y+v.clone().applyQuaternion(qX(m)).y;(y>.11)?hi=m:lo=m}return(lo+hi)/2}
+function plankRx(){let lo=60,hi=90;const v=ankleRestMid().sub(Smid());for(let i=0;i<24;i++){const m=(lo+hi)/2,y=plS().y+v.clone().applyQuaternion(qX(m)).y;(y>PLK.ay)?hi=m:lo=m}return(lo+hi)/2}
+const PLK={get ay(){return C.rest.RightToeBase.p.distanceTo(C.rest.RightFoot.p)+.068}};   // v136: altura del tobillo en la plancha: con la punta del pie apoyada (antes la punta se hundía en el piso)
 const plElbow=sd=>{const S=C.rest[sd>0?'LeftArm':'RightArm'].p;return V(sd*(Math.abs(S.x)-.02),.05,G.localToWorld(S.clone()).z+.03)};
 
 // ---------- plancha lateral (izquierda / derecha): antebrazo de abajo en el piso, mano de arriba en la cadera ----------
@@ -1538,7 +1622,7 @@ Object.assign(EX,{
   'plancha':{nombre:'Plancha (posición de plancha para abdomen)',grupo:'Core',equip:'core',show:['mat'],musc:{abdomen:1,oblicuos:.5},
     body:{stand:true},bodyAt:p=>{const rx=plankRx()+5+.5*Math.sin(p*Math.PI);const q=qX(rx);return{rx,hips:hipsFor(plS(),q)}},place:()=>{mat.position.set(0,.0075,-.3)},
     leg:sd=>{const q=G.quaternion,q0=qX(plankRx()),A=C.rest[sd>0?'LeftFoot':'RightFoot'].p,Aw=plS().add(A.clone().add(V(0,0,.02)).sub(Smid()).applyQuaternion(q0));   // pies donde estarían con el cuerpo recto
-      return{ankle:Aw,floor:'abs',pole:V(0,0,1).applyQuaternion(q),fwd:V(0,-1,0),up:V(0,1,0).applyQuaternion(q0)}},
+      return{ankle:Aw,floor:'abs',pole:V(0,0,1).applyQuaternion(q),fwd:V(0,-1,.55),up:V(0,1,0).applyQuaternion(q0)}},
     arm:CORE_ARM(sd=>V(0,-1,0),sd=>CURL.palm[sd]||V(0,0,1)),clear:.02,
     hand:(s,sd)=>{const S=C.rest[s+'Arm'].p,Sw=G.localToWorld(S.clone()),E=plElbow(sd);ex.arm.pole=()=>toLocalD(E.clone().sub(Sw));CURL.palm[sd]=toLocalD(V(0,-1,0));return toLocalP(E.clone().add(V(-sd*.05,-.005,C.L.fore*.92)))},
     cam:{t:V(0,.35,-.3),yaw:1.25,pitch:.25,dist:3.3}},
@@ -1826,6 +1910,9 @@ function setDiscos(list){DISCOS=list;barDiscos();smDiscos();if(!LPQ.sled)return;
   const g=new THREE.Group();LPQ.pl=g;LPQ.sled.add(g);const xr=.32,Hy=.03,Hz=.30,end=xr+.425;   // un cuerno por lado
   [-1,1].forEach(sd=>{let off=xr+.098;list.slice().sort((a,b)=>b-a).forEach(w=>{const t=PLT[w][1];if(off+t>end)return;
     const m=plateMesh(w);m.position.set(sd*(off+t/2),Hy,Hz);g.add(m);off+=t+.003})})}
+/* v128: la biblioteca cambia de variante (máquina, mancuerna, agarre…) sin recargar el personaje */
+addEventListener('message',e=>{const d=e.data;if(!d||d.t!=='ej'||!EX[d.id]||!C||d.id===exId)return;exId=d.id;ex=EX[exId];
+  document.getElementById('title').textContent=ex.nombre;try{placeBody();placeEquipStatic();setMuscles(ex.musc||{pec:1});setCam()}catch(err){console.error(err)}t=0});
 addEventListener('message',e=>{const d=e.data;if(d&&d.t==='discos'){const l=parseDiscos(d.d);if(JSON.stringify(l)!==JSON.stringify(DISCOS))setDiscos(l)}});
 loadGLB('m45.glb',P=>{const g=EQ.m45,keep=new Set([LPQ.sp,LPQ.spost,LPQ.sled,...LPQ.hd,...LPQ.hb]);
   g.children.slice().forEach(c=>{if(!keep.has(c))g.remove(c)});g.add(P.frame);
@@ -1846,7 +1933,7 @@ function m45After(p){const S=pressFoot(LPC,0,p).addScaledVector(LPC.r,footY()),S
 /* ---- 4) Rear delt / pec fly Precor: se arma alrededor del usuario (columna detrás de la espalda o enfrente del pecho) ---- */
 EQ.mfly=new THREE.Group();scene.add(EQ.mfly);
 const RFQ={arms:[],stack:[]};
-function buildPrecor(o){const g=EQ.mfly;while(g.children.length)g.remove(g.children[0]);RFQ.arms=[];RFQ.stack=[];
+function buildPrecor(o){const g=EQ.mfly;while(g.children.length)g.remove(g.children[0]);RFQ.arms=[];RFQ.stack=[];RFQ.o=o;if(PRG){buildPrecor2(o);return}
   const cz=o.padC.z-o.face*.12,s1=Math.sign(o.seatZ-cz)||1,py=o.py,sx=o.sx,Sz=o.Sz;
   // base en "Y": pata hacia el asiento, una atrás y otra a la torre
   const tx=.82,tz=cz-s1*.2;
@@ -1875,8 +1962,40 @@ function buildPrecor(o){const g=EQ.mfly;while(g.children.length)g.remove(g.child
   [-1,1].forEach(sd=>qT(g,M.bar,V(tx+sd*.1,.36,tz),V(tx+sd*.1,th-.16,tz),.01));
   for(let i=0;i<14;i++)RFQ.stack.push(qBX(g,M.plate,.3,.032,.2,tx,.38+i*.036,tz));
   RFQ.top=qBX(g,MSV,.3,.03,.2,tx,.38+14*.036,tz);RFQ.rod=mk(CY(.01,1,8),M.bar,g);RFQ.pin=qBX(g,MORG,.03,.03,.24,tx,.38+9*.036,tz)}
+
+/* v131: Rear delt / pec fly Precor Discovery hecha en Blender (precor.glb, foto de Diego). Es la MISMA máquina para el pec fly,
+   la apertura posterior y la apertura a una mano: se arma alrededor del usuario con el kit de piezas (columna, viga, travesaño,
+   cabezas de pivote con disco negro y perno naranja, brazos con puño, cojín, asiento, base en "Y" y torre con la pila nueva)
+   y solo cambia dónde queda el agarre. Coordenadas de la máquina: columna en el origen, asiento hacia +z; si el usuario ve a
+   la columna (apertura posterior) la máquina se gira 180°. */
+let PRG=null;const PRT={TX:.82,TZ:-.2};
+loadGLB('precor.glb',P=>{PRG=P;if(C&&ex&&ex.show&&ex.show.includes('mfly'))placeEquipStatic()});
+function buildPrecor2(o){const g=EQ.mfly,P=PRG,f=o.face,cz=o.padC.z-f*.12,py=o.py,sx=o.sx,Sz=o.Sz,dz=(Sz-cz)*f,sz=(o.seatZ-cz)*f,pz=(o.padC.z-cz)*f;
+  const root=new THREE.Group();root.position.set(0,0,cz);root.rotation.y=f>0?0:Math.PI;g.add(root);RFQ.v2=true;RFQ.root=root;
+  const put=(n,x,y,z,sc,ry,par)=>{const m=P[n].clone();m.position.set(x,y,z);m.quaternion.identity();if(ry)m.rotation.y=ry;if(sc)m.scale.set(sc[0],sc[1],sc[2]);(par||root).add(m);return m};
+  put('pr_col',0,0,0,[1,py+.02,1]);put('pr_viga',0,py+.07,0,[1,1,Math.max(.05,dz)]);put('pr_trav',0,py+.07,dz,[2*sx+.2,1,1]);
+  [-1,1].forEach(sd=>put('pr_cabeza',sd*sx,py,dz));
+  // base en "Y": pata hacia el asiento, una atrás y otra a la torre
+  [[0,sz+.28],[-.5,-.45],[PRT.TX-.25,PRT.TZ]].forEach(([x,z])=>{const L=Math.hypot(x,z);put('pr_pata',0,.035,0,[1,1,L],Math.atan2(x,z));put('pr_pie',x,0,z)});
+  put('pr_pie',0,0,0);
+  // cojín y su brazo a la columna; asiento
+  put('pr_cojin',0,o.padC.y,pz,[1,(o.padH||.48)/.48,1]);put('pr_soporte',0,o.padC.y,0,[1,1,Math.max(.03,pz-.045)]);
+  put('pr_asiento',0,o.seatY-.04,sz);
+  // torre y pila
+  put('pr_torre',PRT.TX,0,PRT.TZ);RFQ.stack=[];for(let i=0;i<14;i++)RFQ.stack.push(put('pr_placa',PRT.TX,.38+i*.036,PRT.TZ));RFQ.top=put('pr_tapa',PRT.TX,.38+13*.036+.016,PRT.TZ);
+  RFQ.cab=mk(CY(.004,1,8),M.dark,root);
+  // brazos (en coordenadas del mundo, giran sobre el pivote)
+  const rh=o.rh,dr=o.drop;
+  [-1,1].forEach(sd=>{const a=new THREE.Group();a.position.set(sd*sx,py,Sz);g.add(a);RFQ.arms.push([a,sd]);
+    put('pr_maza',0,0,0,null,0,a);put('pr_bh',0,0,0,[Math.max(.02,rh-.1),1,1],0,a);put('pr_codo',rh-.1,0,0,null,0,a);
+    put('pr_bv',rh,-.105,0,[1,Math.max(.02,dr-.105-.11),1],0,a);put('pr_puno',rh,-dr,0,null,0,a)})}
+function precorStack2(p){const up=.16*p,{TX,TZ}=PRT;RFQ.stack.forEach((b,i)=>b.position.y=.38+i*.036+(i>=9?up:0));const ty=.38+13*.036+.016+up;RFQ.top.position.y=ty;
+  between(RFQ.cab,V(TX,ty+.1,TZ),V(TX,1.62-.2,TZ))}
+// la mano toma el puño vertical real del brazo (centro y eje) para que los dedos lo rodeen sin atravesarlo
+function flyT(s,f,d,palm,sd){const gp=V(sd*f.sx+f.rh*d.x,f.handY,f.Sz+f.rh*d.z);GRIP_PT[s]=toLocalP(gp);GRIP_AX[s]=toLocalD(V(0,1,0));GRIP_R[s]=.026;
+  return toLocalP(gp.clone().addScaledVector(d,-.085).addScaledVector(palm,-.03))}
 function precorArms(phi){RFQ.arms.forEach(([a,sd])=>a.rotation.y=Math.atan2(-Math.sin(phi),sd*Math.cos(phi)))}
-function precorStack(p){const up=.16*p,{tx,tz,th}=RFQ.t;RFQ.stack.forEach((b,i)=>b.position.y=.38+i*.036+(i>=9?up:0));RFQ.top.position.y=.38+14*.036+up;RFQ.pin.position.y=.38+9*.036+up;
+function precorStack(p){if(RFQ.v2){precorStack2(p);return}const up=.16*p,{tx,tz,th}=RFQ.t;RFQ.stack.forEach((b,i)=>b.position.y=.38+i*.036+(i>=9?up:0));RFQ.top.position.y=.38+14*.036+up;RFQ.pin.position.y=.38+9*.036+up;
   between(RFQ.rod,V(tx,.38+9*.036+up,tz),V(tx,th-.15,tz));between(RFQ.cab,RFQ.pw,V(tx-.2,.16,tz))}
 
 
@@ -2124,8 +2243,67 @@ loadGLB('cross.glb',P=>{const hide=new Set([...EQ.cross.children].filter(c=>c.is
   const carro=[-1,1].map(sd=>{const c=P.cross_carro.clone();c.scale.set(sd,1,1);EQ.cross.add(c);return c});
   CXG={marco,carro,hide};cxSync();
   mat.geometry=new THREE.BufferGeometry();const tp=P.tapete;tp.position.set(0,0,0);tp.quaternion.identity();mat.add(tp)});   // tapete negro sencillo (mismo archivo)
+/* v129: press de pecho en máquina hecho en Blender (pecho.glb), dos versiones (fotos de Diego):
+   lfc = Life Fitness: torre en "∩" a la derecha del usuario, palancas que pivotean ABAJO al frente con leva al centro.
+   nvc = Nautilus vertical: torre blanca, columna trasera con viga encima y palancas que CUELGAN del eje de arriba.
+   Las palancas de Blender van dentro de los mismos grupos 'levers' que ya giran con la mano; la pila sube con la extensión. */
+const PCB={lfc:{PY:.30,PZ:.31,XL:.36,R0:.645,TX:-.80,TZ:-.22,TOP:1.95,lift:.2},nvc:{PY:1.82,PZ:.08,XL:.20,R0:.89,TX:-.78,TZ:-.18,TOP:2.02,lift:.18,n:18,y0:.22,sel:12},n:14,y0:.24,pit:.032,sel:9};
+let PCG=null;
+loadGLB('pecho.glb',P=>{const G2={};['lfc','nvc'].forEach(k=>{const root=new THREE.Group();EQ.machine.add(root);root.visible=false;
+    const add=(o,par)=>{o.position.set(0,0,0);o.quaternion.identity();(par||root).add(o);return o};
+    const g={root,marco:add(P[k+'_marco']),seat:add(P[k+'_asiento']),back:add(P[k+'_respaldo']),stack:[],lev:[],cab:mk(CY(.004,1,8),M.bar,root)};
+    for(let i=0;i<(PCB[k].n||PCB.n);i++)g.stack.push(add(P[k+'_placa'].clone()));g.tapa=add(P[k+'_tapa']);
+    levers.forEach((L,i)=>{const o=add(i?P[k+'_palanca'].clone():P[k+'_palanca'],L);o.visible=false;g.lev.push(o)});
+    if(P[k+'_leva']){g.leva=new THREE.Group();root.add(g.leva);add(P[k+'_leva'],g.leva)}
+    G2[k]=g});
+  PCG=G2;if(C&&ex&&ex.equip==='machine')placeEquipStatic()});
+function pcPlace(){if(!PCG||!MACH)return;const k=ex.mq||'lfc',B=PCB[k],g=PCG[k];
+  ['lfc','nvc'].forEach(q=>{PCG[q].root.visible=q===k;PCG[q].lev.forEach(o=>o.visible=q===k)});
+  [seat,back,seatPost,backPost,seatKnob,baseLong,baseCross,baseTower,tower,...pivotPosts].forEach(m=>m.visible=false);
+  if(PCQ.g)PCQ.g.visible=false;
+  levers.forEach(L=>L.children.forEach(c=>{if(!PCG.lfc.lev.includes(c)&&!PCG.nvc.lev.includes(c))c.visible=false}));
+  const hz=seat.position.z-.02;g.root.position.set(0,0,hz);
+  g.seat.position.set(0,seat.position.y,.02);g.back.position.copy(back.position).setZ(back.position.z-hz);g.back.quaternion.copy(back.quaternion);
+  // pivote fijo de la máquina; la mano sigue un círculo alrededor de él (abajo al frente en la Life Fitness, arriba en la Nautilus)
+  const yb=MACH.yb,zb=MACH.zb,hd=ex.hd||0;Object.assign(MACH,{Py:B.PY,Pz:B.PZ+hz,xL:B.XL,dn:k==='nvc',hx:ex.hx==null?-.09:ex.hx});
+  if(MACH.dn)MACH.R=Math.hypot(yb-MACH.Py,zb-MACH.Pz);
+  levers.forEach((L,i)=>{const sd=i?1:-1;L.position.set(sd*B.XL,B.PY,B.PZ+hz);const o=g.lev[i];o.scale.set(i?-1:1,MACH.R/(B.R0+hd),1);o.rotation.x=MACH.dn?Math.PI:0});
+  if(g.leva)g.leva.position.set(0,B.PY,B.PZ);pcLift(0)}
+function pcLift(p){if(!PCG||ex.equip!=='machine')return;const k=ex.mq||'lfc',B=PCB[k],g=PCG[k],u=B.lift*p,N={...PCB,...B};
+  g.stack.forEach((m,i)=>m.position.set(B.TX,N.y0+i*N.pit+(i>=N.sel?u:0),B.TZ));
+  const ty=N.y0+(N.n-1)*N.pit+.015+u;g.tapa.position.set(B.TX,ty,B.TZ);between(g.cab,V(B.TX,ty+.1,B.TZ),V(B.TX,B.TOP-.16,B.TZ));
+  if(g.leva)g.leva.rotation.x=(levers[0].rotation.x+levers[1].rotation.x)/2}
+/* v127: jalón al pecho Life Fitness hecho en Blender (lat.glb): torre en "∩" con la esquina de atrás redondeada, placa negra sin imágenes,
+   viga con caja de polea, pila que sube con la repetición, asiento, rodillos sobre los muslos y barra con puntas dobladas y puños negros.
+   El modelo va en coordenadas del usuario: z = 0 en la cadera, la torre al frente (+z). */
+const LTB={TOP:2.30,TZ:.75,ZF:.55,PZ:.10,PY:2.095,n:14,y0:.24,pit:.032,sel:9};
+let LTG=null;
+loadGLB('lat.glb',P=>{const root=new THREE.Group();EQ.lat.add(root);const add=(o,par)=>{o.position.set(0,0,0);o.quaternion.identity();(par||root).add(o);return o};
+  const g={root,marco:add(P.lat_marco),seat:add(P.lat_asiento),rod:add(P.lat_rodillos),arm:add(P.lat_brazo),col:add(P.lat_collar),stack:[],
+    cab:[0,1].map(()=>mk(CY(.004,1,8),M.bar,root))};
+  for(let i=0;i<LTB.n;i++)g.stack.push(add(P.lat_placa.clone()));g.tapa=add(P.lat_tapa);
+  const bar=add(P.lat_barra,EQ.latbar);EQ.latbar.children.forEach(c=>{if(c!==bar)c.visible=false});g.bar=bar;
+  LTG=g;if(C&&ex&&ex.equip==='lat'&&ex.place)ex.place()});
+function latLift(u){if(!LTG)return;const B=LTB;LTG.stack.forEach((m,i)=>m.position.set(0,B.y0+i*B.pit+(i>=B.sel?u:0),B.TZ));
+  const ty=B.y0+(B.n-1)*B.pit+.015+u;LTG.tapa.position.set(0,ty,B.TZ);
+  between(LTG.cab[0],V(0,ty+.1,B.TZ),V(0,B.TOP-.16,B.TZ));between(LTG.cab[1],V(0,B.TOP-.11,B.TZ-.05),V(0,B.TOP-.11,B.PZ))}
+const placeLat0=placeLat;
+placeLat=function(){placeLat0();if(!LTG)return;const B=LTB;
+  [lt.tower,lt.panel,lt.wheel,lt.seat,...lt.stack,...lt.bars,...lt.pads].forEach(m=>m.visible=false);
+  const hw=G.localToWorld(C.rest.Hips.p.clone());LTG.root.position.set(0,0,hw.z);LTG.root.updateMatrixWorld(true);
+  LTG.seat.position.set(0,ex.body.seat,.02);latLift(0);
+  LT={P:LTG.root.localToWorld(V(0,B.PY+.045,B.PZ-.05))}};                 // el cable baja por el frente de la polea
+const latPads0=latPads;
+latPads=function(){latPads0();if(!LTG)return;lt.pads.forEach(m=>m.visible=false);lt.bars.forEach(m=>m.visible=false);
+  const c=LTG.root.worldToLocal(lt.pads[0].position.clone().add(lt.pads[1].position).multiplyScalar(.5)),B=LTG;
+  B.rod.position.set(0,c.y,c.z);const ya=c.y-.155,z0=c.z,z1=LTB.ZF-.015;
+  B.arm.position.set(0,ya,z0-.025);B.arm.scale.set(1,1,Math.max(.05,z1-z0+.025));B.col.position.set(0,ya,LTB.ZF+.015)};
+Object.assign(EX['jalon-pecho-abierto-barra'],{place:()=>placeLat(),
+  after:(p,gw)=>{latPads();const m=gw('Right').add(gw('Left')).multiplyScalar(.5);EQ.latbar.position.copy(m);cableTo(m.clone().add(V(0,.06,0)));latLift(.32*p)}});
+
 /* v125: face pull en el crossover: el usuario se para dentro del crossover de frente a la torre derecha (el crossover se gira 90°);
    el carro sube a la altura de la cara. Se queda la soga y el cable de la columna vieja; la columna se oculta. */
+function cxUp(p){if(CB&&CB.cx){const up=.16*p;cxq.stacks[1].forEach((pl,k)=>{if(k>=8)pl.position.y=CXY0+k*.038+up});cxCables()}}   // v126
 function placeCrossFP(){placeCable();[...cb.ups,cb.top,cb.base,cb.rail,cb.car,cb.wheel,...cb.stack].forEach(m=>m.visible=false);
   EQ.cross.position.set(0,0,0);placeCross();crossParts(true);rdq.cuff.visible=rdq.ring.visible=false;cxq.cab.forEach(m=>m.visible=false);
   const T=CB.P.clone(),w=cxq.wheel[1].position;w.y=T.y;cxq.car[1].position.y=T.y+.03;
@@ -2169,18 +2347,13 @@ Object.assign(EX,{
     arm:CURL_ARM('neutro',V(0,0,1)),clear:.03,hand:(s,sd,p)=>curlHand(s,sd,p,{a0:6,a1:128,grip:'neutro',ex:.07,ez:-.05}),
     cam:{t:V(0,1.0,0),yaw:1.0,pitch:.14,dist:3.5}}
 });
-// apertura unilateral en pec fly (como el video): espalda en el cojín, empuñadura derecha al frente y se abre al costado; la izquierda descansa en el muslo
-const flyUniPhi=p=>{const f=FLY;return f.phi1+(f.phi0-f.phi1)*p};
+// v131: apertura posterior unilateral (Diego): sentado HACIA ATRÁS con el pecho en el cojín, igual que la apertura posterior,
+// pero solo trabaja un brazo (el derecho); el izquierdo sostiene su puño al frente sin moverse.
+const rfUniPhi=(sd,p)=>{const f=RF;return sd<0?f.phiFront+(f.phiOpen-f.phiFront)*p:f.phiFront};
 Object.assign(EX,{
-  'apertura-unilateral-pec-fly':{nombre:'Apertura posterior unilateral en pec fly',grupo:'Hombro',equip:'fly',show:['mfly'],musc:{deltPost:1,espalda:.5},
-    body:{rx:0,seat:.48},leg:sd=>({ankle:V(sd*.2,0,.5),pole:V(0,.6,1),fwd:V(sd*.1,0,1)}),
-    arm:{pole:sd=>sd<0?V(sd*.2,-1,-.6):V(sd*.6,-.4,-.5),ext:5,curl:[45,75,50],axis:sd=>V(0,-sd,0)},
-    hand:(s,sd,p)=>{if(sd>0){ex.arm.curl=[35,45,35];const k=G.localToWorld(C.rest.LeftUpLeg.p.clone()).add(V(.04,.13,.24));return toLocalP(k)}
-      ex.arm.curl=[45,75,50];const f=FLY,phi=flyUniPhi(p),d=V(sd*Math.cos(phi),0,Math.sin(phi)),palm=V(0,-sd,0).cross(d).normalize();
-      return toLocalP(V(sd*f.sx+f.rh*d.x,f.handY,f.Sz+f.rh*d.z).addScaledVector(d,-.085).addScaledVector(palm,-.03))},
-    place:()=>{placeFly();const f=FLY,b=fly.back.position;buildPrecor({face:1,padC:V(0,b.y+.04,b.z+.005),seatY:ex.body.seat,seatZ:fly.seat.position.z,sx:f.sx,py:f.py,Sz:f.Sz,rh:f.rh,drop:f.py-f.handY})},
-    after:p=>{const f=FLY,ph=flyUniPhi(p);RFQ.arms.forEach(([a,sd])=>a.rotation.y=Math.atan2(-Math.sin(sd<0?ph:f.phi1),sd*Math.cos(sd<0?ph:f.phi1)));precorStack(p)},
-    cam:{t:V(0,1.05,.05),yaw:-.35,pitch:.2,dist:4.4}}
+  'apertura-unilateral-pec-fly':{...EX['apertura-posterior-maquina'],nombre:'Apertura posterior unilateral en pec fly',
+    hand:(s,sd,p)=>{const f=RF,phi=rfUniPhi(sd,p),d=V(sd*Math.cos(phi),0,Math.sin(phi)),palm=V(0,-sd,0).cross(d).normalize();return flyT(s,f,d,palm,sd)},
+    after:p=>{RFQ.arms.forEach(([a,sd])=>{const phi=rfUniPhi(sd,p);a.rotation.y=Math.atan2(-Math.sin(phi),sd*Math.cos(phi))});precorStack(p)}}
 });
 // face pull sentado: banco de remo, pies en la plataforma, torso un poco atrás; polea de frente a la altura de la cara
 EQ.frow=new THREE.Group();scene.add(EQ.frow);
@@ -2210,7 +2383,7 @@ function strap(m,a,b,n){const d=b.clone().sub(a),L=d.length();m.position.copy(a)
 function dhShow(v){dh.forEach(o=>Object.values(o).forEach(m=>m.visible=v));dhClip.visible=v}
 dhShow(false);
 Object.assign(EX,{
-  'remo-abierto-polea-sentado':{nombre:'Remo abierto sentado en polea con agarres D largos',grupo:'Espalda',equip:'cable',show:['cable','frow'],musc:{espalda:1,dorsal:.6,deltPost:.7},
+  'remo-abierto-polea-sentado':{nombre:'Remo abierto sentado en polea con agarres D largos',grupo:'Espalda',equip:'cross',show:['cable','frow','cross'],musc:{espalda:1,dorsal:.6,deltPost:.7},
     body:{rx:-6,seat:.46},
     leg:sd=>({ankle:V(sd*.15,.26,FRW?FRW.fz-.05:.9),floor:'abs',up:V(0,.42,-.9),fwd:V(sd*.1,.9,.42),pole:V(sd*.2,1,.2)}),
     arm:{pole:sd=>V(sd,-.1,-.8),ext:5,curl:[45,75,50],axis:sd=>V(sd,0,0),palm:sd=>V(0,-1,0)},
@@ -2226,8 +2399,8 @@ Object.assign(EX,{
         o.grip.position.copy(g);alignY(o.grip,ax);const e1=g.clone().addScaledVector(ax,.07),e2=g.clone().addScaledVector(ax,-.07);
         o.capA.position.copy(e1);alignY(o.capA,ax);o.capB.position.copy(e2);alignY(o.capB,ax);
         const ring=clip.clone().addScaledVector(clip.clone().sub(g).normalize(),-.03);o.ring.position.copy(ring);o.ring.lookAt(g);
-        const n=e1.clone().sub(ring).cross(e2.clone().sub(ring)).normalize();strap(o.sA,ring,e1,n);strap(o.sB,ring,e2,n)})},
-    cam:{t:V(0,.85,.45),yaw:-2.35,pitch:.2,dist:3.6}}
+        const n=e1.clone().sub(ring).cross(e2.clone().sub(ring)).normalize();strap(o.sA,ring,e1,n);strap(o.sB,ring,e2,n)});cxUp(p)},
+    cam:{t:V(0,.9,.8),yaw:-1.95,pitch:.2,dist:5.3}}
 });
 let exId='press-pecho-maquina',ex=EX[exId];
 
@@ -2235,7 +2408,6 @@ let exId='press-pecho-maquina',ex=EX[exId];
 // barras guía, pila de placas con perno selector que sube y baja con la repetición, vidrio al frente. =====
 const TWU={
   lmach:{o:()=>lm,hide:['panel'],face:[0,-1],up:p=>.16*p},
-  lat:{o:()=>lt,hide:['panel'],face:[0,-1],up:p=>.3*p},
   lfp:{o:()=>lf,hide:['win','rods'],face:[1,0],lf:1},
   lext:{o:()=>le,hide:['win'],face:[-1,0],lf:1},
   scurl:{o:()=>sc,hide:['win'],face:[1,0]},
@@ -2280,6 +2452,7 @@ function lfTowerTop(g,mat,w,d,h,hb){const pt=.075,R=Math.min(.22,w*.45),fd=.085,
 function upgradeTowers(){TWA=[];(ex.show||[]).forEach(k=>{const c=TWU[k];if(!c)return;const o=c.o();if(!o||!o.tower)return;
   const T=openTower(o.tower,c.face,o.tower.material,c.lf);(c.hide||[]).forEach(n=>[].concat(o[n]||[]).forEach(m=>m.visible=false));
   const os=o.stack||null;if(os)os.forEach(m=>m.visible=false);TWA.push({T,os,up:c.up})})}
+const upgradeTowers_orig=upgradeTowers;
 function liftTowers(p){TWA.forEach(({T,os,up})=>{let u=0;if(up)u=up(p);else if(os&&os.length>2){const n=os.length;u=os[n-1].position.y-os[0].position.y-(n-1)*(os[1].position.y-os[0].position.y)}T.lift(u)})}
 
 /* v114: PRESS DE PECHO EN MÁQUINA más real
@@ -2601,11 +2774,394 @@ Object.assign(EX['ab-coaster'],{torsoHands:true,                 // el abdomen e
 const TSP=(ids,o)=>ids.forEach(k=>{if(EX[k])Object.assign(EX[k],o)});
 TSP(['jalon-pecho-cerrado-triangulo'],{torsoHands:true,spine:p=>({x:-9*p,w:[.2,.4,.4],head:-5*p})});                      // el pecho sale al encuentro del agarre
 TSP(['remo-abierto-polea-sentado'],{torsoHands:true,spine:p=>({x:6-12*p,head:-3+6*p})});                                    // adelante se deja estirar; al jalar se endereza y saca el pecho
+/* v128: AGARRES DE POLEA hechos en Blender (agarres.glb) y variantes por agarre.
+   Cada agarre: g = mitad del ancho entre manos, y/z = dónde queda el centro del puño respecto al ojo del enganche (origen de la pieza),
+   neu = agarre neutro (palmas encontradas). */
+const AGD={ag_ancha:{g:.50,y:-.072,z:.022,neu:1},ag_media:{g:.42,y:-.092,z:.022,neu:1},ag_angosta:{g:.36,y:-.122,z:.022,neu:1},   // v129: las W se toman del poste lateral, mano en neutro
+  ag_neutro:{g:.085,y:-.105,z:.03,neu:1},
+  ag_prono:{g:.12,y:-.085,z:.035},ag_doble_d:{g:.072,y:-.165,z:0,neu:2},ag_soga:{g:.2,y:-.42,z:0,neu:1},tri:{g:.055,y:0,z:0,neu:1,eye:.21}};
+EQ.ag=new THREE.Group();scene.add(EQ.ag);const AGP={};
+loadGLB('agarres.glb',P=>{Object.keys(AGD).forEach(k=>{if(!P[k])return;const o=P[k];o.position.set(0,0,0);o.quaternion.identity();o.visible=false;EQ.ag.add(o);AGP[k]=o});
+  /* v129: la soga de Blender también en los ejercicios donde la soga sigue a las manos (tríceps, curl martillo, face pull):
+     cada tramo es 1 m de soga trenzada que se estira entre dos puntos; tapones y collarín de la misma pieza */
+  const sw=(m,part)=>{const c=part.clone();c.position.set(0,0,0);c.quaternion.identity();m.geometry=new THREE.BufferGeometry();m.add(c)};
+  if(P.soga_tramo)cb.ropes.forEach(m=>sw(m,P.soga_tramo));if(P.soga_tapon)cb.ends.forEach(m=>sw(m,P.soga_tapon));if(P.soga_collar)sw(cb.sleeve,P.soga_collar);
+  if(C&&ex&&ex.ag)placeEquipStatic()});
+function agShow(k){Object.entries(AGP).forEach(([n,o])=>o.visible=n===k)}
+// pone el agarre en las manos y regresa el ojo del enganche (de donde sale el cable)
+function agAt(k,gw){const d=AGD[k],m=gw('Right').add(gw('Left')).multiplyScalar(.5);
+  if(k==='tri'){EQ.tri.position.copy(m);return m.clone().add(V(0,d.eye,0))}
+  agShow(k);EQ.ag.position.copy(m).sub(V(0,d.y,d.z));return EQ.ag.position.clone()}
+const ARM_PRONO={pole:sd=>V(sd,-.4,-.3),ext:10,curl:[45,75,50],axis:sd=>V(1,0,0)},
+  ARM_NEU={pole:sd=>V(sd*.55,-1,.12),ext:5,curl:[45,75,50],axis:sd=>V(0,-sd,0),palm:sd=>V(-sd,0,0)},
+  ARM_DD={pole:sd=>V(sd*.55,-1,.12),ext:5,curl:[45,75,50],axis:sd=>V(0,0,1),palm:sd=>V(-sd,0,0)};
+const armOf=k=>{const n=AGD[k].neu;return Object.assign({},n===2?ARM_DD:n?ARM_NEU:ARM_PRONO)};
+// jalón con el ancho de agarre W: el codo baja por el mismo arco completo de v127; el antebrazo va del codo a la mano (se abre o se cierra)
+function latHandW(W){return(s,sd,p)=>{const S=C.rest[s+'Arm'].p,L1=C.L.arm*.99,L2=C.L.fore*.98,sx=Math.abs(S.x),dx=Math.max(.03,Math.min(.5*L1,W-sx)),r=Math.sqrt(L1*L1-dx*dx);
+  const f0=10*D2R,f1=Math.PI-Math.asin(Math.min(.9,(L1<.235?.085:.105)/r)),f=f0+(f1-f0)*p,y=r*Math.cos(f),z=r*Math.sin(f);
+  const E=S.clone().add(V(sd*dx,y,z));ex.arm.pole=()=>V(sd*dx,y,z);const h=W-(sx+dx);
+  return E.add(V(sd*h,Math.sqrt(Math.max(.01,L2*L2-h*h)),0))}}
+const JAL=EX['jalon-pecho-abierto-barra'];
+function mkJalon(id,nombre,k,v){EX[id]={...JAL,nombre,var:v,ag:k,show:['lat','ag'],arm:armOf(k),hand:latHandW(AGD[k].g),place:()=>placeLat(),
+  after:(p,gw)=>{latPads();cableTo(agAt(k,gw));latLift(.32*p)}}}
+mkJalon('jalon-pecho-w-ancha','Jalón al pecho con barra W ancha','ag_ancha','W ancha');
+mkJalon('jalon-pecho-w-media','Jalón al pecho con barra W media','ag_media','W media');
+mkJalon('jalon-pecho-w-cerrada','Jalón al pecho con barra W cerrada','ag_angosta','W cerrada');
+mkJalon('jalon-pecho-cerrado-neutro','Jalón al pecho con agarre cerrado neutro','ag_neutro','Cerrado neutro');
+mkJalon('jalon-pecho-cerrado-prono','Jalón al pecho con agarre cerrado prono','ag_prono','Cerrado prono');
+mkJalon('jalon-pecho-doble-d','Jalón al pecho con agarre doble D','ag_doble_d','Doble D');
+// v135: el jalón al pecho con soga se quita de la biblioteca (Diego); su id se queda oculto y muestra el cerrado neutro
+// el triángulo pasa a la máquina de jalón nueva (ya no usa la columna vieja); conserva su id
+// v130: el jalón cerrado con triángulo se quita de la biblioteca; su id se queda (lo usan rutinas guardadas) y muestra el doble D
+EX['jalon-pecho-cerrado-triangulo']={...EX['jalon-pecho-doble-d'],oculto:true};
+EX['jalon-pecho-soga']={...EX['jalon-pecho-cerrado-neutro'],oculto:true};
+// tríceps en polea con los agarres cerrados
+const TRB=EX['extension-triceps-polea-barra'];
+function mkTri(id,nombre,k,v){const W=AGD[k].g;EX[id]={...TRB,nombre,var:v,ag:k,show:['cable','cross','ag'],arm:Object.assign(armOf(k),{pole:sd=>V(sd*.15,0,-1)}),
+  hand:(s,sd,p)=>pushdown(s,sd,p,W,W),
+  after:(p,gw)=>{cb.ropes.forEach(r=>r.visible=false);cb.ends.forEach(r=>r.visible=false);cb.sleeve.visible=false;EQ.tbar.visible=false;
+    const e=agAt(k,gw);cb.clip.position.copy(e);cb.clip.lookAt(CB.P);between(cb.cab,e,CB.P);cxUp(p)}}}
+mkTri('extension-triceps-polea-neutro','Extensión de tríceps en polea con agarre neutro','ag_neutro','Agarre neutro');
+mkTri('extension-triceps-polea-prono','Extensión de tríceps en polea con agarre prono','ag_prono','Agarre prono');
+mkTri('extension-triceps-polea-doble-d','Extensión de tríceps en polea con doble D','ag_doble_d','Doble D');
+TSP(Object.keys(EX).filter(k=>/^jalon-pecho-/.test(k)&&k!=='jalon-pecho-abierto-barra'),{torsoHands:true,spine:JAL.spine,scap:JAL.scap});
+
+/* v130: postura de press en banco (foto de Diego): pies abiertos y jalados hacia atrás, casi debajo de las rodillas (rodilla bien doblada),
+   rodillas hacia afuera y un arco ligero de la espalda baja con glúteo y hombros en el banco. */
+['press-pecho-barra','press-pecho-mancuernas'].forEach(k=>{EX[k].leg=sd=>({ankle:V(sd*.38,0,.36),pole:V(sd*.45,.35,1),fwd:V(sd*.3,0,1)})});
+TSP(['press-pecho-barra','press-pecho-mancuernas'],{spine:p=>({x:-9,w:[.6,.3,.1],head:3})});
+/* v130: elevación lateral con grillete en el crossover (ya no usa su columna propia). La polea baja de la torre a la izquierda del
+   usuario queda donde estaba la de la columna vieja; el cable cruza por delante hasta el grillete del brazo derecho y la pila sube. */
+function placeCrossLat(){EQ.cross.position.set(0,0,0);placeCross();crossParts(true);
+  const hp=C.rest.Hips.p,hw=G.localToWorld(hp.clone()),tgt=V(hw.x+.63,.2,hw.z+.42),rx=CXQ.TX-CX_IN,wl=V(rx-.11,.2,CXQ.zc),sh=tgt.clone().sub(wl);sh.y=0;
+  EQ.cross.position.copy(sh);EQ.cross.updateMatrixWorld(true);
+  cxq.car[1].position.set(rx-.05,.23,CXQ.zc);cxq.wheel[1].position.copy(wl);CXQ.P[1]=wl.clone().add(sh);
+  const y0=G.localToWorld(C.rest.RightArm.p.clone()).y-.03;cxq.car[0].position.set(-rx+.05,y0+.03,CXQ.zc);cxq.wheel[0].position.set(-rx+.11,y0,CXQ.zc);
+  CXQ.P[0]=cxq.wheel[0].position.clone().add(sh);cxSync()}
+Object.assign(EX['elevacion-lateral-polea-grillete'],{equip:'cross',show:['cross'],place:placeCrossLat,after:p=>rearAfterUni(p),
+  cam:{t:V(.25,1.05,.1),yaw:.3,pitch:.12,dist:4.6}});
 TSP(['face-pull-polea','face-pull-sentado','deltoides-posterior-polea'],{torsoHands:true,spine:p=>({x:-6*p,w:[.1,.35,.55],head:-3*p})});
-TSP(['apertura-posterior-maquina'],{spine:p=>({x:-5*p,w:[0,.35,.65],head:-2*p})});                                           // pecho contra el cojín: solo se arquea la dorsal alta
+TSP(['apertura-posterior-maquina','apertura-unilateral-pec-fly'],{spine:p=>({x:-5*p,w:[0,.35,.65],head:-2*p})});                                           // pecho contra el cojín: solo se arquea la dorsal alta
 TSP(['elevacion-piernas-maquina','elevacion-piernas-colgado'],{torsoHands:true,spine:p=>({x:3+17*p,w:[.5,.3,.2],keepChest:true})});
 TSP(['elevacion-piernas-colgado'],{scap:()=>V(0,.02,0)});                                                                 // colgado: hombro un poco arriba, sin doblar los codos   // arriba la pelvis se enrolla
 TSP(['hip-thrust'],{torsoHands:true,spine:p=>({x:9*p,w:[.5,.3,.2],keepChest:'rest',head:-10*p})});                                           // arriba: pelvis metida, costillas abajo y barbilla al pecho
+
+/* ===================== v133 · ESTACIÓN DOBLE EN EL CROSSOVER (multi.glb) =====================
+   Como la Tayga de 5 estaciones (foto de Diego): a cada torre del crossover se le pega por fuera un bloque de dos pilas
+   espalda con espalda: JALÓN AL PECHO al frente y REMO BAJO atrás (2 jalones + 2 remos en total).
+   Todos los jalones (menos el Nautilus) y todos los remos en polea usan la estación derecha: el crossover se gira o se recorre
+   para que la estación quede en el usuario. El jalón reusa asiento, rodillos, brazo, placas, tapa y barra de lat.glb (sin su torre). */
+const MTB={XB:2.27,JZ:.90,SR:-.15,TOP:2.31,WZ:-.47,FZ:-.66};
+let MTG=null,MTR=null;
+// multi.glb viene en piezas (bloque, unión, jalón, remo, carro) para enseñar solo la parte de la jaula que usa cada ejercicio
+loadGLB('multi.glb',P=>{const mkB=()=>{const g=new THREE.Group(),o={g};['bloque','union','jalon','remo','carro'].forEach(n=>{const m=P['multi_'+n].clone();m.position.set(0,0,0);m.quaternion.identity();g.add(m);o[n]=m});return o};
+  const r=mkB(),l=mkB();l.g.scale.set(-1,1,1);l.carro.visible=false;MTR={r,l};mtInit()});
+function mtInit(){if(!MTR||!LTG||!CXG||MTG)return;const {r,l}=MTR,B=LTB;EQ.cross.add(r.g);EQ.cross.add(l.g);
+  // placas: la pila del frente (jalón) mira a +z y la de atrás (remo) a -z; las del bloque izquierdo son solo de adorno
+  const mkS=(par,z,rot)=>{const s=[];for(let i=0;i<B.n;i++){const o=LTG.stack[0].clone();o.position.set(MTB.XB,B.y0+i*B.pit,z);o.rotation.set(0,rot,0);par.add(o);s.push(o)}
+    const t=LTG.tapa.clone();t.position.set(MTB.XB,B.y0+(B.n-1)*B.pit+.015,z);t.rotation.set(0,rot,0);par.add(t);return{s,t,z,g:[...s,t]}};
+  MTG={r:r.g,R:r,l:l.g,rj:mkS(r.g,MTB.JZ-.75,Math.PI),rr:mkS(r.g,MTB.SR,0),lj:mkS(l.g,MTB.JZ-.75,Math.PI),lr:mkS(l.g,MTB.SR,0),yc:.8,
+    cab:[0,1,2,3].map(()=>{const m=mk(CY(.004,1,8),M.bar,EQ.cross);r.g.add(m);return m})};
+  [[r.g,MTB.JZ-.75,2],[l.g,MTB.JZ-.75,-1],[l.g,MTB.SR,-1]].forEach(([par,z,i])=>{const m=i>=0?MTG.cab[i]:mk(CY(.004,1,8),M.bar,EQ.cross);if(i<0)par.add(m);
+    between(m,V(MTB.XB,B.y0+(B.n-1)*B.pit+.115,z),V(MTB.XB,MTB.TOP-.16,z))});
+  mtCarro(MTG.yc);mtLift(0);if(C&&ex&&ex.show&&ex.show.includes('cross'))placeEquipStatic()}
+function mtLift(u){if(!MTG)return;const B=LTB,S=MTG.rr;S.s.forEach((m,i)=>m.position.y=B.y0+i*B.pit+(i>=B.sel?u:0));
+  const ty=B.y0+(B.n-1)*B.pit+.015+u;S.t.position.y=ty;between(MTG.cab[0],V(MTB.XB,ty+.1,MTB.SR),V(MTB.XB,MTB.TOP-.16,MTB.SR))}
+// carro del remo: la polea queda a la altura de las manos (yc = centro de la polea); el cable baja de la polea de regreso
+function mtCarro(yc){MTG.yc=yc;MTG.R.carro.position.set(MTB.XB,yc,MTB.WZ);between(MTG.cab[3],V(MTB.XB,MTB.TOP-.16,MTB.WZ+.05),V(MTB.XB,yc,MTB.WZ+.05))}
+// el cable sale por abajo de la polea del carro, derecho hacia el agarre
+const mtExit=()=>MTG?MTG.r.localToWorld(V(MTB.XB,MTG.yc-.05,MTB.WZ-.01)):V(0,.8,2);
+function mtGrip(w){if(!MTG)return;between(MTG.cab[1],MTG.r.worldToLocal(mtExit()),MTG.r.worldToLocal(w.clone()));MTG.cab[1].visible=true}
+// k = 'j' (jalón, el crossover gira 180°) o 'r' (remo). Solo se ve el bloque derecho con la estación que se usa (sin torres del crossover).
+function mtPlace(k){EQ.cross.position.set(0,0,0);placeCross();crossParts(true);
+  const hw=G.localToWorld(C.rest.Hips.p.clone()),zc=CXQ.zc;
+  if(MTG){EQ.cross.children.forEach(c=>c.visible=c===MTG.r);MTG.r.position.z=zc;MTG.l.position.z=zc;
+    const R=MTG.R;R.union.visible=false;R.jalon.visible=k==='j';R.remo.visible=R.carro.visible=k==='r';
+    MTG.rj.g.forEach(m=>m.visible=k!=='j');MTG.cab[2].visible=k!=='j';MTG.cab[1].visible=MTG.cab[3].visible=k==='r';mtLift(0)}
+  if(k==='j'){EQ.cross.rotation.set(0,Math.PI,0);EQ.cross.position.set(hw.x+MTB.XB,0,hw.z+MTB.JZ+zc)}
+  else{// remo: rodillas apenas dobladas con los pies en las pisaderas (más lejos que antes: más recorrido)
+    const D=legD(30),dz=Math.sqrt(Math.max(.1,D*D-Math.pow(hw.y-.26,2)));FRW={fz:hw.z+dz+.05,pz:hw.z+dz+.07};
+    EQ.cross.rotation.set(0,0,0);EQ.cross.position.set(hw.x-MTB.XB,0,FRW.pz-MTB.FZ-zc);
+    if(MTG&&ex.hand){const y=[0,1].map(p=>G.localToWorld(ex.hand('Right',-1,p).clone()).y);mtCarro((y[0]+y[1])/2-.04+.05)}}
+  EQ.cross.updateMatrixWorld(true)}
+// en los demás ejercicios del crossover se ve solo el crossover (sin las estaciones)
+const placeCross1=placeCross;placeCross=function(){EQ.cross.children.forEach(c=>c.visible=true);placeCross1();if(MTG){MTG.r.visible=MTG.l.visible=false;mtLift(0)}};
+// el agarre y la barra se pueden girar (en el remo el cable va al frente): se regresan derechos en los jalones
+const agAt0=agAt;agAt=function(k,gw){EQ.ag.quaternion.identity();return agAt0(k,gw)};
+// jalón: la máquina Life Fitness se cambia por la estación del crossover
+const placeLat2=placeLat;placeLat=function(){placeLat2();EQ.latbar.quaternion.identity();if(LTG)LTG.marco.visible=false;mtPlace('j')};
+// mtInit corre cuando ya cargaron multi.glb, lat.glb y cross.glb (en cualquier orden)
+{const iv=setInterval(()=>{if(MTG)return clearInterval(iv);mtInit()},300)}
+Object.keys(EX).filter(k=>/^jalon-pecho-/.test(k)).forEach(k=>{EX[k].show=[...new Set([...(EX[k].show||[]),'cross'])].filter(s=>s!=='col');EX[k].equip='lat'});
+EX['jalon-pecho-abierto-barra'].nombre='Jalón al pecho con barra abierta';
+
+/* ---- REMO SENTADO EN POLEA BAJA con todos los agarres ---- */
+// pone el agarre girado para que su ojo apunte a la polea (P, mundo); regresa el ojo
+function agAtQ(k,gw,P){const d=AGD[k],m=gw('Right').add(gw('Left')).multiplyScalar(.5),y=P.clone().sub(m).normalize(),x=V(1,0,0);
+  x.addScaledVector(y,-x.dot(y)).normalize();const q=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,x.clone().cross(y)));
+  agShow(k);EQ.ag.quaternion.copy(q);EQ.ag.position.copy(m).sub(V(0,d.y,d.z).applyQuaternion(q));return EQ.ag.position.clone()}
+// misma relación mano–agarre que en el jalón, girada 90° (el cable ya no viene de arriba sino del frente): y → z, z → -y
+const RX=v=>V(v.x,-v.z,v.y);
+function rowArm(k,close){const n=AGD[k]?AGD[k].neu:0,b=n===2?ARM_DD:n?ARM_NEU:ARM_PRONO;
+  return{ext:5,curl:[45,75,50],axis:sd=>RX(b.axis(sd)),palm:b.palm?sd=>RX(b.palm(sd)):sd=>V(0,-1,0),pole:close?sd=>V(sd*.3,-.45,-1):sd=>V(sd,-.15,-.8)}}
+// manos: adelante con los brazos estirados (bajando un poco hacia la polea) → a la parte baja del pecho (abierto) o al abdomen (cerrado)
+function rowHand(W,close){return(s,sd,p)=>{const S=C.rest[s+'Arm'].p,sx=Math.abs(S.x),r=.94*(C.L.arm+C.L.fore),dx=W-sx,dy=-.2;
+  const b0=V(sd*W,S.y+dy,S.z+Math.sqrt(Math.max(.01,r*r-dx*dx-dy*dy)));
+  const t=close?V(sd*W,S.y-.3,C.met.chestZ+.05):V(sd*W,S.y-.15,C.met.chestZ);
+  return b0.lerp(t,p)}}
+const ROW0=EX['remo-abierto-polea-sentado'];
+/* v136: la planta queda sobre la pisadera de Blender (inclinada 28°, centro a .30 m de alto): antes quedaba en el aire con solo los dedos tocando */
+const PIS={n:V(0,Math.sin(28*D2R),-Math.cos(28*D2R)),u:V(0,Math.cos(28*D2R),Math.sin(28*D2R))};
+const ROWB={...ROW0,show:['cross','ag'],cable:undefined,body:{rx:-3,seat:.46},
+  leg:sd=>{if(!FRW||FRW.pz==null)return{ankle:V(sd*.15,.26,FRW?FRW.fz-.05:.9),floor:'abs',up:V(0,.42,-.9),fwd:V(sd*.1,.9,.42),pole:V(sd*.2,1,.2)};
+    const a=V(sd*.14,.30,FRW.pz).addScaledVector(PIS.u,-.03).addScaledVector(PIS.n,.006+footY());
+    return{ankle:a,floor:'abs',up:PIS.n.clone(),fwd:PIS.u.clone().add(V(sd*.08,0,0)),pole:V(sd*.2,1,.2)}},
+  place:()=>mtPlace('r'),cam:{t:V(0,.8,.7),yaw:-1.95,pitch:.18,dist:4.4}};
+function mkRemo(id,nombre,k,v,W,close){EX[id]={...ROWB,nombre,var:v,ag:k,arm:rowArm(k,close),hand:rowHand(W,close),
+  after:(p,gw)=>{mtGrip(agAtQ(k,gw,mtExit()));mtLift(.3*p)}}}
+mkRemo('remo-polea-w-ancha','Remo sentado en polea con barra W ancha','ag_ancha','W ancha',AGD.ag_ancha.g,false);
+mkRemo('remo-polea-w-media','Remo sentado en polea con barra W media','ag_media','W media',AGD.ag_media.g,false);
+mkRemo('remo-polea-w-cerrada','Remo sentado en polea con barra W cerrada','ag_angosta','W cerrada',AGD.ag_angosta.g,false);
+mkRemo('remo-polea-cerrado-neutro','Remo sentado en polea con agarre cerrado neutro','ag_neutro','Cerrado neutro',AGD.ag_neutro.g,true);
+mkRemo('remo-polea-cerrado-prono','Remo sentado en polea con agarre cerrado prono','ag_prono','Cerrado prono',AGD.ag_prono.g,true);
+mkRemo('remo-polea-doble-d','Remo sentado en polea con agarre doble D','ag_doble_d','Doble D',AGD.ag_doble_d.g,true);
+mkRemo('remo-polea-soga','Remo sentado en polea con soga','ag_soga','Soga',AGD.ag_soga.g,false);
+// barra larga de jalón (la de lat.glb), agarre prono abierto
+EX['remo-polea-barra']={...ROWB,nombre:'Remo sentado en polea con barra larga',var:'Barra larga',show:['cross','latbar'],arm:rowArm('bar',false),hand:rowHand(.36,false),
+  after:(p,gw)=>{const m=gw('Right').add(gw('Left')).multiplyScalar(.5),P=mtExit(),y=P.clone().sub(m).normalize(),x=V(1,0,0);x.addScaledVector(y,-x.dot(y)).normalize();
+    EQ.latbar.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,x.clone().cross(y)));EQ.latbar.position.copy(m);mtGrip(m.clone().addScaledVector(y,.06));mtLift(.3*p)}};
+// el remo con agarres D largos se pasa a la estación (antes: banco suelto frente al crossover)
+EX['remo-abierto-polea-sentado']={...ROWB,show:['cable','cross'],arm:ROW0.arm,hand:ROW0.hand,var:'Agarres D largos',
+  place:()=>{placeCable();[...cb.ups,cb.top,cb.base,cb.rail,cb.car,cb.wheel,...cb.stack].forEach(m=>m.visible=false);ROWB.place();CB={P:mtExit()}},
+  after:(p,gw,grips)=>{CB={P:mtExit()};ROW0.after(p,gw,grips);cxc.forEach(m=>m.visible=false);
+    const keep=new Set([dhClip,...dh.flatMap(o=>Object.values(o))]);EQ.cable.children.forEach(c=>{if(!keep.has(c))c.visible=false});mtGrip(dhClip.position.clone());mtLift(.3*p)}};
+TSP(Object.keys(EX).filter(k=>/^remo-polea-|^remo-abierto-polea/.test(k)),{torsoHands:true,spine:p=>({x:13-15*p,head:-4+6*p})});   // adelante el torso se va al frente (más recorrido); atrás casi derecho
+
+/* v135: FACE PULL SENTADO en la estación de remo: mismo banco y pisaderas del remo, con el carro de la polea subido a la altura
+   de la cara (antes: banco suelto hecho con cajas frente al crossover). La soga es la de Blender. */
+{const FPS=EX['face-pull-sentado'],FP=EX['face-pull-polea'];
+ EX['face-pull-sentado']={...FPS,show:['cable','cross'],body:{rx:-12,seat:.46},leg:ROWB.leg,
+  place:()=>{placeCable();[...cb.ups,cb.top,cb.base,cb.rail,cb.car,cb.wheel,...cb.stack].forEach(m=>m.visible=false);mtPlace('r');CB={P:mtExit()}},
+  after:(p,gw,grips)=>{CB={P:mtExit()};FP.after(p,gw,grips);
+    const keep=new Set([...cb.ropes,...cb.ends,cb.sleeve,cb.clip,cb.cab]);EQ.cable.children.forEach(c=>{if(!keep.has(c))c.visible=false});mtLift(.3*p)},
+  cam:{t:V(0,1.0,.8),yaw:-1.95,pitch:.18,dist:4.8}}}
+
+/* ===================== v134 · REMO T en Blender (tbr.glb) =====================
+   Misma estructura que ya estaba aprobada, ahora con tubos de verdad (cuadrados con esquinas redondeadas, tapas, soleras,
+   zapatas). Los discos los sigue poniendo el visor. Más rango: abajo los brazos cuelgan completos y arriba las manos llegan
+   al abdomen con los codos bien atrás. Dos variantes: agarre abierto (puños a los lados) y agarre cerrado neutro. */
+let TBG=null;loadGLB('tbr.glb',P=>{TBG=P;if(C&&ex&&ex.equip==='mtbr')placeEquipStatic()});
+const TBK={close:false};
+const tbH=(sd,a,x)=>TBK.close?V(sd*.05,TBM.yokeH*.55,TBM.yokeZ).applyAxisAngle(V(1,0,0),a).add(TBM.P):tbHandle(sd,a,x);
+tbSolve=function(){const L=C.L.arm+C.L.fore,Sw=G.localToWorld(C.rest.RightArm.p.clone()),d=a=>tbH(-1,a).distanceTo(Sw)-.085;
+  let a0=-.05;while(a0>-1.2&&d(a0)>.995*L)a0-=.005;                      // abajo: brazos colgando completos (escápulas abiertas)
+  let a1=a0;while(a1>-1.5&&d(a1)>(TBK.close?.48:.52)*L)a1-=.005;         // arriba: manos al abdomen, codos bien atrás
+  TBA.a0=a0;TBA.a1=a1;
+  const Hw=G.localToWorld(C.rest.RightUpLeg.p.clone()),Ll=C.L.thigh+C.L.shin,fy=C.rest.RightFoot.p.y;let az=-.4;
+  while(az>-.7){const A=V(-.16,fy+tbSurf(az),az);if(A.distanceTo(Hw)>=.97*Ll)break;az-=.005}
+  TBA.az=az};
+function placeTB3(close){TBK.close=close;buildTB2();if(!TBG)return;const g=EQ.mtbr,L=TBQ.lev;
+  g.children.forEach(c=>{if(c!==L)c.visible=false});
+  L.children.forEach(c=>{const p=c.geometry&&c.geometry.parameters;c.visible=c.material===M.plate||(p&&p.radiusTop===.03&&p.height===.046)});   // solo los discos y sus bujes
+  const m=TBG.tbr_marco.clone(),l=TBG.tbr_palanca.clone();[m,l].forEach(o=>{o.position.set(0,0,0);o.quaternion.identity()});g.add(m);L.add(l)}
+const RT=EX['remo-t'];
+EX['remo-t']={...RT,nombre:'Remo T con apoyo de pecho, agarre abierto',var:'Agarre abierto',place:()=>placeTB3(false),
+  hand:(s,sd,p)=>{const a=TBA.a0+(TBA.a1-TBA.a0)*p,Hd=tbH(sd,a,.265+.075*p),Sw=G.localToWorld(C.rest[s+'Arm'].p.clone());
+    return toLocalP(Hd.addScaledVector(Sw.sub(Hd).normalize(),.085))}};
+EX['remo-t-cerrado']={...EX['remo-t'],nombre:'Remo T con apoyo de pecho, agarre cerrado',var:'Agarre cerrado',place:()=>placeTB3(true),
+  arm:{pole:sd=>V(sd*.15,-.4,-1),ext:8,curl:[45,75,50],axis:sd=>V(0,.35,1),palm:sd=>V(-sd,0,0)},   // codos pegados al cuerpo, hacia la cadera
+  hand:(s,sd,p)=>{const a=TBA.a0+(TBA.a1-TBA.a0)*p,Hd=tbH(sd,a),Sw=G.localToWorld(C.rest[s+'Arm'].p.clone());
+    return toLocalP(Hd.addScaledVector(Sw.sub(Hd).normalize(),.085))}};
+
+/* ===================== v135 · JALÓN NAUTILUS NITRO en Blender (nau.glb) =====================
+   Según las fotos de Diego: máquina blanca, torre abierta de dos postes con la pila entre ellos (las placas ven de lado),
+   placa plateada de instrucciones sin imágenes, leva atrás en su arco, eje de las palancas en el poste trasero. Cada palanca
+   sube del eje hacia el frente por un lado de la torre y de su punta cuelga una varilla con agarre en "J".
+   Trabaja el brazo derecho; el izquierdo se queda arriba sosteniendo su agarre (palanca quieta). Más recorrido que antes:
+   arriba el brazo sale más estirado hacia arriba y abajo la mano llega a la altura de la barbilla. */
+let NAG=null;loadGLB('nau.glb',P=>{NAG=P;if(C&&ex&&ex.equip==='nau')placeEquipStatic()});
+const NN={P:V(0,1.22,1.42),R:1.32,X:.28,CAM:V(0,.74,1.30),CR:.14,n:16,pit:.03,y0:.16,sel:11,TT:1.62,TB:1.06,ZC:.89,A:V(0,.11,.125),g:null,ax:{}};
+function nnPath(s,sd,p){const S=C.rest[s+'Arm'].p,L=C.L.arm+C.L.fore;
+  const P0=V(sd*.08,.84*L,.46*L),Cc=V(sd*.1,.12*L,.6*L),P2=V(sd*.05,.03,.2*L),u=1-p;
+  return S.clone().add(P0.multiplyScalar(u*u)).add(Cc.multiplyScalar(2*u*p)).add(P2.multiplyScalar(p*p))}
+const nnGrip=(s,sd,p)=>G.localToWorld(nnPath(s,sd,p));
+// punto de la varilla en el agarre (A) con el agarre girado un ángulo a alrededor de x
+const nnA=(g,a)=>g.clone().add(NN.A.clone().applyAxisAngle(V(1,0,0),a));
+function nnSolve(g){let a=0,t=null;for(let k=0;k<4;k++){const A=nnA(g,a);t=nauTip2(NN.P.y,NN.P.z,NN.R,NN.h,A.y,A.z);if(!t)return null;
+    a=Math.atan2(-(t[1]-A.z),t[0]-A.y)}return{a,tip:V(0,t[0],t[1]),A:nnA(g,a)}}
+function placeNau3(){EQ.nau.children.forEach(c=>c.visible=false);if(NN.g){EQ.nau.remove(NN.g);NN.g=null}if(!NAG)return;
+  const g=NN.g=new THREE.Group();EQ.nau.add(g);const cl=n=>{const o=NAG[n].clone();o.position.set(0,0,0);o.quaternion.identity();o.scale.set(1,1,1);return o};
+  g.add(cl('nau_marco'));
+  // largo de la varilla para este cuerpo: la punta siempre arriba del agarre y la varilla lo más vertical posible
+  const pts=[...Array(13)].map((_,j)=>nnGrip('Right',-1,j/12));let best=null;
+  for(let h=.4;h<=.95;h+=.01){NN.h=h;let ok=true,sw=0;for(const q of pts){const r=nnSolve(q);if(!r||r.tip.y<r.A.y+.2){ok=false;break}sw=Math.max(sw,Math.abs(r.a))}
+    if(ok&&(!best||sw<best.sw))best={h,sw}}
+  NN.h=best?best.h:.6;
+  NN.pl=[...Array(NN.n)].map((_,i)=>{const o=cl('nau_placa');o.rotation.y=Math.PI/2;o.position.set(0,NN.y0+i*NN.pit,NN.ZC);g.add(o);return o});
+  NN.tapa=cl('nau_tapa');NN.tapa.rotation.y=Math.PI/2;g.add(NN.tapa);
+  NN.cam=cl('nau_leva');NN.cam.position.copy(NN.CAM);g.add(NN.cam);
+  NN.side=SIDES.map(([s,sd])=>{const L=new THREE.Group();L.position.set(sd*NN.X,NN.P.y,NN.P.z);g.add(L);const l=cl('nau_palanca');L.add(l);
+    const rod=cl('nau_varilla'),grip=cl('nau_agarre');g.add(rod);g.add(grip);return{s,sd,L,rod,grip}});
+  NN.rol=cl('nau_rodillos');NN.post=cl('nau_poste');g.add(NN.rol);g.add(NN.post);
+  NN.cab=[0,1,2,3].map(()=>mk(CY(.0045,1,8),M.dark,g));
+  NN.a0=null}
+// rodillos sobre los muslos (mundo): a la altura del 80 % del muslo, un poco arriba
+function nnRoller(){const q=SIDES.map(([s])=>{const h=C.bones[s+'UpLeg'].getWorldPosition(V()),k=C.bones[s+'Leg'].getWorldPosition(V());return h.lerp(k,.8).add(V(0,.115,0))}),c=q[0].add(q[1]).multiplyScalar(.5);c.x=0;return c}
+// v136: a una mano, la otra se sostiene de la máquina: toma la punta del rodillo de su lado (palma abajo)
+function nnHold(s,sd){const c=nnRoller(),Sw=G.localToWorld(C.rest[s+'Arm'].p.clone()),w=V(sd*.15,c.y+.062,c.z-.01);
+  return toLocalP(w.addScaledVector(Sw.sub(w).normalize(),.05))}
+const nnWork=s=>NN.both||s==='Right';
+function nauAfter3(p,gw){if(!NN.g)return;let ang=0;
+  NN.side.forEach(o=>{const work=nnWork(o.s),gp=work?gw(o.s):nnGrip(o.s,o.sd,0),r=nnSolve(gp);if(!r)return;   // el agarre que no se usa se queda colgando arriba
+    const x=o.sd*NN.X,tip=V(x,r.tip.y,r.tip.z),la=Math.atan2(r.tip.y-NN.P.y,r.tip.z-NN.P.z);   // palanca: +z local apunta a la punta
+    o.L.rotation.set(-la,0,0);if(o.s==='Right')ang=la;
+    o.grip.position.copy(gp);o.grip.rotation.set(r.a,0,0);NN.ax[o.sd]=V(0,0,1).applyAxisAngle(V(1,0,0),r.a);
+    const A=gp.clone().add(NN.A.clone().applyAxisAngle(V(1,0,0),r.a)),d=tip.clone().sub(A);
+    o.rod.position.copy(tip);o.rod.quaternion.setFromUnitVectors(V(0,-1,0),d.clone().normalize().negate());o.rod.scale.set(1,d.length(),1);
+    const eye=V(x,0,0).add(NN.P.clone().setX(0)).add(V(0,-.045,.32).applyAxisAngle(V(1,0,0),-la));   // ojo del cable en la palanca
+    const toE=V(0,eye.y-NN.CAM.y,eye.z-NN.CAM.z).normalize().multiplyScalar(NN.CR);between(NN.cab[o.s==='Right'?0:1],eye,NN.CAM.clone().add(toE).setX(o.sd*.03))});
+  if(NN.a0===null&&p<.02)NN.a0=ang;const turn=NN.a0===null?0:NN.a0-ang;NN.cam.rotation.x=turn*2.2;
+  // la pila sube con la(s) palanca(s) que trabajan
+  const up=(NN.both?.26:.2)*p;NN.pl.forEach((o,i)=>o.position.y=NN.y0+i*NN.pit+(i>=NN.sel?up:0));
+  const ty=NN.y0+(NN.n-1)*NN.pit+.013+up;NN.tapa.position.set(0,ty,NN.ZC);
+  between(NN.cab[2],V(0,ty+.1,NN.ZC),V(0,NN.TT-.1,NN.ZC));between(NN.cab[3],V(0,NN.TT-.1,NN.TB+.11),V(0,NN.CAM.y,NN.CAM.z-NN.CR));
+  // rodillos sobre los muslos y su poste desde el soporte del asiento
+  const c=nnRoller();NN.rol.position.copy(c);const b=V(0,ex.body.seat-.075,.15),e=c.clone().add(V(0,-.03,0)),dd=e.clone().sub(b);
+  NN.post.position.copy(b);NN.post.quaternion.setFromUnitVectors(V(0,1,0),dd.clone().normalize());NN.post.scale.set(1,dd.length(),1)}
+const NAU_ARM={pole:sd=>V(sd*.6,-1,-.25),ext:5,curl:[45,75,50],axis:sd=>NN.ax[sd]?toLocalD(NN.ax[sd]):V(0,0,1),palm:sd=>V(-sd,0,0)};
+Object.assign(EX['jalon-nautilus'],{place:()=>{NN.both=false;placeNau3()},after:nauAfter3,body:{rx:10,seat:.47},
+  hand:(s,sd,p)=>s==='Right'?nnPath(s,sd,p):nnHold(s,sd),
+  arm:{pole:sd=>sd>0?V(sd*.8,-.3,-.6):NAU_ARM.pole(sd),ext:5,curl:[45,75,50],axis:sd=>sd>0?toLocalD(V(1,0,0)):NAU_ARM.axis(sd),palm:sd=>sd>0?toLocalD(V(0,-1,0)):NAU_ARM.palm(sd)},
+  cam:{t:V(0,1.2,.55),yaw:-2.25,pitch:.16,dist:5.1}});
+// v136: la misma máquina a dos manos: las dos palancas bajan juntas
+EX['jalon-nautilus-dos']={...EX['jalon-nautilus'],nombre:'Jalón en máquina Nautilus a dos manos',place:()=>{NN.both=true;placeNau3()},
+  hand:(s,sd,p)=>nnPath(s,sd,p),arm:NAU_ARM};
+
+/* ===================== v137 · CURL FEMORAL ACOSTADO Life Fitness en Blender (lcf.glb) =====================
+   Según las fotos de Diego: banco en "V", torre Life Fitness en la cabecera (esquina redondeada del lado del usuario, placa negra
+   sin imágenes), agarres bajo el frente del cojín de pecho, poste del eje a la altura de la rodilla con leva gris y palanca de un
+   lado con un rodillo largo. La máquina es fija: el cuerpo se recorre sobre el cojín hasta que la rodilla queda en el eje
+   (rodillas justo afuera del cojín, como dice la placa); el rodillo se ajusta al largo de la pierna. */
+let LFG=null;loadGLB('lcf.glb',P=>{LFG=P;if(C&&ex&&ex.place===placeLCF)placeEquipStatic()});
+const LCF={PV:V(-.26,.864,-.40),GP:[V(-.25,.40,.60),V(.25,.40,.60)],off:V(),n:14,pit:.032,y0:.24,sel:9,TZ:.89,ZF:.72,TOP:1.72,g:null};
+function placeLCF(){EQ.lcm.children.forEach(c=>c.visible=false);if(LCF.g){EQ.lcm.remove(LCF.g);LCF.g=null}
+  LCF.off.set(0,0,0);placeBody();const K=lcKnee(-1);LCF.off.set(0,LCF.PV.y-K.y,LCF.PV.z-K.z);placeBody();   // rodilla en el eje
+  if(!LFG)return;const g=LCF.g=new THREE.Group();EQ.lcm.add(g);const cl=n=>{const o=LFG[n].clone();o.position.set(0,0,0);o.quaternion.identity();o.scale.set(1,1,1);g.add(o);return o};
+  cl('lcf_marco');LCF.pl=[...Array(LCF.n)].map((_,i)=>{const o=cl('lcf_placa');o.position.set(0,LCF.y0+i*LCF.pit,LCF.TZ);return o});LCF.tapa=cl('lcf_tapa');
+  LCF.lev=cl('lcf_palanca');LCF.lev.position.copy(LCF.PV);LCF.rol=cl('lcf_rodillo');LCF.cam=cl('lcf_leva');LCF.cam.position.copy(LCF.PV).add(V(-.13,0,0));
+  LCF.cab=[0,1,2,3].map(()=>mk(CY(.0045,1,8),M.dark,g));LCF.cab2=null;LCF.a0=null}
+function lcfAfter(p){if(!LCF.g)return;const PV=LCF.PV,R=lcKnee(-1).add(lcRollV(p)),d=V(0,R.y-PV.y,R.z-PV.z),a=Math.atan2(d.y,-d.z);
+  if(LCF.a0===null)LCF.a0=Math.atan2(lcRollV(0).y+lcKnee(-1).y-PV.y,-(lcRollV(0).z+lcKnee(-1).z-PV.z));
+  LCF.lev.rotation.set(a,0,0);LCF.rol.position.set(PV.x,PV.y+d.y,PV.z+d.z);LCF.rol.rotation.set(a,0,0);LCF.cam.rotation.set(a-LCF.a0,0,0);
+  const up=.18*p;LCF.pl.forEach((o,i)=>o.position.y=LCF.y0+i*LCF.pit+(i>=LCF.sel?up:0));const ty=LCF.y0+(LCF.n-1)*LCF.pit+.015+up;LCF.tapa.position.set(0,ty,LCF.TZ);
+  const top=LCF.TOP-.16,fl=V(PV.x-.07,.1,PV.z+.02);between(LCF.cab[0],V(0,ty+.1,LCF.TZ),V(0,top,LCF.TZ));between(LCF.cab[1],V(0,top,LCF.TZ-.1),V(0,.145,LCF.ZF-.06));
+  between(LCF.cab[2],V(0,.1,LCF.ZF-.1),V(fl.x,.1,fl.z));between(LCF.cab[3],fl,V(PV.x-.13,PV.y-.13,PV.z))}
+{const E=EX['curl-femoral-acostado'];
+ EX['curl-femoral-acostado']={...E,body:{...E.body,anchor:()=>({local:V(0,C.rest.Hips.p.y,lcFront()),world:V(0,LCB.BT,LCB.HZ).add(LCF.off)})},
+  hand:(s,sd)=>toLocalP(LCF.GP[sd<0?0:1].clone()),
+  arm:{pole:sd=>V(sd*.6,-1,-.2),ext:5,curl:[50,75,50],axis:sd=>toLocalD(V(0,1,0)),palm:sd=>toLocalD(V(-sd,0,0))},
+  place:placeLCF,after:lcfAfter,cam:{t:V(0,.8,.2),yaw:1.35,pitch:.22,dist:4.4}}}
+
+/* ===================== v138 · PILA LIFE FITNESS en todas las máquinas Life Fitness (lf_pila.glb) =====================
+   Placas de 15 lb (la de arriba marca 10: 10, 25, 40 …), 27 × 15 cm, un solo gris; dos microcargas de 5 lb fijas arriba que
+   caen sobre la tapa cuando el peso las usa. El número de placas sale del peso máximo de cada máquina (pilas-lf.json).
+   El peso de la serie llega con ?peso= o con el mensaje {t:'peso',v}; sin dato: 70 lb (cinco placas). También en las
+   estaciones de jalón y remo de la jaula de poleas. En la extensión de cuádriceps y la prensa horizontal cambia también la torre. */
+const LFMAX={lat:310,cross:310,lfc:230,lcf:210,lext:310,lfp:400};
+const LFD={T:.021,PIT:.023,D:.15,TOP:1.72};
+let LFP=null,LFW=+(new URLSearchParams(location.search).get('peso'))||0;const LFS=[];
+function lfCount(max){const N=Math.floor((max-10)/15)+1;let w=LFW||70;w=Math.max(10,Math.min(max,Math.round(w/5)*5));const n=Math.min(N,Math.floor((w-10)/15)+1);
+  return{N,n,m:Math.max(0,Math.min(2,Math.round((w-10-15*(n-1))/5)))}}
+function lfBuild(S){const g=S.g;while(g.children.length)g.remove(g.children[0]);if(!LFP)return;const o=S.o,{N,n,m}=lfCount(o.max),cl=k=>{const c=LFP[k].clone();c.position.set(0,0,0);c.quaternion.identity();c.scale.set(1,1,1);return c};
+  Object.assign(S,{N,n,m});S.pl=[...Array(N)].map((_,i)=>{const q=new THREE.Group(),num=cl('lfp_n'+(10+15*(N-1-i)));q.add(cl('lfp_placa'));num.position.set(-.075,0,-LFD.D/2-.0012);q.add(num);g.add(q);return q});
+  S.tp=cl('lfp_tapa');S.vs=cl('lfp_vastago');S.pin=cl('lfp_perno');g.add(S.tp,S.vs,S.pin);
+  S.mc=[0,1].map(()=>{const q=new THREE.Group(),num=cl('lfp_n5');q.add(cl('lfp_micro'));num.position.set(-.045,0,-.0575);g.add(q);return q})}
+// pila nueva dentro de 'par' (x, z, base = cara de arriba del zócalo, rot = giro para que el frente quede del lado del usuario, park = altura de las microcargas guardadas)
+function lfStack(par,key,o){const u=par.userData;if(!u[key]){const g=new THREE.Group();par.add(g);u[key]={g,o};LFS.push(u[key]);lfBuild(u[key])}
+  const S=u[key];S.g.position.set(o.x,0,o.z);S.g.rotation.y=o.rot||0;S.o=o;if(!S.pl&&LFP)lfBuild(S);return S}
+// coloca la pila con la subida u; regresa la altura del ojo del cable (en el marco de 'par')
+function lfSet(S,u){if(!S.pl)return null;const {T,PIT,D}=LFD,b=S.o.base,top=b+T+(S.N-1)*PIT;
+  S.pl.forEach((q,i)=>q.position.set(0,b+T/2+i*PIT+(i>=S.N-S.n?u:0),0));const ty=top+u;S.tp.position.set(0,ty,0);S.vs.position.set(0,ty,0);S.vs.scale.y=S.N*PIT+.012;
+  S.pin.position.set(0,b+T/2+(S.N-S.n)*PIT+u,-D/2+.03);S.mc.forEach((q,k)=>q.position.set(0,k<S.m?ty+.042+.0225+k*.046:S.o.park+k*.05,0));return ty+.14}
+function lfRefresh(){LFS.forEach(S=>{lfBuild(S)});if(C&&ex)try{placeEquipStatic()}catch(e){console.error(e)}}
+addEventListener('message',e=>{const d=e.data;if(d&&d.t==='peso'){LFW=+d.v||0;lfRefresh()}});
+loadGLB('lf_pila.glb',P=>{LFP=P;lfRefresh()});
+const lfHide=arr=>arr.forEach(m=>{if(m)m.visible=false});
+/* v139: la pila Life Fitness se pone COMPLETA y sin cambios (torre + pila + microcargas, igual que en su artefacto) en cada máquina,
+   en lugar de la torre que tenía. Solo se gira para que el frente con los números vea al usuario. */
+const LFPARK=LFD.TOP-.47+.0225,LFWHEEL=V(0,LFD.TOP-.16,.045);
+function lfModule(par,key,o){const u=par.userData;if(!u[key]){const g=new THREE.Group();par.add(g);const S={g,o,st:new THREE.Group()};
+    if(LFP){const t=LFP.lfp_torre.clone();t.position.set(0,0,0);t.quaternion.identity();t.scale.set(1,1,1);g.add(t)}g.add(S.st);
+    u[key]=S;S.mod=1;LFS.push(S);lfBuildM(S)}
+  const S=u[key];S.g.position.set(o.x,0,o.z);S.g.rotation.y=o.rot||0;S.g.visible=o.show!==false;return S}
+function lfBuildM(S){const real=S.g;S.g=S.st;S.o.base=.2;S.o.park=LFPARK;lfBuild(S);S.g=real}
+const lfBuild0=lfBuild;lfBuild=function(S){if(S.mod&&S.g!==S.st){lfBuildM(S);return}lfBuild0(S)};
+const lfWheelW=S=>S.g.localToWorld(LFWHEEL.clone());
+// press de pecho Life Fitness (torre a la derecha del usuario; el frente de la pila mira al asiento)
+const pcLift0=pcLift;
+pcLift=function(p){pcLift0(p);if(!PCG||ex.equip!=='machine'||!LFP)return;const k=ex.mq||'lfc',B=PCB.lfc,g=PCG.lfc;
+  const S=lfModule(g.root,'lf',{x:B.TX,z:B.TZ,rot:-Math.PI/2,max:LFMAX.lfc,show:k==='lfc'});if(k!=='lfc')return;lfHide([...g.stack,g.tapa]);
+  const r=lfSet(S,B.lift*p);if(r)between(g.cab,V(B.TX,r,B.TZ),V(B.TX,LFD.TOP-.12,B.TZ))};
+// curl femoral acostado: v140 la torre va al costado (lado de la palanca, junto al cojín de pecho), con el frente hacia el banco.
+// El cable baja por atrás de la torre, corre por el piso en "L" sobre la base hasta el poste del eje y sube a la leva.
+const LCT={x:-.62,z:.35};
+{const E=EX['curl-femoral-acostado'],a0=E.after;E.after=p=>{a0(p);if(!LCF.g||!LFP)return;const S=lfModule(LCF.g,'lf',{x:LCT.x,z:LCT.z,rot:-Math.PI/2,max:LFMAX.lcf});
+  lfHide([...LCF.pl,LCF.tapa]);const r=lfSet(S,.18*p);if(!r)return;const w=LFD.TOP-.16,X=LCT.x,Z=LCT.z,BX=X-.09,PV=LCF.PV,PX=PV.x-.07,ZL=PV.z+.02;
+  if(!LCF.cab2)LCF.cab2=mk(CY(.0045,1,8),M.dark,LCF.g);
+  between(LCF.cab[0],V(X,r,Z),V(X,w+.045,Z));between(LCF.cab[1],V(BX,w,Z),V(BX,.14,Z));between(LCF.cab[2],V(BX,.1,Z-.04),V(BX,.1,ZL+.04));
+  between(LCF.cab2,V(BX+.04,.1,ZL),V(PX,.1,ZL));between(LCF.cab[3],V(PX,.1,ZL-.06+.04),V(PX-.06,PV.y-.13,PV.z))}}
+
+/* ===================== v140 · CURL FEMORAL SENTADO Life Fitness en Blender (scf.glb) =====================
+   Según las fotos de Diego (Signature blanca y Pro2): asiento con respaldo inclinado, caja del eje con leva del lado izquierdo,
+   cojín de muslos con barra y dos agarres verticales, palanca con rodillo de tobillos y torre Life Fitness a la derecha del usuario
+   (pila de lf_pila.glb, frente hacia el asiento). La máquina es fija: el cuerpo se recorre en el asiento hasta que la rodilla
+   queda en el eje (en la máquina real se ajusta el respaldo), el respaldo se pega a la espalda y el rodillo se ajusta al largo
+   de la pierna. El cable baja por atrás de la torre, cruza bajo el asiento por el piso y sube a la leva. */
+LFMAX.scf=210;
+EQ.scm=new THREE.Group();scene.add(EQ.scm);
+const SCF={PV:V(0,.565,.42),HX:.36,LXA:.29,TX:-.58,TZ:-.06,GX:.24,off:V(),g:null};
+SCF.GY=SCF.PV.y+.115+.07+.125;SCF.GZ=SCF.PV.z-.14;
+let SFG=null;loadGLB('scf.glb',P=>{SFG=P;if(C&&ex&&ex.place===placeSCF)placeEquipStatic()});
+const scfRoll=p=>{const a=scAng(p),d=V(0,-Math.cos(a),Math.sin(a)),f=V(0,Math.sin(a),Math.cos(a));return leKnee(-1).addScaledVector(d,C.L.shin*.84).addScaledVector(f,-.07)};
+const scfAng=c=>Math.atan2(-(c.z-SCF.PV.z),-(c.y-SCF.PV.y));
+function placeSCF(){if(SCF.g){EQ.scm.remove(SCF.g);SCF.g=null}
+  SCF.off.set(0,0,0);placeBody();const K=leKnee(-1);SCF.off.set(0,0,SCF.PV.z-K.z);placeBody();     // rodilla en el eje
+  if(!SFG)return;const g=SCF.g=new THREE.Group();EQ.scm.add(g);const cl=n=>{const o=SFG[n].clone();o.position.set(0,0,0);o.quaternion.identity();o.scale.set(1,1,1);g.add(o);return o};
+  cl('scf_marco');const m=C.met,R=C.rest,b=cl('scf_respaldo');b.position.copy(G.localToWorld(V(0,(R.Hips.p.y+R.RightArm.p.y)/2,m.backZ)));b.quaternion.copy(G.quaternion);
+  SCF.lev=cl('scf_palanca');SCF.rol=cl('scf_rodillo');SCF.cam=cl('scf_leva');SCF.cam.position.copy(SCF.PV).setX(SCF.HX+.1);
+  SCF.cab=[0,1,2,3,4].map(()=>mk(CY(.0045,1,8),M.dark,g));SCF.a0=scfAng(scfRoll(0))}
+function scfAfter(p){if(!SCF.g)return;const c=scfRoll(p),a=scfAng(c),PV=SCF.PV;
+  SCF.lev.position.copy(PV).setX(SCF.LXA);SCF.lev.rotation.set(a,0,0);SCF.rol.position.set(SCF.LXA,c.y,c.z);SCF.rol.rotation.set(a,0,0);SCF.cam.rotation.set(a-SCF.a0,0,0);
+  if(!LFP)return;const S=lfModule(SCF.g,'lf',{x:SCF.TX,z:SCF.TZ,rot:-Math.PI/2,max:LFMAX.scf}),r=lfSet(S,.18*p);if(!r)return;
+  const w=LFD.TOP-.16,X=SCF.TX,Z=SCF.TZ,BX=X-.09,WX=SCF.HX+.1,Q=SCF.cab;
+  between(Q[0],V(X,r,Z),V(X,w+.045,Z));between(Q[1],V(BX,w,Z),V(BX,.14,Z));between(Q[2],V(BX+.04,.1,Z),V(WX-.04,.1,Z));
+  between(Q[3],V(WX,.1,Z+.04),V(WX,.1,PV.z-.04));between(Q[4],V(WX,.14,PV.z),V(WX,PV.y-.13,PV.z))}
+{const E=EX['curl-femoral-sentado'];
+ EX['curl-femoral-sentado']={...E,equip:'scm',show:['scm'],
+  body:{...E.body,anchor:()=>({local:C.rest.Hips.p.clone(),world:V(0,E.body.seat+.004+(C.rest.Hips.p.y-C.met.seatY)*Math.cos(E.body.rx*D2R),0).add(SCF.off)})},
+  hand:(s,sd)=>toLocalP(V(sd*(SCF.GX+.035),SCF.GY-.01,SCF.GZ-.075)),   // muñeca por fuera del agarre vertical, los dedos lo rodean
+  headPitch:-20,place:placeSCF,after:scfAfter,cam:{t:V(0,.7,.15),yaw:1.15,pitch:.2,dist:3.8}}}   // cabeza al frente (con el respaldo a 24° miraba al techo)
+// estaciones de jalón y remo de la jaula: el bloque de dos pilas se cambia por dos pilas Life Fitness espalda con espalda,
+// con un marco arriba que sostiene las vigas del jalón, del remo y la unión con el crossover. La pila que sube es la que ve el usuario.
+const MTLF={k:'r'};
+const mtPlace0=mtPlace;mtPlace=function(k){MTLF.k=k;mtPlace0(k)};
+function mtFrame(){if(MTLF.fr||!MTG)return;const g=MTLF.fr=new THREE.Group();MTG.r.add(g);const X=MTB.XB,y0=LFD.TOP-.02,y1=MTB.TOP;
+  [-1,1].forEach(sx=>{[-.15,0,.15].forEach(z=>qSQ(g,MSV,V(X+sx*.22,y0,z),V(X+sx*.22,y1-.035,z),.07));qSQ(g,MSV,V(X+sx*.22,y1-.035,-.3),V(X+sx*.22,y1-.035,.3),.07)});
+  [-.27,0,.27].forEach(z=>qSQ(g,MSV,V(X-.22,y1-.035,z),V(X+.22,y1-.035,z),.06))}
+const mtLift1=mtLift;
+mtLift=function(u){mtLift1(u);if(!MTG||!LFP)return;const R=MTG.R;if(R.bloque)R.bloque.visible=false;mtFrame();
+  const j=MTLF.k==='j',Sj=lfModule(MTG.r,'lfmj',{x:MTB.XB,z:MTB.JZ-.75,rot:Math.PI,max:LFMAX.cross}),Sr=lfModule(MTG.r,'lfmr',{x:MTB.XB,z:MTB.SR,max:LFMAX.cross});
+  [MTG.r.userData.lfj,MTG.r.userData.lfr].forEach(S=>{if(S)S.g.visible=false});lfHide([...MTG.rj.g,...MTG.rr.g]);
+  if(!MTLF.c)MTLF.c=[0,1].map(()=>{const m=mk(CY(.004,1,8),M.bar,EQ.cross);MTG.r.add(m);return m});lfHide([MTG.cab[0],MTG.cab[2]]);
+  [[Sj,MTB.JZ-.75,j],[Sr,MTB.SR,!j]].forEach(([S,z,act],i)=>{const r=lfSet(S,act?u:0);if(r){MTLF.c[i].visible=true;between(MTLF.c[i],V(MTB.XB,r,z),V(MTB.XB,MTB.TOP-.16,z))}})};
+// extensión de cuádriceps y prensa horizontal: la torre armada en el visor se cambia por la pila Life Fitness tal cual
+let TWOLD=[];
+upgradeTowers=function(){TWOLD.forEach(g=>{if(g.parent)g.parent.remove(g)});for(let i=LFS.length-1;i>=0;i--)if(LFS[i].tw)LFS.splice(i,1);upgradeTowers_orig();TWOLD=TWA.map(a=>a.T.g);if(!LFP)return;
+  (ex.show||[]).forEach(k=>{const c=TWU[k];if(!c||!c.lf||!LFMAX[k])return;const w=TWA.find(a=>a.T&&a.T.g&&a.T.g.parent&&c.o().tower.parent===a.T.g.parent);if(!w)return;
+  const T=w.T;T.g.children.forEach(ch=>{if(ch!==T.rod)ch.visible=false});
+  const S={g:new THREE.Group(),st:new THREE.Group(),mod:1,tw:1,o:{max:LFMAX[k]}};S.g.rotation.y=Math.PI;T.g.add(S.g);
+  const t=LFP.lfp_torre.clone();t.position.set(0,0,0);t.quaternion.identity();t.scale.set(1,1,1);S.g.add(t,S.st);LFS.push(S);lfBuild(S);
+  T.lift=up=>{const r=lfSet(S,up);if(r)between(T.rod,V(0,r,0),V(0,LFD.TOP-.12,0))};T.lift(0)})};
 
 /* ===================== PRESS CON MANCUERNAS: recorrido corregido =====================
    Antes la mano iba en línea recta de abajo a arriba y el codo "salía a donde cupiera": a media repetición los codos se abrían de más,
@@ -2637,7 +3193,7 @@ function placeBody(){
   const h=H.clone().applyQuaternion(G.quaternion);
   G.position.copy(hipsW).sub(h);G.updateMatrixWorld(true);Ginv.copy(G.quaternion).invert();
 }
-function placeEquipStatic(){
+function placeEquipStatic(){GRIPC=null;
   Object.values(EQ).forEach(g=>g.visible=false);(ex.show||[]).forEach(k=>{if(EQ[k])EQ[k].visible=true});if(ex.equip==='fly')placeFly();if(ex.equip==='dip')placeDip();if(ex.place)ex.place();upgradeTowers();dbPick();benchPick();scottPick();rackPick();capPick();
   if(ex.equip==='machine'){
     const loc=(x,y,z)=>G.localToWorld(V(x,y,z));const R=C.rest,hp=R.Hips.p,S=R.RightArm.p,hw=G.localToWorld(hp.clone()),st=ex.body.seat;
@@ -2649,7 +3205,7 @@ function placeEquipStatic(){
     // arco de las empuñaduras: pivote bajo, delante del asiento
     const tg=armTargets('Right',-1),gL=w=>G.localToWorld(w.clone().add(V(0,-.03,.085)));
     const gb=gL(tg.Tb),gt=gL(tg.Tt),Pz=(gb.z+gt.z)/2,Py=.3,Rr=(gb.y+gt.y)/2-Py,xL=Math.abs(gb.x)+.09;
-    MACH={zb:gb.z,zt:gt.z,Pz,Py,R:Rr,xL};
+    MACH={zb:gb.z,zt:gt.z,yb:gb.y,Pz,Py,R:Rr,xL};
     levers.forEach((g,i)=>{const sd=i?1:-1,u=g.userData,O=V(0,Rr,0),K=V(0,Rr*.52,-.12),inw=-sd;
       g.position.set(sd*xL,Py,Pz);between(u.a,V(0,0,0),K);between(u.b,K,O);
       u.h.position.set(inw*.085,Rr,0);u.h.rotation.set(0,0,Math.PI/2);u.cap.position.set(inw*.175,Rr,0);u.cap.rotation.set(0,0,Math.PI/2)});
@@ -2658,6 +3214,7 @@ function placeEquipStatic(){
     baseCross.position.set(0,.03,Pz);baseCross.scale.x=2*xL+.12;
     const tz=hw.z-.25,tx=.8;tower.position.set(tx,0,tz);baseTower.position.set(tx/2,.03,tz);baseTower.scale.x=tx;
     try{chestV2(tx,tz,Pz,Py,xL)}catch(e){console.error(e)}
+    pcPlace();
   }
 }
 function armTargets(s,sd){const A=ex.arm,S=C.rest[s+'Arm'].p,reach=0.96*(C.L.arm+C.L.fore);
@@ -2674,17 +3231,17 @@ function EFF(){if(/^plancha/.test(exId))return .95;let x=t;if(x<T_HOLD)return 1-
 
 function pose(p){
   if(ex.soloEquipo){if(ex.anim)ex.anim(p);return}
-  const A=ex.arm,R=C.rest,grips={};
+  const A=ex.arm,R=C.rest,grips={};GRIP_PT.Right=GRIP_PT.Left=GRIP_AX.Right=GRIP_AX.Left=GRIP_R.Right=GRIP_R.Left=null;
   torsoPre(p);
   if(ex.bodyAt){const b=torsoBody(ex.bodyAt(p));if(b.q)setBodyQ(b.q,b.hips);else setBodyFrame(b.rx,b.hips)}
   if(ex.leg)SIDES.forEach(([s,sd])=>{const lg=ex.leg(sd,p);poseLeg(s,lg.ankle,lg.pole,lg.fwd,lg.floor,lg.up)});
   SIDES.forEach(([s,sd])=>{
     torsoHand(1);let T;if(ex.hand)T=ex.hand(s,sd,p);else{const tg=armTargets(s,sd);T=tg.Tb.clone().lerp(tg.Tt,p)}
-    if(ex.equip==='machine'&&MACH){const z=MACH.zb+(MACH.zt-MACH.zb)*p,y=MACH.Py+Math.sqrt(Math.max(0,MACH.R*MACH.R-(z-MACH.Pz)*(z-MACH.Pz)));
-      T=toLocalP(V(sd*(MACH.xL-.09),y,z)).add(V(0,.03,-.085))}            // la mano sigue el arco del brazo de la máquina
+    if(ex.equip==='machine'&&MACH){const z=MACH.zb+(MACH.zt-MACH.zb)*p,y=MACH.Py+(MACH.dn?-1:1)*Math.sqrt(Math.max(0,MACH.R*MACH.R-(z-MACH.Pz)*(z-MACH.Pz)));
+      GRIP_PT[s]=toLocalP(V(sd*(MACH.xL+(MACH.hx==null?-.09:MACH.hx)),y,z));GRIP_AX[s]=ex.hd?toLocalD(V(0,y-MACH.Py,z-MACH.Pz).normalize()):toLocalD(V(1,0,0));T=GRIP_PT[s].clone().add(V(0,.03,-.085))}            // la mano sigue el arco del brazo de la máquina
     T=guardPoint(T,ex.clear||.075);torsoHand(0);torsoScapAuto(s,sd,T,A.pole(sd));const Sh=C.rest[s+'Arm'].p,pl=safePole(Sh,T,C.L.arm,C.L.fore,A.pole(sd),sd);
     const r=poseArm(s,sd,T,pl,A.axis(sd),A.ext,A.curl,A.palm?A.palm(sd):null);
-    grips[s]={c:r.W.clone().addScaledVector(r.hd,.085).addScaledVector(r.hp,.03),ax:r.across};
+    grips[s]={c:r.W.clone().addScaledVector(r.hd,r.gD||.085).addScaledVector(r.hp,r.po||.03),ax:r.across};
   });
   if(ex.headPitch){const hp=ex.headPitch*D2R;[['Neck',.4],['Head',1]].forEach(([n,f])=>{const b=C.bones[n];if(!b)return;
     const q=new THREE.Quaternion().setFromAxisAngle(V(1,0,0),-hp*f).multiply(C.rest[n].q).premultiply(TORSO.Rtop);curWorldQ(b.parent,tq);b.quaternion.copy(tq.invert().multiply(q))})}
@@ -2694,6 +3251,7 @@ function pose(p){
   if(ex.equip==='dumbbell'){EQ.dbR.position.copy(gw('Right'));alignY(EQ.dbR,gax('Right'));EQ.dbL.position.copy(gw('Left'));alignY(EQ.dbL,gax('Left'))}
   if(ex.equip==='machine'&&MACH){['Right','Left'].forEach((s,i)=>{const g=gw(s);levers[i].rotation.x=Math.atan2(g.z-MACH.Pz,g.y-MACH.Py)})}
   if(ex.equip==='machine'&&PCQ.cam)PCQ.cam.rotation.x=(levers[0].rotation.x+levers[1].rotation.x)/2;
+  if(ex.equip==='machine')pcLift(p);
   if(ex.after)ex.after(p,gw,grips);
   liftTowers(p);
   paint(EFF());
@@ -2731,7 +3289,7 @@ let visible=true,shown=false;new IntersectionObserver(es=>{visible=es[0].isInter
 function loop(ts){requestAnimationFrame(loop);if(last===null)last=ts;if(document.hidden||!visible){last=ts;return}if(MOBILE&&ts-last<30)return;const dt=ts-last;last=ts;   /* v91: en cel ~30 cuadros por segundo (la mitad de trabajo, se ve igual de fluido) */
   if(run)t=(t+dt*speed)%T;if(C){try{pose(progress(t))}catch(e){console.error(e)}try{rigFx()}catch(e){}if(C.bones.Hips){const h=C.bones.Hips.getWorldPosition(V());blob.position.x=h.x;blob.position.z=h.z}}placeCam();renderer.render(scene,cam);if(C&&!shown){shown=true;requestAnimationFrame(()=>document.documentElement.classList.add('ready'))}}
 (window.__fbx||Promise.reject()).catch(()=>fetch('modelos/'+MOD+'.fbx').then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer()})).then(buf=>{
-  const m=buildModel(new THREE.FBXLoader().parse(buf,''),HGT[MOD],Object.keys(ex.musc||{pec:1}));C=m;G.add(m.root);try{loadNormalMap()}catch(e){}
+  const m=buildModel(new THREE.FBXLoader().parse(buf,''),HGT[MOD],[...new Set([exId,...(Q.get('vars')||'').split(',')].filter(k=>EX[k]).flatMap(k=>Object.keys(EX[k].musc||{pec:1})))]);   /* v128: músculos de todas las variantes, para cambiar sin recargar */C=m;G.add(m.root);try{loadNormalMap()}catch(e){}
   try{const env=envQ();if(env)C.bodyMats.forEach(mt=>{mt.envMap=env;mt.envMapIntensity=BODY_ENV;mt.needsUpdate=true})}catch(e){}   /* v126: reflejo de ambiente casi nulo (con .22 el cuerpo parecía resina) */
   placeBody();placeEquipStatic();setMuscles(ex.musc||{pec:1});setCam();statusEl.hidden=true;
 }).catch(e=>{console.error(e);fail('No se pudo cargar el personaje. Revisa tu conexión.')});

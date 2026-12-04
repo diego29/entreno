@@ -22,7 +22,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(args=['--use-gl=swiftshader','--enable-webgl','--ignore-gpu-blocklist']);pg=b.new_page();pg.route('**/*',route)
     pg.goto(f'http://127.0.0.1:{PORT}/anim/visor-ejercicios.html?ej=press-pecho-maquina&compact=1')
     pg.wait_for_function("document.documentElement.classList.contains('ready')",timeout=90000)
-    ex=pg.evaluate("Object.entries(__EX).filter(([k,e])=>!e.soloEquipo).map(([k,e])=>({id:k,nombre:e.nombre,grupo:e.grupo,musc:Object.entries(e.musc||{}).sort((a,b)=>b[1]-a[1]).map(([m,v])=>({m:__MN[m]||m,p:v>=1?1:0}))}))")
+    ex=pg.evaluate("Object.entries(__EX).filter(([k,e])=>!e.soloEquipo&&!e.oculto).map(([k,e])=>({id:k,nombre:e.nombre,grupo:e.grupo,musc:Object.entries(e.musc||{}).sort((a,b)=>b[1]-a[1]).map(([m,v])=>({m:__MN[m]||m,p:v>=1?1:0}))}))")
     b.close()
 srv.shutdown()
 t=open(os.path.join(ROOT,'entrenador/index.html')).read();lib={}
@@ -38,11 +38,37 @@ for line in t.split('\n'):
         if str(v.get('img','')).startswith('anim:'):lib.setdefault(v['img'][5:],{'libId':k,**{x:v.get(x,'') for x in ('name','group','sets','reps','rest','notes','pattern')}})
 PAT_DEF={'face-pull-polea':'hombro_post','elevacion-lateral-mancuernas':'hombro_lat','sentadilla-smith':'sentadilla','sentadilla-hack':'sentadilla','prensa-inclinada':'sentadilla',
   'extension-cuadriceps':'ext_rodilla','abductores-maquina':'abd_cadera','curl-femoral-acostado':'curl_fem','peso-muerto-mancuernas':'bisagra','hip-thrust':'ext_cadera',
-  'bulgara-mancuernas':'zancada','plancha-lateral-derecha':'core_estab','elevacion-piernas-acostado':'core_flex'}
+  'bulgara-mancuernas':'zancada','plancha-lateral-derecha':'core_estab','elevacion-piernas-acostado':'core_flex',
+  # v128: variantes por agarre
+  'press-pecho-nautilus':'empuje_h','press-pecho-nautilus-cerrado':'empuje_h',
+  **{k:'jalon_v' for k in ('jalon-pecho-w-ancha','jalon-pecho-w-media','jalon-pecho-w-cerrada','jalon-pecho-cerrado-neutro','jalon-pecho-cerrado-prono','jalon-pecho-doble-d')},
+  'remo-t-cerrado':'remo','jalon-nautilus-dos':'jalon_v',
+  # v133: remo sentado en la estación del crossover con todos los agarres
+  **{k:'remo' for k in ('remo-polea-barra','remo-polea-w-ancha','remo-polea-w-media','remo-polea-w-cerrada','remo-polea-cerrado-neutro','remo-polea-cerrado-prono','remo-polea-doble-d','remo-polea-soga')},
+  **{k:'ext_codo' for k in ('extension-triceps-polea-neutro','extension-triceps-polea-prono','extension-triceps-polea-doble-d')}}
+# v128: nombre corto de cada variante dentro de su patrón (lo que sale en los botones del ejercicio)
+VAR={'press-pecho-maquina':'Máquina Life Fitness','press-pecho-nautilus':'Nautilus agarre abierto','press-pecho-nautilus-cerrado':'Nautilus agarre cerrado','press-pecho-mancuernas':'Mancuernas','press-pecho-barra':'Barra','pec-fly-maquina':'Pec fly en máquina','cruce-poleas-abajo':'Poleas desde abajo',
+  'fondos-maquina-hammer':'Máquina Hammer','elevacion-frontal-mancuernas':'Mancuernas','elevacion-frontal-barra-fija':'Barra fija','press-hombro-maquina-hammer':'Máquina Hammer',
+  'press-hombro-mancuernas-banco':'Mancuernas','face-pull-polea':'Face pull de pie','face-pull-sentado':'Face pull sentado','apertura-posterior-maquina':'Pec fly invertido',
+  'apertura-unilateral-pec-fly':'Pec fly a una mano','deltoides-posterior-polea':'Polea a una mano','elevacion-lateral-mancuernas':'Mancuernas de pie',
+  'elevacion-lateral-mancuernas-sentado':'Mancuernas sentado','elevacion-lateral-polea-grillete':'Polea con grillete','elevacion-lateral-maquina':'Máquina',
+  'extension-triceps-polea-soga':'Soga','extension-triceps-polea-barra':'Barra recta','extension-triceps-maquina':'Máquina',
+  'extension-triceps-polea-neutro':'Agarre neutro','extension-triceps-polea-prono':'Agarre prono','extension-triceps-polea-doble-d':'Doble D',
+  'jalon-pecho-abierto-barra':'Barra abierta','jalon-pecho-w-ancha':'W ancha','jalon-pecho-w-media':'W media','jalon-pecho-w-cerrada':'W cerrada',
+  'jalon-pecho-cerrado-neutro':'Cerrado neutro','jalon-pecho-cerrado-prono':'Cerrado prono','jalon-pecho-doble-d':'Doble D',
+  'jalon-nautilus':'Nautilus a una mano','jalon-nautilus-dos':'Nautilus a dos manos','remo-t':'Remo T abierto','remo-t-cerrado':'Remo T cerrado','remo-abierto-polea-sentado':'Polea con agarres D largos','remo-polea-barra':'Polea con barra larga','remo-polea-w-ancha':'Polea W ancha','remo-polea-w-media':'Polea W media',
+  'remo-polea-w-cerrada':'Polea W cerrada','remo-polea-cerrado-neutro':'Polea cerrado neutro','remo-polea-cerrado-prono':'Polea cerrado prono','remo-polea-doble-d':'Polea doble D','remo-polea-soga':'Polea con soga',
+  'sentadilla-smith':'Smith','sentadilla-libre':'Barra libre','sentadilla-hack':'Hack','prensa-inclinada':'Prensa 45°','prensa-horizontal':'Prensa horizontal','sentadilla-goblet':'Goblet',
+  'extension-cuadriceps':'Máquina','aductores-maquina':'Aductores','abductores-maquina':'Abductores','pantorrilla-de-pie':'De pie','pantorrilla-sentado':'Sentado',
+  'pantorrilla-prensa':'En prensa','curl-femoral-acostado':'Acostado','curl-femoral-sentado':'Sentado','peso-muerto-mancuernas':'Mancuernas','peso-muerto-barra':'Barra',
+  'hip-thrust':'Con barra','bulgara-mancuernas':'Búlgara','prensa-una-pierna':'Prensa a una pierna','curl-biceps-barra-z':'Barra Z','curl-martillo-alterno':'Martillo alternado',
+  'curl-martillo':'Martillo','curl-predicador-maquina':'Predicador','curl-martillo-polea-soga':'Martillo en polea','curl-martillo-scott-invertido':'Martillo en Scott',
+  'plancha':'Plancha','plancha-lateral-derecha':'Lateral derecha','plancha-lateral-izquierda':'Lateral izquierda','elevacion-piernas-acostado':'Acostado',
+  'elevacion-piernas-maquina':'Silla de capitán','elevacion-piernas-colgado':'Colgado','ab-coaster':'Ab Coaster'}
 PATS=json.dumps(re.findall(r'\["([a-z_]+)","([^"]+)","([^"]+)"\]',t[t.index('const PATTERNS=['):t.index('];',t.index('const PATTERNS=['))]))
 out=[]
 for e in ex:
     if not os.path.exists(os.path.join(ROOT,'anim/fotos',e['id']+'.jpg')):print('sin foto:',e['id'])
-    out.append({**e,'lib':lib.get(e['id']) or {'libId':'','name':e['nombre'],'group':e['grupo'],'sets':'3','reps':'10-12','rest':'90','notes':'','pattern':PAT_DEF.get(e['id'],'')}})
+    out.append({**e,'var':VAR.get(e['id'],e['nombre']),'lib':lib.get(e['id']) or {'libId':'','name':e['nombre'],'group':e['grupo'],'sets':'3','reps':'10-12','rest':'90','notes':'','pattern':PAT_DEF.get(e['id'],'')}})
 open(os.path.join(ROOT,'anim/catalogo.json'),'w').write(json.dumps({'patrones':json.loads(PATS),'ejercicios':out},ensure_ascii=False,separators=(',',':')))
 print(len(out),'ejercicios ·',sum(1 for o in out if o['lib']),'con valores sugeridos')
