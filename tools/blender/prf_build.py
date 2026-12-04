@@ -3,7 +3,7 @@
 # real se sube o baja el asiento). Torre Life Fitness a la derecha del usuario (la pone el visor con lf_pila.glb, frente hacia +x).
 # Frente como las fotos: cojín grande a 40° sobre un bastidor con placas laterales y chumaceras; yugo en "U" que gira en los dos
 # lados del cojín, con la leva (bajo su cubierta) del lado de la torre y un cubo acojinado arriba del eje del otro lado; manerales
-# con puños en "V" que cuelgan de un perno al fondo del yugo; poste central corto (baja hasta un travesaño que lo une con la pata del frente, no llega al piso) y base en
+# con puños en "V" que cuelgan de un perno al fondo del yugo; poste central del piso a la altura del asiento (unido a la pata del frente con un travesaño bajo, no llega al cojín) y base en
 # "L" con esquina redonda que sale de la torre. Asiento de silla en un carro sobre el poste central.
 # Piezas:
 #   prf_marco     : todo lo fijo (base, poste y pata, bastidor, placas, chumaceras, cojín, cubierta de la leva, poleas). Origen del visor.
@@ -155,11 +155,12 @@ def under(z):
 UC = under(ZC); UF = under(ZC + .1); YR = .15            # YR: altura del travesaño bajo que une el poste con la pata
 F0, F1 = V(0, .05, ZF - .03), V(0, UF.y - .01, UF.z + .01)    # pata del frente: del travesaño del frente al bastidor
 ZR = F0.z + (F1.z - F0.z) * (YR - F0.y) / (F1.y - F0.y)       # donde la pata pasa a la altura del travesaño bajo
-sweep(P, FRAME, [(0, YR, ZC), (0, UC.y - .01, ZC)], .04, .045, .01, XD)          # poste del asiento: corto, no llega al piso (como tu foto)
+sweep(P, FRAME, [(0, .03, ZC), (0, .60, ZC)], .04, .045, .01, XD)               # poste del asiento: del piso a la altura del asiento (como lo marcó Diego), no llega al cojín
+rbox(P, BLACK, (0, .603, ZC), (.08, .01, .09), .003)                              # tapón de arriba
+rbox(P, FRAME, (0, .004, ZC), (.12, .008, .12), .002)                             # placa de anclaje al piso
 for k in range(9): cyl(P, BLACK, (-.042, .3 + k * .035, ZC), (-.046, .3 + k * .035, ZC), .006, 12)   # barrenos del asiento
 sweep(P, FRAME, [(0, F0.y, F0.z), (0, F1.y, F1.z)], .04, .045, .01, XD)
 sweep(P, FRAME, [(0, YR, ZC - .045), (0, YR, ZR)], .035, .04, .01, XD)            # travesaño bajo: del pie del poste a la pata
-rbox(P, BLACK, (0, YR, ZC - .05), (.08, .07, .01), .003)                          # tapón
 # ---------- bastidor bajo el cojín y placas laterales con las chumaceras del eje ----------
 c = PS + TU * ((S0 + S1) / 2) - NP * (TP + .015)
 obox(P, FRAME, c, (.44, .03, S1 - S0 - .02), RP, .006)
