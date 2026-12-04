@@ -3029,6 +3029,59 @@ function lcfAfter(p){if(!LCF.g)return;const PV=LCF.PV,R=lcKnee(-1).add(lcRollV(p
   arm:{pole:sd=>V(sd*.6,-1,-.2),ext:5,curl:[50,75,50],axis:sd=>toLocalD(V(0,1,0)),palm:sd=>toLocalD(V(-sd,0,0))},
   place:placeLCF,after:lcfAfter,cam:{t:V(0,.8,.2),yaw:1.35,pitch:.22,dist:4.4}}}
 
+/* ===================== v138 · PILA LIFE FITNESS en todas las máquinas Life Fitness (lf_pila.glb) =====================
+   Placas de 15 lb (la de arriba marca 10: 10, 25, 40 …), 27 × 15 cm, un solo gris; dos microcargas de 5 lb fijas arriba que
+   caen sobre la tapa cuando el peso las usa. El número de placas sale del peso máximo de cada máquina (pilas-lf.json).
+   El peso de la serie llega con ?peso= o con el mensaje {t:'peso',v}; sin dato: 70 lb (cinco placas). También en las
+   estaciones de jalón y remo de la jaula de poleas. En la extensión de cuádriceps y la prensa horizontal cambia también la torre. */
+const LFMAX={lat:310,cross:310,lfc:230,lcf:210,lext:310,lfp:400};
+const LFD={T:.021,PIT:.023,D:.15,TOP:1.72};
+let LFP=null,LFW=+(new URLSearchParams(location.search).get('peso'))||0;const LFS=[];
+function lfCount(max){const N=Math.floor((max-10)/15)+1;let w=LFW||70;w=Math.max(10,Math.min(max,Math.round(w/5)*5));const n=Math.min(N,Math.floor((w-10)/15)+1);
+  return{N,n,m:Math.max(0,Math.min(2,Math.round((w-10-15*(n-1))/5)))}}
+function lfBuild(S){const g=S.g;while(g.children.length)g.remove(g.children[0]);if(!LFP)return;const o=S.o,{N,n,m}=lfCount(o.max),cl=k=>{const c=LFP[k].clone();c.position.set(0,0,0);c.quaternion.identity();c.scale.set(1,1,1);return c};
+  Object.assign(S,{N,n,m});S.pl=[...Array(N)].map((_,i)=>{const q=new THREE.Group(),num=cl('lfp_n'+(10+15*(N-1-i)));q.add(cl('lfp_placa'));num.position.set(-.075,0,-LFD.D/2-.0012);q.add(num);g.add(q);return q});
+  S.tp=cl('lfp_tapa');S.vs=cl('lfp_vastago');S.pin=cl('lfp_perno');g.add(S.tp,S.vs,S.pin);
+  S.mc=[0,1].map(()=>{const q=new THREE.Group(),num=cl('lfp_n5');q.add(cl('lfp_micro'));num.position.set(-.045,0,-.0575);g.add(q);return q})}
+// pila nueva dentro de 'par' (x, z, base = cara de arriba del zócalo, rot = giro para que el frente quede del lado del usuario, park = altura de las microcargas guardadas)
+function lfStack(par,key,o){const u=par.userData;if(!u[key]){const g=new THREE.Group();par.add(g);u[key]={g,o};LFS.push(u[key]);lfBuild(u[key])}
+  const S=u[key];S.g.position.set(o.x,0,o.z);S.g.rotation.y=o.rot||0;S.o=o;if(!S.pl&&LFP)lfBuild(S);return S}
+// coloca la pila con la subida u; regresa la altura del ojo del cable (en el marco de 'par')
+function lfSet(S,u){if(!S.pl)return null;const {T,PIT,D}=LFD,b=S.o.base,top=b+T+(S.N-1)*PIT;
+  S.pl.forEach((q,i)=>q.position.set(0,b+T/2+i*PIT+(i>=S.N-S.n?u:0),0));const ty=top+u;S.tp.position.set(0,ty,0);S.vs.position.set(0,ty,0);S.vs.scale.y=S.N*PIT+.012;
+  S.pin.position.set(0,b+T/2+(S.N-S.n)*PIT+u,-D/2+.03);S.mc.forEach((q,k)=>q.position.set(0,k<S.m?ty+.042+.0225+k*.046:S.o.park+k*.05,0));return ty+.14}
+function lfRefresh(){LFS.forEach(S=>{lfBuild(S)});if(C&&ex)try{placeEquipStatic()}catch(e){console.error(e)}}
+addEventListener('message',e=>{const d=e.data;if(d&&d.t==='peso'){LFW=+d.v||0;lfRefresh()}});
+loadGLB('lf_pila.glb',P=>{LFP=P;lfRefresh()});
+const lfHide=arr=>arr.forEach(m=>{if(m)m.visible=false});
+// jalón al pecho Life Fitness
+const latLift0=latLift;
+latLift=function(u){latLift0(u);if(!LTG||!LFP)return;const B=LTB,S=lfStack(LTG.root,'lf',{x:0,z:B.TZ,base:.225,max:LFMAX.lat,park:B.TOP-.585});
+  lfHide([...LTG.stack,LTG.tapa]);const r=lfSet(S,u);if(r)between(LTG.cab[0],V(0,r,B.TZ),V(0,B.TOP-.16,B.TZ))};
+// estaciones de jalón y remo de la jaula de poleas (bloque derecho): la del remo sube; la del jalón queda quieta atrás
+const mtLift0=mtLift;
+mtLift=function(u){mtLift0(u);if(!MTG||!LFP)return;
+  const Sj=lfStack(MTG.r,'lfj',{x:MTB.XB,z:MTB.JZ-.75,rot:Math.PI,base:.225,max:LFMAX.cross,park:MTB.TOP-.585}),Sr=lfStack(MTG.r,'lfr',{x:MTB.XB,z:MTB.SR,base:.225,max:LFMAX.cross,park:MTB.TOP-.585});
+  lfHide([...MTG.rj.g,...MTG.rr.g]);Sj.g.visible=MTG.rj.t.parent&&MTG.cab[2].visible!==false;lfSet(Sj,0);const r=lfSet(Sr,u);
+  if(r)between(MTG.cab[0],V(MTB.XB,r,MTB.SR),V(MTB.XB,MTB.TOP-.16,MTB.SR));const rj=Sj.pl?Sj.tp.position.y+.14:null;if(rj)between(MTG.cab[2],V(MTB.XB,rj,MTB.JZ-.75),V(MTB.XB,MTB.TOP-.16,MTB.JZ-.75))};
+// press de pecho Life Fitness
+const pcLift0=pcLift;
+pcLift=function(p){pcLift0(p);if(!PCG||ex.equip!=='machine')return;const k=ex.mq||'lfc';if(PCG.lfc.root.userData.lf)PCG.lfc.root.userData.lf.g.visible=k==='lfc';if(k!=='lfc'||!LFP)return;
+  const B=PCB.lfc,g=PCG.lfc,S=lfStack(g.root,'lf',{x:B.TX,z:B.TZ,base:.225,max:LFMAX.lfc,park:B.TOP-.585});S.g.visible=true;lfHide([...g.stack,g.tapa]);
+  const r=lfSet(S,B.lift*p);if(r)between(g.cab,V(B.TX,r,B.TZ),V(B.TX,B.TOP-.16,B.TZ))};
+// curl femoral acostado
+{const E=EX['curl-femoral-acostado'],a0=E.after;E.after=p=>{a0(p);if(!LCF.g||!LFP)return;const S=lfStack(LCF.g,'lf',{x:0,z:LCF.TZ,base:.225,max:LFMAX.lcf,park:LCF.TOP-.585});
+  lfHide([...LCF.pl,LCF.tapa]);const r=lfSet(S,.18*p);if(r)between(LCF.cab[0],V(0,r,LCF.TZ),V(0,LCF.TOP-.16,LCF.TZ))}}
+// extensión de cuádriceps y prensa horizontal: torre Life Fitness nueva (la de la pila) en lugar de la torre armada en el visor
+const upgradeTowers0=upgradeTowers;
+let TWOLD=[];
+upgradeTowers=function(){TWOLD.forEach(g=>{if(g.parent)g.parent.remove(g)});for(let i=LFS.length-1;i>=0;i--)if(LFS[i].tw)LFS.splice(i,1);upgradeTowers0();TWOLD=TWA.map(a=>a.T.g);if(!LFP)return;(ex.show||[]).forEach(k=>{const c=TWU[k];if(!c||!c.lf||!LFMAX[k])return;const w=TWA.find(a=>a.T&&a.T.g&&a.T.g.parent&&TWU[k].o().tower.parent===a.T.g.parent);if(!w)return;
+  const T=w.T,sc=T.h/LFD.TOP;T.g.children.forEach(c=>{if(c!==T.rod)c.visible=false});
+  const tw=LFP.lfp_torre.clone();tw.position.set(0,0,0);tw.quaternion.identity();tw.scale.set(1,sc,1);tw.rotation.y=Math.PI;T.g.add(tw);
+  if(k==='lext')tw.traverse(m=>{if(m.isMesh&&m.material&&m.material.name==='marco_titanio')m.material=le.tower.material});   // marco champaña como el resto de la extensión
+  const S={g:new THREE.Group(),tw:1,o:{x:0,z:0,base:.2,max:LFMAX[k],park:(LFD.TOP-.47)*sc+.0225}};S.g.rotation.y=Math.PI;T.g.add(S.g);LFS.push(S);lfBuild(S);
+  const top=(LFD.TOP-.16)*sc;T.lift=up=>{const r=lfSet(S,up);if(r)between(T.rod,V(0,r,0),V(0,top,0))};T.lift(0)})};
+
 /* ===================== PRESS CON MANCUERNAS: recorrido corregido =====================
    Antes la mano iba en línea recta de abajo a arriba y el codo "salía a donde cupiera": a media repetición los codos se abrían de más,
    el antebrazo se inclinaba hacia adentro y la mancuerna se ladeaba. Ahora manda el brazo: el brazo (hombro→codo) gira en su plano y el
