@@ -4,8 +4,8 @@
 #   tapa gris con bujes rojos, vástago cromado con barrenos y ojo del cable; perno rojo aparte (va en la placa elegida);
 #   dos microcargas de 5 lb fijas arriba; al usarse se sueltan y caen sobre la tapa de la pila.
 # Coordenadas three: frente de la pila hacia -z (lado del usuario), x a lo ancho, y arriba. Piezas:
-#   lfp_placa (origen al centro) · lfp_tapa (origen en su base; vástago hasta 14 placas) · lfp_perno (origen en la punta, entra en +z)
-#   lfp_micro (una microcarga, origen al centro) · lfp_n10 … lfp_n205, lfp_n5 (números en relieve, origen al centro, frente a -z)
+#   lfp_placa (origen al centro) · lfp_tapa (origen en su base) · lfp_vastago (1 m hacia -y) · lfp_perno (origen en la punta, entra en +z)
+#   lfp_micro (una microcarga, origen al centro) · lfp_n10 … lfp_n400, lfp_n5 (números en relieve, origen al centro, frente a -z)
 #   lfp_torre (solo para ver la pila: marcos Life Fitness, varillas, base, placa de instrucciones sin imágenes)
 import bpy, bmesh, math, sys, os
 from mathutils import Vector, Matrix
@@ -114,7 +114,7 @@ def tube_curve(part, m, pts, r, fil=.03):
 
 WHITE = mat('etiqueta', (.85, .86, .86), .5, 0.0)
 XD = (1, 0, 0); ZD = (0, 0, 1)
-W, T, D, RODS, N, PIT = .27, .021, .15, .09, 14, .023
+W, T, D, RODS, N, PIT = .27, .021, .15, .09, 27, .023   # N: números hasta 400 lb (pila más grande)
 # ---------- placa ----------
 P = 'lfp_placa'
 rbox(P, PLATE, (0, 0, 0), (W, T, D), .004)
@@ -135,8 +135,9 @@ cyl(P, CHROME, (0, .042, 0), (0, .1, 0), .011, 16)                              
 cyl(P, GREY, (0, .1, 0), (0, .125, 0), .015, 16)
 bpy.ops.mesh.primitive_torus_add(major_radius=.016, minor_radius=.004, location=(0, 0, 0))
 t = bpy.context.object; t.matrix_world = C @ Matrix.Translation((0, .14, 0)) @ Matrix.Rotation(math.pi / 2, 4, 'Y'); t.data.materials.append(CHROME); t['part'] = P
-cyl(P, CHROME, (0, 0, 0), (0, -N * PIT - .01, 0), .009, 12)                         # vástago con un barreno por placa
-for k in range(N): cyl(P, BLACK, (0, -PIT * (k + .5), -.0095), (0, -PIT * (k + .5), -.006), .0035, 10)
+P = 'lfp_vastago'                                                                    # vástago: 1 m hacia abajo, el visor lo corta al largo de la pila
+cyl(P, CHROME, (0, 0, 0), (0, -1, 0), .009, 12)
+P = 'lfp_tapa'
 rbox(P, WHITE, (-.075, .021, -D / 2 - .0004), (.05, .02, .0015), .0007)
 # ---------- perno ----------
 P = 'lfp_perno'
@@ -192,7 +193,7 @@ for dx in (-RODS, RODS):
 for sx in (-1, 1): rbox(P, FRAME, (sx * .03, TOP - .14, .03), (.01, .14, .14), .004)
 wheel(P, (0, TOP - .16, .045), .045, .024, XD)
 # repisa de las microcargas: sale de cada poste hacia la pila, bajo la placa de instrucciones
-for sx in (-1, 1): rbox(P, FRAME, (sx * (xi - .05), TOP - .655, 0), (.1, .02, .12), .004)
+for sx in (-1, 1): rbox(P, FRAME, (sx * (xi - .05), TOP - .48, 0), (.1, .02, .12), .004)
 PARTS = sorted({o.get('part') for o in bpy.data.objects if o.get('part')})
 for part in PARTS:
     for o in bpy.data.objects: o.select_set(False)

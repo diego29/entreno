@@ -1,0 +1,22 @@
+{
+  "nota": "Peso máximo de la pila de cada máquina Life Fitness (lista que pasó Diego, dic 2026). Placas de 15 lb: la de arriba marca 10 (10, 25, 40 …) y hay dos microcargas de 5 lb arriba. Placas de la pila = (max - 10) / 15 redondeado hacia abajo, + 1; lo que falta para el máximo lo ponen las microcargas (p. ej. 230 = 15 placas hasta 220 + 2 microcargas).",
+  "maquinas": {
+    "jalon-pecho-abierto-barra": {"nombre": "Lat Pulldown / Seated Row", "max": 310},
+    "prensa-horizontal": {"nombre": "Seated Leg Press", "max": 400},
+    "prensa-una-pierna": {"nombre": "Seated Leg Press", "max": 400},
+    "pantorrilla-prensa": {"nombre": "Seated Leg Press", "max": 400},
+    "extension-cuadriceps": {"nombre": "Leg Extension", "max": 310},
+    "curl-femoral-acostado": {"nombre": "Leg Curl (acostado)", "max": 210, "pesada": 310},
+    "press-pecho-maquina": {"nombre": "Chest Press", "max": 230, "pesada": 310}
+  },
+  "pendientes": {
+    "Abdominal Crunch / Back Extension": 210,
+    "Shoulder Press / Lateral Raise": 210,
+    "Bicep Curl / Tricep Extension": 210,
+    "Pec Fly / Rear Delt": 310,
+    "Hip Abduction / Adduction": 210,
+    "Glute / Hip-Glute": 210,
+    "Leg Curl (sentado)": "210 a 310",
+    "Horizontal / Standing Calf": "310 a 400"
+  }
+}
