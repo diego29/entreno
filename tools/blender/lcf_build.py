@@ -1,5 +1,5 @@
 # Curl femoral acostado Life Fitness (fotos de Diego, dic 2026): banco en "V" (cojín de muslos y cojín de pecho que se juntan
-# en el quiebre), torre Life Fitness en la cabecera (marco en "∩" con la esquina redondeada del lado del usuario, placa negra
+# en el quiebre), torre Life Fitness al costado (antes en la cabecera) (marco en "∩" con la esquina redondeada del lado del usuario, placa negra
 # sin imágenes, pila de placas con varillas cromadas), agarres bajo el frente del cojín de pecho, marco cuadrado bajo el pecho,
 # poste bajo el quiebre, poste del eje a la altura de la rodilla con leva gris por fuera y palanca de un lado con un rodillo largo.
 # Coordenadas three del visor: el quiebre del banco en (0, .80, 0), muslos hacia -z, cabeza hacia +z (torre).
@@ -143,7 +143,7 @@ def pad(c0, d, L, w):
 pad(A, TD, TL, .40); pad(A, CD, CL, .38)
 tEnd = A + TD * TL; cEnd = A + CD * CL
 # ---------- base: espina al piso, pies, marco cuadrado bajo el pecho, poste del quiebre ----------
-sweep(P, FRAME, [(0, .04, -.62), (0, .04, ZB + .02)], .045, .04, .01, XD)
+sweep(P, FRAME, [(0, .04, -.62), (0, .04, .56)], .045, .04, .01, XD)
 for z, w in ((-.62, .34), (.50, .28)):
     sweep(P, FRAME, [(-w, .035, z), (w, .035, z)], .035, .04, .01, ZD)
     for sx in (-1, 1): rbox(P, FRAME, (sx * w, .006, z), (.1, .012, .12), .003); rbox(P, RUBBER, (sx * w, .016, z), (.07, .01, .09), .003)
@@ -169,29 +169,18 @@ cyl(P, FRAME, (X - .045, PV.y, PV.z), (PV.x - .03, PV.y, PV.z), .055, 32)
 cyl(P, CHROME, (PV.x - .03, PV.y, PV.z), (PV.x + .02, PV.y, PV.z), .022, 20)
 sweep(P, FRAME, [(X, PV.y - .1, PV.z + .05), (-.08, tEnd.y - .1, tEnd.z + .1)], .03, .03, .008, XD)
 cyl(P, RED, (X - .045, PV.y - .12, PV.z + .1), (X - .075, PV.y - .12, PV.z + .1), .016, 20)   # perno del ajuste de rango
-# ---------- torre Life Fitness en la cabecera ----------
-P = 'lcf_torre'   # torre aparte: el visor pone la pila Life Fitness
-T2 = .0375; yT = TOP - T2
-for sd in (-1, 1):
-    x = sd * SX
-    sweep(P, FRAME, [(x, .05, ZF), (x, yT, ZF), (x, yT, ZB), (x, .05, ZB)], T2, .025, .008, XD, fil=[0, .26, .03, 0])
-    ri = .26 - T2 + .012; zi, yi = ZF + T2 - .008, yT - T2 + .008; za = ZB - T2 + .008; yb = TOP - .46
-    corner = [Vector((0, yi, zi + ri)), Vector((0, yi, zi)), Vector((0, yi - ri, zi))]
-    arc = [(1 - s) ** 2 * corner[0] + 2 * (1 - s) * s * corner[1] + s * s * corner[2] for s in [k / 12 for k in range(13)]]
-    slab_zy(P, BLACK, [(za, yb), (za, yi)] + [(v.z, v.y) for v in arc] + [(zi, yb)], .012, x)
-    rbox(P, LIGHT, (x + sd * .007, TOP - .33, TZ + .02), (.002, .02, .16), .001)                # franja clara (sin imágenes)
-    for zz in (ZF, ZB): rbox(P, RUBBER, (x, .012, zz), (.06, .024, .09), .006)
-rbox(P, FRAME, (0, .12, TZ), (2 * SX - .04, .14, ZB - ZF - .06), .01)
-rbox(P, BLACK, (0, .195, TZ), (2 * SX - .06, .012, ZB - ZF - .09), .004)
-for dx in (-.09, .09): cyl(P, RUBBER, (dx, .2, TZ), (dx, .225, TZ), .026, 20); cyl(P, CHROME, (dx, .2, TZ), (dx, TOP - .09, TZ), .0115, 20)
-rbox(P, FRAME, (0, TOP - .045, TZ), (2 * SX, .08, .2), .008)
-for sx in (-1, 1): rbox(P, FRAME, (sx * .03, TOP - .14, TZ - .05), (.01, .14, .14), .004)
-wheel(P, (0, TOP - .16, TZ - .05), .05, .024, XD)
-rbox(P, FRAME, (0, .02, TZ), (2 * SX + .1, .04, ZB - ZF + .14), .008)
-P = 'lcf_marco'
-# polea de abajo (frente de la torre) y polea del eje
-for sx in (-1, 1): rbox(P, FRAME, (sx * .03, .1, ZF - .06), (.01, .1, .1), .004)
-wheel(P, (0, .1, ZF - .06), .045, .022, XD)
+# ---------- torre Life Fitness al costado (dic 2026): la pila la pone el visor (lf_pila.glb) en (TX, TZc), frente hacia +x ----------
+# Base en "L" por el piso desde el pie de la torre hasta el poste del eje, y poleas del cable: al pie de la torre (atrás),
+# en la esquina de la "L" y al pie del poste del eje (la última sube a la leva).
+TX, TZc = -.62, .35; ZL = PV.z + .02; CX = TX - .09
+sweep(P, FRAME, [(TX, .035, TZc - .24), (TX, .035, ZL), (X, .035, ZL)], .035, .04, .01, YD, fil=.05)
+for zz in (TZc - .2, ZL + .12): rbox(P, FRAME, (TX, .006, zz), (.1, .012, .12), .003); rbox(P, RUBBER, (TX, .016, zz), (.07, .01, .09), .003)
+wheel(P, (CX, .1, TZc), .04, .02, XD)
+for sd in (-1, 1): rbox(P, FRAME, (CX + sd * .022, .07, TZc), (.008, .07, .07), .003)
+wheel(P, (CX, .1, ZL), .04, .02, YD)
+rbox(P, FRAME, (CX, .06, ZL), (.09, .012, .09), .003); rbox(P, FRAME, ((CX + TX) / 2, .05, ZL), (.1, .03, .04), .004)
+wheel(P, (X, .1, ZL - .06), .04, .02, ZD)
+for sd in (-1, 1): rbox(P, FRAME, (X, .07, ZL - .06 + sd * .022), (.07, .07, .008), .003)
 
 # ---------- placa de la pila y tapa ----------
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import placas
@@ -224,7 +213,7 @@ for k in range(8):
     a = 2 * math.pi * k / 8; y, z = .09 * math.sin(a), .09 * math.cos(a)
     cyl(P, GREY, (-.014, y, z), (.014, y, z), .012, 16)
 
-PARTS = ('lcf_marco', 'lcf_torre', 'lcf_placa', 'lcf_tapa', 'lcf_palanca', 'lcf_rodillo', 'lcf_leva')
+PARTS = ('lcf_marco', 'lcf_placa', 'lcf_tapa', 'lcf_palanca', 'lcf_rodillo', 'lcf_leva')
 for part in PARTS:
     for o in bpy.data.objects: o.select_set(False)
     objs = [o for o in bpy.data.objects if o.get('part') == part]

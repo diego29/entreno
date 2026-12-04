@@ -7,7 +7,8 @@
     "pantorrilla-prensa": {"nombre": "Seated Leg Press", "max": 400},
     "extension-cuadriceps": {"nombre": "Leg Extension", "max": 310},
     "curl-femoral-acostado": {"nombre": "Leg Curl (acostado)", "max": 210, "pesada": 310},
-    "press-pecho-maquina": {"nombre": "Chest Press", "max": 230, "pesada": 310}
+    "press-pecho-maquina": {"nombre": "Chest Press", "max": 230, "pesada": 310},
+    "curl-femoral-sentado": {"nombre": "Leg Curl (sentado)", "max": 210, "pesada": 310}
   },
   "pendientes": {
     "Abdominal Crunch / Back Extension": 210,
@@ -16,7 +17,6 @@
     "Pec Fly / Rear Delt": 310,
     "Hip Abduction / Adduction": 210,
     "Glute / Hip-Glute": 210,
-    "Leg Curl (sentado)": "210 a 310",
     "Horizontal / Standing Calf": "310 a 400"
   }
 }

@@ -3017,7 +3017,7 @@ function placeLCF(){EQ.lcm.children.forEach(c=>c.visible=false);if(LCF.g){EQ.lcm
   if(!LFG)return;const g=LCF.g=new THREE.Group();EQ.lcm.add(g);const cl=n=>{const o=LFG[n].clone();o.position.set(0,0,0);o.quaternion.identity();o.scale.set(1,1,1);g.add(o);return o};
   cl('lcf_marco');LCF.pl=[...Array(LCF.n)].map((_,i)=>{const o=cl('lcf_placa');o.position.set(0,LCF.y0+i*LCF.pit,LCF.TZ);return o});LCF.tapa=cl('lcf_tapa');
   LCF.lev=cl('lcf_palanca');LCF.lev.position.copy(LCF.PV);LCF.rol=cl('lcf_rodillo');LCF.cam=cl('lcf_leva');LCF.cam.position.copy(LCF.PV).add(V(-.13,0,0));
-  LCF.cab=[0,1,2,3].map(()=>mk(CY(.0045,1,8),M.dark,g));LCF.a0=null}
+  LCF.cab=[0,1,2,3].map(()=>mk(CY(.0045,1,8),M.dark,g));LCF.cab2=null;LCF.a0=null}
 function lcfAfter(p){if(!LCF.g)return;const PV=LCF.PV,R=lcKnee(-1).add(lcRollV(p)),d=V(0,R.y-PV.y,R.z-PV.z),a=Math.atan2(d.y,-d.z);
   if(LCF.a0===null)LCF.a0=Math.atan2(lcRollV(0).y+lcKnee(-1).y-PV.y,-(lcRollV(0).z+lcKnee(-1).z-PV.z));
   LCF.lev.rotation.set(a,0,0);LCF.rol.position.set(PV.x,PV.y+d.y,PV.z+d.z);LCF.rol.rotation.set(a,0,0);LCF.cam.rotation.set(a-LCF.a0,0,0);
@@ -3070,10 +3070,45 @@ const pcLift0=pcLift;
 pcLift=function(p){pcLift0(p);if(!PCG||ex.equip!=='machine'||!LFP)return;const k=ex.mq||'lfc',B=PCB.lfc,g=PCG.lfc;
   const S=lfModule(g.root,'lf',{x:B.TX,z:B.TZ,rot:-Math.PI/2,max:LFMAX.lfc,show:k==='lfc'});if(k!=='lfc')return;lfHide([...g.stack,g.tapa]);
   const r=lfSet(S,B.lift*p);if(r)between(g.cab,V(B.TX,r,B.TZ),V(B.TX,LFD.TOP-.12,B.TZ))};
-// curl femoral acostado (torre en la cabecera)
-{const E=EX['curl-femoral-acostado'],a0=E.after;E.after=p=>{a0(p);if(!LCF.g||!LFP)return;const S=lfModule(LCF.g,'lf',{x:0,z:LCF.TZ,max:LFMAX.lcf});
-  lfHide([...LCF.pl,LCF.tapa]);const r=lfSet(S,.18*p),Z=LCF.TZ;if(!r)return;const w=LFD.TOP-.16;
-  between(LCF.cab[0],V(0,r,Z),V(0,w+.045,Z));between(LCF.cab[1],V(0,w,Z+.09),V(0,.1,Z+.09));between(LCF.cab[2],V(0,.1,Z+.09),V(LCF.PV.x-.07,.1,LCF.PV.z+.02))}}
+// curl femoral acostado: v140 la torre va al costado (lado de la palanca, junto al cojín de pecho), con el frente hacia el banco.
+// El cable baja por atrás de la torre, corre por el piso en "L" sobre la base hasta el poste del eje y sube a la leva.
+const LCT={x:-.62,z:.35};
+{const E=EX['curl-femoral-acostado'],a0=E.after;E.after=p=>{a0(p);if(!LCF.g||!LFP)return;const S=lfModule(LCF.g,'lf',{x:LCT.x,z:LCT.z,rot:-Math.PI/2,max:LFMAX.lcf});
+  lfHide([...LCF.pl,LCF.tapa]);const r=lfSet(S,.18*p);if(!r)return;const w=LFD.TOP-.16,X=LCT.x,Z=LCT.z,BX=X-.09,PV=LCF.PV,PX=PV.x-.07,ZL=PV.z+.02;
+  if(!LCF.cab2)LCF.cab2=mk(CY(.0045,1,8),M.dark,LCF.g);
+  between(LCF.cab[0],V(X,r,Z),V(X,w+.045,Z));between(LCF.cab[1],V(BX,w,Z),V(BX,.14,Z));between(LCF.cab[2],V(BX,.1,Z-.04),V(BX,.1,ZL+.04));
+  between(LCF.cab2,V(BX+.04,.1,ZL),V(PX,.1,ZL));between(LCF.cab[3],V(PX,.1,ZL-.06+.04),V(PX-.06,PV.y-.13,PV.z))}}
+
+/* ===================== v140 · CURL FEMORAL SENTADO Life Fitness en Blender (scf.glb) =====================
+   Según las fotos de Diego (Signature blanca y Pro2): asiento con respaldo inclinado, caja del eje con leva del lado izquierdo,
+   cojín de muslos con barra y dos agarres verticales, palanca con rodillo de tobillos y torre Life Fitness a la derecha del usuario
+   (pila de lf_pila.glb, frente hacia el asiento). La máquina es fija: el cuerpo se recorre en el asiento hasta que la rodilla
+   queda en el eje (en la máquina real se ajusta el respaldo), el respaldo se pega a la espalda y el rodillo se ajusta al largo
+   de la pierna. El cable baja por atrás de la torre, cruza bajo el asiento por el piso y sube a la leva. */
+LFMAX.scf=210;
+EQ.scm=new THREE.Group();scene.add(EQ.scm);
+const SCF={PV:V(0,.565,.42),HX:.36,LXA:.29,TX:-.58,TZ:-.06,GX:.24,off:V(),g:null};
+SCF.GY=SCF.PV.y+.115+.07+.125;SCF.GZ=SCF.PV.z-.14;
+let SFG=null;loadGLB('scf.glb',P=>{SFG=P;if(C&&ex&&ex.place===placeSCF)placeEquipStatic()});
+const scfRoll=p=>{const a=scAng(p),d=V(0,-Math.cos(a),Math.sin(a)),f=V(0,Math.sin(a),Math.cos(a));return leKnee(-1).addScaledVector(d,C.L.shin*.84).addScaledVector(f,-.07)};
+const scfAng=c=>Math.atan2(-(c.z-SCF.PV.z),-(c.y-SCF.PV.y));
+function placeSCF(){if(SCF.g){EQ.scm.remove(SCF.g);SCF.g=null}
+  SCF.off.set(0,0,0);placeBody();const K=leKnee(-1);SCF.off.set(0,0,SCF.PV.z-K.z);placeBody();     // rodilla en el eje
+  if(!SFG)return;const g=SCF.g=new THREE.Group();EQ.scm.add(g);const cl=n=>{const o=SFG[n].clone();o.position.set(0,0,0);o.quaternion.identity();o.scale.set(1,1,1);g.add(o);return o};
+  cl('scf_marco');const m=C.met,R=C.rest,b=cl('scf_respaldo');b.position.copy(G.localToWorld(V(0,(R.Hips.p.y+R.RightArm.p.y)/2,m.backZ)));b.quaternion.copy(G.quaternion);
+  SCF.lev=cl('scf_palanca');SCF.rol=cl('scf_rodillo');SCF.cam=cl('scf_leva');SCF.cam.position.copy(SCF.PV).setX(SCF.HX+.1);
+  SCF.cab=[0,1,2,3,4].map(()=>mk(CY(.0045,1,8),M.dark,g));SCF.a0=scfAng(scfRoll(0))}
+function scfAfter(p){if(!SCF.g)return;const c=scfRoll(p),a=scfAng(c),PV=SCF.PV;
+  SCF.lev.position.copy(PV).setX(SCF.LXA);SCF.lev.rotation.set(a,0,0);SCF.rol.position.set(SCF.LXA,c.y,c.z);SCF.rol.rotation.set(a,0,0);SCF.cam.rotation.set(a-SCF.a0,0,0);
+  if(!LFP)return;const S=lfModule(SCF.g,'lf',{x:SCF.TX,z:SCF.TZ,rot:-Math.PI/2,max:LFMAX.scf}),r=lfSet(S,.18*p);if(!r)return;
+  const w=LFD.TOP-.16,X=SCF.TX,Z=SCF.TZ,BX=X-.09,WX=SCF.HX+.1,Q=SCF.cab;
+  between(Q[0],V(X,r,Z),V(X,w+.045,Z));between(Q[1],V(BX,w,Z),V(BX,.14,Z));between(Q[2],V(BX+.04,.1,Z),V(WX-.04,.1,Z));
+  between(Q[3],V(WX,.1,Z+.04),V(WX,.1,PV.z-.04));between(Q[4],V(WX,.14,PV.z),V(WX,PV.y-.13,PV.z))}
+{const E=EX['curl-femoral-sentado'];
+ EX['curl-femoral-sentado']={...E,equip:'scm',show:['scm'],
+  body:{...E.body,anchor:()=>({local:C.rest.Hips.p.clone(),world:V(0,E.body.seat+.004+(C.rest.Hips.p.y-C.met.seatY)*Math.cos(E.body.rx*D2R),0).add(SCF.off)})},
+  hand:(s,sd)=>toLocalP(V(sd*(SCF.GX+.035),SCF.GY-.01,SCF.GZ-.075)),   // muñeca por fuera del agarre vertical, los dedos lo rodean
+  headPitch:-20,place:placeSCF,after:scfAfter,cam:{t:V(0,.7,.15),yaw:1.15,pitch:.2,dist:3.8}}}   // cabeza al frente (con el respaldo a 24° miraba al techo)
 // estaciones de jalón y remo de la jaula: el bloque de dos pilas se cambia por dos pilas Life Fitness espalda con espalda,
 // con un marco arriba que sostiene las vigas del jalón, del remo y la unión con el crossover. La pila que sube es la que ve el usuario.
 const MTLF={k:'r'};
