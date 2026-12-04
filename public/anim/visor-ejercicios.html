@@ -2423,6 +2423,7 @@ function lfTowerTop(g,mat,w,d,h,hb){const pt=.075,R=Math.min(.22,w*.45),fd=.085,
 function upgradeTowers(){TWA=[];(ex.show||[]).forEach(k=>{const c=TWU[k];if(!c)return;const o=c.o();if(!o||!o.tower)return;
   const T=openTower(o.tower,c.face,o.tower.material,c.lf);(c.hide||[]).forEach(n=>[].concat(o[n]||[]).forEach(m=>m.visible=false));
   const os=o.stack||null;if(os)os.forEach(m=>m.visible=false);TWA.push({T,os,up:c.up})})}
+const upgradeTowers_orig=upgradeTowers;
 function liftTowers(p){TWA.forEach(({T,os,up})=>{let u=0;if(up)u=up(p);else if(os&&os.length>2){const n=os.length;u=os[n-1].position.y-os[0].position.y-(n-1)*(os[1].position.y-os[0].position.y)}T.lift(u)})}
 
 /* v114: PRESS DE PECHO EN MÁQUINA más real
@@ -3054,33 +3055,46 @@ function lfRefresh(){LFS.forEach(S=>{lfBuild(S)});if(C&&ex)try{placeEquipStatic(
 addEventListener('message',e=>{const d=e.data;if(d&&d.t==='peso'){LFW=+d.v||0;lfRefresh()}});
 loadGLB('lf_pila.glb',P=>{LFP=P;lfRefresh()});
 const lfHide=arr=>arr.forEach(m=>{if(m)m.visible=false});
-// jalón al pecho Life Fitness
-const latLift0=latLift;
-latLift=function(u){latLift0(u);if(!LTG||!LFP)return;const B=LTB,S=lfStack(LTG.root,'lf',{x:0,z:B.TZ,base:.225,max:LFMAX.lat,park:B.TOP-.585});
-  lfHide([...LTG.stack,LTG.tapa]);const r=lfSet(S,u);if(r)between(LTG.cab[0],V(0,r,B.TZ),V(0,B.TOP-.16,B.TZ))};
-// estaciones de jalón y remo de la jaula de poleas (bloque derecho): la del remo sube; la del jalón queda quieta atrás
-const mtLift0=mtLift;
-mtLift=function(u){mtLift0(u);if(!MTG||!LFP)return;
-  const Sj=lfStack(MTG.r,'lfj',{x:MTB.XB,z:MTB.JZ-.75,rot:Math.PI,base:.225,max:LFMAX.cross,park:MTB.TOP-.585}),Sr=lfStack(MTG.r,'lfr',{x:MTB.XB,z:MTB.SR,base:.225,max:LFMAX.cross,park:MTB.TOP-.585});
-  lfHide([...MTG.rj.g,...MTG.rr.g]);Sj.g.visible=MTG.rj.t.parent&&MTG.cab[2].visible!==false;lfSet(Sj,0);const r=lfSet(Sr,u);
-  if(r)between(MTG.cab[0],V(MTB.XB,r,MTB.SR),V(MTB.XB,MTB.TOP-.16,MTB.SR));const rj=Sj.pl?Sj.tp.position.y+.14:null;if(rj)between(MTG.cab[2],V(MTB.XB,rj,MTB.JZ-.75),V(MTB.XB,MTB.TOP-.16,MTB.JZ-.75))};
-// press de pecho Life Fitness
+/* v139: la pila Life Fitness se pone COMPLETA y sin cambios (torre + pila + microcargas, igual que en su artefacto) en cada máquina,
+   en lugar de la torre que tenía. Solo se gira para que el frente con los números vea al usuario. */
+const LFPARK=LFD.TOP-.47+.0225,LFWHEEL=V(0,LFD.TOP-.16,.045);
+function lfModule(par,key,o){const u=par.userData;if(!u[key]){const g=new THREE.Group();par.add(g);const S={g,o,st:new THREE.Group()};
+    if(LFP){const t=LFP.lfp_torre.clone();t.position.set(0,0,0);t.quaternion.identity();t.scale.set(1,1,1);g.add(t)}g.add(S.st);
+    u[key]=S;S.mod=1;LFS.push(S);lfBuildM(S)}
+  const S=u[key];S.g.position.set(o.x,0,o.z);S.g.rotation.y=o.rot||0;S.g.visible=o.show!==false;return S}
+function lfBuildM(S){const real=S.g;S.g=S.st;S.o.base=.2;S.o.park=LFPARK;lfBuild(S);S.g=real}
+const lfBuild0=lfBuild;lfBuild=function(S){if(S.mod&&S.g!==S.st){lfBuildM(S);return}lfBuild0(S)};
+const lfWheelW=S=>S.g.localToWorld(LFWHEEL.clone());
+// press de pecho Life Fitness (torre a la derecha del usuario; el frente de la pila mira al asiento)
 const pcLift0=pcLift;
-pcLift=function(p){pcLift0(p);if(!PCG||ex.equip!=='machine')return;const k=ex.mq||'lfc';if(PCG.lfc.root.userData.lf)PCG.lfc.root.userData.lf.g.visible=k==='lfc';if(k!=='lfc'||!LFP)return;
-  const B=PCB.lfc,g=PCG.lfc,S=lfStack(g.root,'lf',{x:B.TX,z:B.TZ,base:.225,max:LFMAX.lfc,park:B.TOP-.585});S.g.visible=true;lfHide([...g.stack,g.tapa]);
-  const r=lfSet(S,B.lift*p);if(r)between(g.cab,V(B.TX,r,B.TZ),V(B.TX,B.TOP-.16,B.TZ))};
-// curl femoral acostado
-{const E=EX['curl-femoral-acostado'],a0=E.after;E.after=p=>{a0(p);if(!LCF.g||!LFP)return;const S=lfStack(LCF.g,'lf',{x:0,z:LCF.TZ,base:.225,max:LFMAX.lcf,park:LCF.TOP-.585});
-  lfHide([...LCF.pl,LCF.tapa]);const r=lfSet(S,.18*p);if(r)between(LCF.cab[0],V(0,r,LCF.TZ),V(0,LCF.TOP-.16,LCF.TZ))}}
-// extensión de cuádriceps y prensa horizontal: torre Life Fitness nueva (la de la pila) en lugar de la torre armada en el visor
-const upgradeTowers0=upgradeTowers;
+pcLift=function(p){pcLift0(p);if(!PCG||ex.equip!=='machine'||!LFP)return;const k=ex.mq||'lfc',B=PCB.lfc,g=PCG.lfc;
+  const S=lfModule(g.root,'lf',{x:B.TX,z:B.TZ,rot:-Math.PI/2,max:LFMAX.lfc,show:k==='lfc'});if(k!=='lfc')return;lfHide([...g.stack,g.tapa]);
+  const r=lfSet(S,B.lift*p);if(r)between(g.cab,V(B.TX,r,B.TZ),V(B.TX,LFD.TOP-.12,B.TZ))};
+// curl femoral acostado (torre en la cabecera)
+{const E=EX['curl-femoral-acostado'],a0=E.after;E.after=p=>{a0(p);if(!LCF.g||!LFP)return;const S=lfModule(LCF.g,'lf',{x:0,z:LCF.TZ,max:LFMAX.lcf});
+  lfHide([...LCF.pl,LCF.tapa]);const r=lfSet(S,.18*p),Z=LCF.TZ;if(!r)return;const w=LFD.TOP-.16;
+  between(LCF.cab[0],V(0,r,Z),V(0,w+.045,Z));between(LCF.cab[1],V(0,w,Z+.09),V(0,.1,Z+.09));between(LCF.cab[2],V(0,.1,Z+.09),V(LCF.PV.x-.07,.1,LCF.PV.z+.02))}}
+// estaciones de jalón y remo de la jaula: el bloque de dos pilas se cambia por dos pilas Life Fitness espalda con espalda,
+// con un marco arriba que sostiene las vigas del jalón, del remo y la unión con el crossover. La pila que sube es la que ve el usuario.
+const MTLF={k:'r'};
+const mtPlace0=mtPlace;mtPlace=function(k){MTLF.k=k;mtPlace0(k)};
+function mtFrame(){if(MTLF.fr||!MTG)return;const g=MTLF.fr=new THREE.Group();MTG.r.add(g);const X=MTB.XB,y0=LFD.TOP-.02,y1=MTB.TOP;
+  [-1,1].forEach(sx=>{[-.15,0,.15].forEach(z=>qSQ(g,MSV,V(X+sx*.22,y0,z),V(X+sx*.22,y1-.035,z),.07));qSQ(g,MSV,V(X+sx*.22,y1-.035,-.3),V(X+sx*.22,y1-.035,.3),.07)});
+  [-.27,0,.27].forEach(z=>qSQ(g,MSV,V(X-.22,y1-.035,z),V(X+.22,y1-.035,z),.06))}
+const mtLift1=mtLift;
+mtLift=function(u){mtLift1(u);if(!MTG||!LFP)return;const R=MTG.R;if(R.bloque)R.bloque.visible=false;mtFrame();
+  const j=MTLF.k==='j',Sj=lfModule(MTG.r,'lfmj',{x:MTB.XB,z:MTB.JZ-.75,rot:Math.PI,max:LFMAX.cross}),Sr=lfModule(MTG.r,'lfmr',{x:MTB.XB,z:MTB.SR,max:LFMAX.cross});
+  [MTG.r.userData.lfj,MTG.r.userData.lfr].forEach(S=>{if(S)S.g.visible=false});lfHide([...MTG.rj.g,...MTG.rr.g]);
+  if(!MTLF.c)MTLF.c=[0,1].map(()=>{const m=mk(CY(.004,1,8),M.bar,EQ.cross);MTG.r.add(m);return m});lfHide([MTG.cab[0],MTG.cab[2]]);
+  [[Sj,MTB.JZ-.75,j],[Sr,MTB.SR,!j]].forEach(([S,z,act],i)=>{const r=lfSet(S,act?u:0);if(r){MTLF.c[i].visible=true;between(MTLF.c[i],V(MTB.XB,r,z),V(MTB.XB,MTB.TOP-.16,z))}})};
+// extensión de cuádriceps y prensa horizontal: la torre armada en el visor se cambia por la pila Life Fitness tal cual
 let TWOLD=[];
-upgradeTowers=function(){TWOLD.forEach(g=>{if(g.parent)g.parent.remove(g)});for(let i=LFS.length-1;i>=0;i--)if(LFS[i].tw)LFS.splice(i,1);upgradeTowers0();TWOLD=TWA.map(a=>a.T.g);if(!LFP)return;(ex.show||[]).forEach(k=>{const c=TWU[k];if(!c||!c.lf||!LFMAX[k])return;const w=TWA.find(a=>a.T&&a.T.g&&a.T.g.parent&&TWU[k].o().tower.parent===a.T.g.parent);if(!w)return;
-  const T=w.T,sc=T.h/LFD.TOP;T.g.children.forEach(c=>{if(c!==T.rod)c.visible=false});
-  const tw=LFP.lfp_torre.clone();tw.position.set(0,0,0);tw.quaternion.identity();tw.scale.set(1,sc,1);tw.rotation.y=Math.PI;T.g.add(tw);
-  if(k==='lext')tw.traverse(m=>{if(m.isMesh&&m.material&&m.material.name==='marco_titanio')m.material=le.tower.material});   // marco champaña como el resto de la extensión
-  const S={g:new THREE.Group(),tw:1,o:{x:0,z:0,base:.2,max:LFMAX[k],park:(LFD.TOP-.47)*sc+.0225}};S.g.rotation.y=Math.PI;T.g.add(S.g);LFS.push(S);lfBuild(S);
-  const top=(LFD.TOP-.16)*sc;T.lift=up=>{const r=lfSet(S,up);if(r)between(T.rod,V(0,r,0),V(0,top,0))};T.lift(0)})};
+upgradeTowers=function(){TWOLD.forEach(g=>{if(g.parent)g.parent.remove(g)});for(let i=LFS.length-1;i>=0;i--)if(LFS[i].tw)LFS.splice(i,1);upgradeTowers_orig();TWOLD=TWA.map(a=>a.T.g);if(!LFP)return;
+  (ex.show||[]).forEach(k=>{const c=TWU[k];if(!c||!c.lf||!LFMAX[k])return;const w=TWA.find(a=>a.T&&a.T.g&&a.T.g.parent&&c.o().tower.parent===a.T.g.parent);if(!w)return;
+  const T=w.T;T.g.children.forEach(ch=>{if(ch!==T.rod)ch.visible=false});
+  const S={g:new THREE.Group(),st:new THREE.Group(),mod:1,tw:1,o:{max:LFMAX[k]}};S.g.rotation.y=Math.PI;T.g.add(S.g);
+  const t=LFP.lfp_torre.clone();t.position.set(0,0,0);t.quaternion.identity();t.scale.set(1,1,1);S.g.add(t,S.st);LFS.push(S);lfBuild(S);
+  T.lift=up=>{const r=lfSet(S,up);if(r)between(T.rod,V(0,r,0),V(0,LFD.TOP-.12,0))};T.lift(0)})};
 
 /* ===================== PRESS CON MANCUERNAS: recorrido corregido =====================
    Antes la mano iba en línea recta de abajo a arriba y el codo "salía a donde cupiera": a media repetición los codos se abrían de más,

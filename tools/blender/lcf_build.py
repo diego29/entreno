@@ -170,6 +170,7 @@ cyl(P, CHROME, (PV.x - .03, PV.y, PV.z), (PV.x + .02, PV.y, PV.z), .022, 20)
 sweep(P, FRAME, [(X, PV.y - .1, PV.z + .05), (-.08, tEnd.y - .1, tEnd.z + .1)], .03, .03, .008, XD)
 cyl(P, RED, (X - .045, PV.y - .12, PV.z + .1), (X - .075, PV.y - .12, PV.z + .1), .016, 20)   # perno del ajuste de rango
 # ---------- torre Life Fitness en la cabecera ----------
+P = 'lcf_torre'   # torre aparte: el visor pone la pila Life Fitness
 T2 = .0375; yT = TOP - T2
 for sd in (-1, 1):
     x = sd * SX
@@ -187,6 +188,7 @@ rbox(P, FRAME, (0, TOP - .045, TZ), (2 * SX, .08, .2), .008)
 for sx in (-1, 1): rbox(P, FRAME, (sx * .03, TOP - .14, TZ - .05), (.01, .14, .14), .004)
 wheel(P, (0, TOP - .16, TZ - .05), .05, .024, XD)
 rbox(P, FRAME, (0, .02, TZ), (2 * SX + .1, .04, ZB - ZF + .14), .008)
+P = 'lcf_marco'
 # polea de abajo (frente de la torre) y polea del eje
 for sx in (-1, 1): rbox(P, FRAME, (sx * .03, .1, ZF - .06), (.01, .1, .1), .004)
 wheel(P, (0, .1, ZF - .06), .045, .022, XD)
@@ -222,7 +224,7 @@ for k in range(8):
     a = 2 * math.pi * k / 8; y, z = .09 * math.sin(a), .09 * math.cos(a)
     cyl(P, GREY, (-.014, y, z), (.014, y, z), .012, 16)
 
-PARTS = ('lcf_marco', 'lcf_placa', 'lcf_tapa', 'lcf_palanca', 'lcf_rodillo', 'lcf_leva')
+PARTS = ('lcf_marco', 'lcf_torre', 'lcf_placa', 'lcf_tapa', 'lcf_palanca', 'lcf_rodillo', 'lcf_leva')
 for part in PARTS:
     for o in bpy.data.objects: o.select_set(False)
     objs = [o for o in bpy.data.objects if o.get('part') == part]

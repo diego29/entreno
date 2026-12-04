@@ -202,7 +202,7 @@ def grip(P, a, b, r=.022):
 # ============================ LIFE FITNESS (lfc_) ========================================
 # =========================================================================================
 P = 'lfc_marco'; XD, ZD = (1, 0, 0), (0, 0, 1)
-stack_tower(P, TITAN, L_TX, L_TZ, L_TOP, True, BLACK)
+stack_tower('lfc_torre', TITAN, L_TX, L_TZ, L_TOP, True, BLACK)   # torre aparte: el visor la cambia por la pila Life Fitness
 # riel central al piso (de atrás del respaldo al eje de las palancas) y travesaño hacia la torre
 sweep(P, TITAN, [(0, .04, -.52), (0, .04, L_PZ + .1)], .04, .045, .01, XD)
 sweep(P, TITAN, [(L_TX + .2, .04, L_TZ), (0, .04, L_TZ)], .04, .045, .01, ZD)
@@ -336,7 +336,7 @@ cyl(P, WHITE, (-.075, -R + .02, 0), (-.06, -R + .045, 0), .02, 16)              
 nautilus_plates('nvc_placa', 'nvc_tapa')
 
 # ---------- unir y exportar ----------
-PARTS = ('lfc_marco', 'lfc_asiento', 'lfc_respaldo', 'lfc_palanca', 'lfc_leva', 'lfc_placa', 'lfc_tapa',
+PARTS = ('lfc_marco', 'lfc_torre', 'lfc_asiento', 'lfc_respaldo', 'lfc_palanca', 'lfc_leva', 'lfc_placa', 'lfc_tapa',
          'nvc_marco', 'nvc_asiento', 'nvc_respaldo', 'nvc_palanca', 'nvc_placa', 'nvc_tapa')
 for o in bpy.data.objects: o.select_set(False)
 for part in PARTS:
