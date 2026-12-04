@@ -1,14 +1,15 @@
-# Predicador de bíceps Life Fitness Pro2 (fotos de Diego, dic 2026). Coordenadas three del visor: el usuario mira a +z, su derecha es -x.
-# Codos en el eje PV (el visor recorre el cuerpo para que queden ahí; en la máquina real se sube o baja el asiento).
-# Torre Life Fitness a la derecha del usuario, junto al asiento (la pone el visor con lf_pila.glb, frente hacia +x).
-# Cojín de brazos inclinado a 40° con el cojín de pecho arriba entre los brazos (la caja de la foto), columna del frente que baja al travesaño,
-# poste del eje del lado izquierdo con la leva por fuera, palanca de un solo lado y barra con dos puños; cable por el piso a la torre.
+# Predicador de bíceps Life Fitness Pro2, plateado como el del gym de Diego (fotos dic 2026). Coordenadas three del visor:
+# el usuario mira a +z, su derecha es -x. Codos en el eje PV (el visor recorre el cuerpo para que queden ahí; en la máquina
+# real se sube o baja el asiento). Torre Life Fitness a la derecha del usuario (la pone el visor con lf_pila.glb, frente hacia +x).
+# Frente como las fotos: cojín grande a 40° sobre un bastidor con placas laterales y chumaceras; yugo en "U" que gira en los dos
+# lados del cojín, con la leva (bajo su cubierta) del lado de la torre y un cubo acojinado arriba del eje del otro lado; manerales
+# con puños en "V" que cuelgan de un perno al fondo del yugo; poste central entre las piernas con pata en "A" al frente y base en
+# "L" con esquina redonda que sale de la torre. Asiento de silla en un carro sobre el poste central.
 # Piezas:
-#   prf_marco   : todo lo fijo (base, funda del asiento, columna, viga y cojín de brazos, poste y caja del eje, poleas). Origen del visor.
-#   prf_asiento : cojín y poste del asiento; origen al centro de la cara de arriba (el visor lo pone bajo la cadera).
-#   prf_palanca : palanca; origen en el eje, apunta a -y (el visor la gira en x).
-#   prf_barra   : carro y barra de agarre; origen en la palanca a la altura de las manos, la barra va hacia -x.
-#   prf_leva    : leva con origen en el eje, por fuera del poste.
+#   prf_marco     : todo lo fijo (base, poste y pata, bastidor, placas, chumaceras, cojín, cubierta de la leva, poleas). Origen del visor.
+#   prf_asiento   : asiento y su carro; origen al centro de la cara de arriba (el visor lo sube o baja con la cadera).
+#   prf_yugo      : yugo con leva y cubo; origen en el eje, apunta a -y (el visor lo gira en x).
+#   prf_manerales : manerales; origen en el perno del yugo, apuntan a -y hacia las manos (el visor los gira en x).
 import bpy, bmesh, math, sys, os
 from mathutils import Vector, Matrix
 
@@ -21,7 +22,7 @@ def mat(name, col, rough, metal):
     b = m.node_tree.nodes['Principled BSDF']
     b.inputs['Base Color'].default_value = (*col, 1); b.inputs['Roughness'].default_value = rough; b.inputs['Metallic'].default_value = metal
     return m
-FRAME = mat('champana', (.50, .46, .38), .45, .35)          # champaña Life Fitness (foto de Diego)
+FRAME = mat('marco_titanio', (.60, .61, .62), .4, .7)     # plateado, como el de tu gym
 LIGHT = mat('placa_clara', (.55, .56, .57), .5, .1)
 CHROME = mat('cromo', (.92, .93, .95), .1, 1.0)
 BLACK = mat('negro', (.025, .026, .028), .5, .2)
@@ -133,87 +134,91 @@ NP = V(0, math.cos(TH), math.sin(TH))    # normal del cojín (arriba y al frente
 TU = V(0, math.sin(TH), -math.cos(TH))   # a lo largo del cojín, hacia el usuario
 RP = Matrix.Rotation(TH, 3, 'X')         # local y -> NP, local z -> -TU
 PS = PV - NP * .045                      # cara de arriba del cojín bajo el codo (brazo de 4.5 cm de radio)
-S0, S1, TP = -.045, .10, .085            # cojín: desde 4.5 cm más allá del codo hasta 10 cm hacia el hombro; 8.5 cm de grueso
-XP = .44                                 # poste del eje (lado izquierdo del usuario)
-XL = .33                                 # plano de la palanca
-XC = .52                                 # leva y cable
-TX, TZ = -.60, -.02                      # torre Life Fitness a la derecha del usuario (la pone el visor)
-ZS, ZF = -.01, 1.10                      # travesaño de atrás (bajo el asiento) y del frente
+S0, S1, TP = -.05, .12, .11              # cojín: 5 cm más allá del codo hasta 12 cm hacia el hombro; 11 cm de grueso
+XY = .36                                 # brazos del yugo (por fuera del cojín)
+XB = .315                                # placas laterales del cojín con las chumaceras
+XC = -.43                                # leva (lado derecho del usuario, junto a la torre)
+RB, LH = .28, .20                        # perno de los manerales en el yugo y largo de los manerales
+TX, TZ = -.60, .15                       # torre Life Fitness a la derecha del usuario (la pone el visor)
+ZC, ZF = .32, .95                        # poste central (entre las piernas) y travesaño del frente
 P = 'prf_marco'
-# ---------- base: travesaño de atrás (de la torre al riel), riel izquierdo y travesaño del frente ----------
-sweep(P, FRAME, [(TX + .13, .035, ZS), (XP, .035, ZS)], .035, .04, .01, ZD)
-sweep(P, FRAME, [(XP, .04, ZS), (XP, .04, ZF)], .04, .045, .01, XD)
-sweep(P, FRAME, [(-.32, .035, ZF), (XP, .035, ZF)], .035, .04, .01, ZD)
-for x, z in ((XP, ZS), (XP, ZF), (-.32, ZF), (TX + .14, ZS)):
-    rbox(P, FRAME, (x, .006, z), (.1, .012, .12), .003); rbox(P, RUBBER, (x, .016, z), (.07, .01, .09), .003)
-# ---------- funda del poste del asiento con su perno ----------
-sweep(P, FRAME, [(0, .07, ZS), (0, .34, ZS)], .045, .045, .012, XD)
-rbox(P, FRAME, (0, .07, ZS), (.16, .04, .14), .006)
-cyl(P, RED, (.045, .30, ZS), (.08, .30, ZS), .016, 20)
-# ---------- columna del frente: sube del travesaño del frente y llega bajo el extremo del cojín ----------
-PL = PS + TU * S0 - NP * TP                               # esquina de abajo de la orilla del frente del cojín
-sweep(P, FRAME, [(0, .07, ZF), (0, .56, ZF - .34), (0, .70, .54)], .045, .05, .012, XD, fil=[0, .14, 0])
-sweep(P, FRAME, [(0, .70, .56), (0, .70, .50), (0, PL.y + .01, PL.z + .02)], .04, .045, .01, XD, fil=[0, .05, 0])   # ménsula bajo el frente del cojín (pasa bajo los antebrazos)
-# viga bajo el cojín (a lo largo), placa y unión con el poste del eje
-L = S1 - S0 - .04; c = PS + TU * ((S0 + S1) / 2) - NP * (TP + .035)
-obox(P, FRAME, c, (.16, .05, L), RP, .012)
-c0 = PS + TU * (S0 + .03) - NP * (TP + .035)
-sweep(P, FRAME, [(0, c0.y, c0.z), (XP, c0.y, c0.z)], .035, .04, .01, ZD)
-# ---------- poste del eje (izquierda): del riel a la caja del eje ----------
-sweep(P, FRAME, [(XP, .07, PV.z), (XP, PV.y - .07, PV.z)], .045, .045, .012, XD)
-rbox(P, FRAME, (XP, PV.y, PV.z), (.1, .17, .17), .022)
-cyl(P, CHROME, (XL + .02, PV.y, PV.z), (XC + .02, PV.y, PV.z), .022, 20)
-cyl(P, GREY, (XP - .05, PV.y, PV.z), (XP - .056, PV.y, PV.z), .045, 24)
-cyl(P, RED, (XP + .05, PV.y - .06, PV.z + .05), (XP + .08, PV.y - .06, PV.z + .05), .016, 20)   # perno de rango
-# ---------- cojín de brazos (como la foto: grueso, orillas redondas, cara de abajo gris) ----------
+# ---------- base: riel del lado de la torre con esquina redonda y travesaño del frente hasta el centro (como tu foto) ----------
+sweep(P, FRAME, [(TX, .035, TZ + .2), (TX, .035, ZF), (.07, .035, ZF)], .045, .04, .01, YD, fil=[0, .16, 0])
+rbox(P, BLACK, (.075, .035, ZF), (.012, .07, .08), .003)                        # tapón del extremo
+sweep(P, FRAME, [(0, .035, ZC - .07), (0, .035, ZF - .04)], .04, .04, .01, XD)  # del travesaño al pie del poste
+for x, z in ((TX, ZF - .02), (-.15, ZF + .055), (0, ZC - .06), (TX + .06, TZ + .3)):
+    rbox(P, FRAME, (x, .004, z), (.1, .008, .07), .002)                         # placas de anclaje al piso
+# ---------- poste central (el asiento corre en él) y pata del frente en "A" con su travesaño bajo ----------
+def under(z):
+    """punto de la cara de abajo del bastidor del cojín a la profundidad z"""
+    s = (z - (PS.z - NP.z * (TP + .03))) / TU.z
+    return PS + TU * s - NP * (TP + .03)
+UC = under(ZC)
+sweep(P, FRAME, [(0, .05, ZC), (0, UC.y - .01, ZC)], .04, .045, .01, XD)
+for k in range(9): cyl(P, BLACK, (-.042, .3 + k * .035, ZC), (-.046, .3 + k * .035, ZC), .006, 12)   # barrenos del asiento
+UF = under(ZC + .1)
+sweep(P, FRAME, [(0, .05, ZF - .03), (0, UF.y - .01, UF.z + .01)], .04, .045, .01, XD)
+sweep(P, FRAME, [(0, .2, ZC + .04), (0, .2, ZF - .03 - (ZF - .03 - UF.z) * (.15 / (UF.y - .06)))], .03, .035, .008, XD)
+# ---------- bastidor bajo el cojín y placas laterales con las chumaceras del eje ----------
+c = PS + TU * ((S0 + S1) / 2) - NP * (TP + .015)
+obox(P, FRAME, c, (.44, .03, S1 - S0 - .02), RP, .006)
+for sd in (-1, 1):
+    x = sd * XB
+    A, Bf = PS + TU * (S0 + .01), PS + TU * (S0 + .01) - NP * (TP + .03)
+    slab_zy(P, FRAME, [(PV.z + .06, PV.y + .03), (PV.z - .05, PV.y + .03), (A.z - .1, A.y - .06), (Bf.z - .02, Bf.y - .01), (Bf.z + .07, Bf.y + .02)], .012, x)
+    cyl(P, GREY, (x + sd * .006, PV.y, PV.z), (x + sd * .022, PV.y, PV.z), .05, 4)          # chumacera de brida (cuadrada)
+    cyl(P, BLACK, (x + sd * .022, PV.y, PV.z), (x + sd * .03, PV.y, PV.z), .032, 24)
+    cyl(P, CHROME, (x, PV.y, PV.z), (x + sd * .07, PV.y, PV.z), .02, 20)                   # muñón del eje
+# placa del rango con perno rojo (lado izquierdo) y cubierta de la leva (lado derecho, junto a la torre)
+slab_zy(P, LIGHT, [(PV.z + .09, PV.y + .05), (PV.z - .05, PV.y + .07), (PV.z - .07, PV.y - .06), (PV.z + .06, PV.y - .08)], .008, XB + .012)
+cyl(P, RED, (XB + .016, PV.y + .02, PV.z - .03), (XB + .04, PV.y + .02, PV.z - .03), .016, 20)
+cyl(P, LIGHT, (XC - .035, PV.y, PV.z), (XC - .04, PV.y, PV.z), .145, 48)
+tube_curve(P, LIGHT, [(XC - .02, PV.y + .145 * math.cos(a), PV.z + .145 * math.sin(a)) for a in [math.radians(t) for t in range(-60, 241, 10)]], .02, 0)
+rbox(P, LIGHT, (XC - .043, PV.y - .02, PV.z), (.004, .05, .07), .002)                     # etiqueta
+rbox(P, RED, (XC - .046, PV.y + .01, PV.z), (.002, .015, .05), .001)
+sweep(P, FRAME, [(XC - .04, PV.y - .12, PV.z), (XC - .04, .07, PV.z), (TX + .03, .07, PV.z)], .025, .03, .008, ZD, fil=.04)   # soporte de la cubierta al riel
+# ---------- cojín de brazos (grande, negro, orillas muy redondas) ----------
 c = PS + TU * ((S0 + S1) / 2) - NP * (TP / 2)
-obox(P, UPH, c, (.56, TP, S1 - S0), RP, .032)
-obox(P, GREY, c - NP * (TP / 2 + .006), (.50, .012, S1 - S0 - .03), RP, .004)
-c = PS + TU * (S1 - .035) + NP * .03                    # cojín de pecho: caja que sale arriba del cojín, entre los brazos, frente al pecho
-obox(P, UPH, c, (.22, .10, .075), RP, .026)
-# ---------- poleas del cable: pie de la torre, esquina del riel y pie del poste ----------
+obox(P, UPH, c, (.62, TP, S1 - S0), RP, .045)
+obox(P, GREY, c - NP * (TP / 2 + .004), (.54, .01, S1 - S0 - .05), RP, .003)
+# ---------- poleas del cable: pie de la torre, bajo la leva y esquina ----------
 BX = TX - .09
 wheel(P, (BX, .1, TZ), .04, .02, ZD)
 for sd in (-1, 1): rbox(P, FRAME, (BX, .07, TZ + sd * .022), (.07, .07, .008), .003)
-wheel(P, (XC, .1, ZS), .04, .02, YD); rbox(P, FRAME, (XC - .03, .05, ZS), (.13, .03, .09), .004)
+wheel(P, (XC, .1, TZ), .04, .02, YD); rbox(P, FRAME, (XC - .04, .05, TZ), (.16, .03, .09), .004)
 wheel(P, (XC, .1, PV.z), .04, .02, XD)
 for sd in (-1, 1): rbox(P, FRAME, (XC + sd * .022, .07, PV.z), (.008, .07, .07), .003)
-rbox(P, FRAME, (XC - .04, .03, PV.z), (.14, .02, .09), .004)
-# cubierta del cable junto al poste (lámina delgada por fuera)
-rbox(P, LIGHT, (XC + .025, (PV.y - .12 + .16) / 2, PV.z), (.006, PV.y - .12 - .16, .09), .003)
-# ---------- asiento (sube y baja con el cuerpo) ----------
+# ---------- asiento de silla (ancho atrás, angosto al frente) con su carro en el poste ----------
 P = 'prf_asiento'
-rbox(P, UPH, (0, -.035, 0), (.40, .07, .36), .026)
-rbox(P, GREY, (0, -.072, 0), (.34, .012, .30), .004)
-rbox(P, FRAME, (0, -.09, 0), (.2, .025, .2), .006)
-sweep(P, CHROME, [(0, -.1, ZS), (0, -.5, ZS)], .032, .032, .008, XD)
-rbox(P, FRAME, (0, -.095, ZS / 2), (.07, .02, abs(ZS) + .07), .004)
-# ---------- palanca: origen en el eje, apunta a -y (el visor la gira en x) ----------
-P = 'prf_palanca'
-cyl(P, GREY, (XL - .035, 0, 0), (XL + .035, 0, 0), .06, 32)
-sweep(P, FRAME, [(XL, .05, 0), (XL, -.38, 0)], .03, .035, .008, XD)
-for k in range(5): cyl(P, BLACK, (XL - .034, -.17 - k * .042, 0), (XL - .031, -.17 - k * .042, 0), .008, 12)
-cyl(P, UPH, (XL, -.38, 0), (XL, -.41, 0), .02, 16)
-# ---------- barra de agarre: carro sobre la palanca, barra hacia -x con dos puños ----------
-P = 'prf_barra'
-rbox(P, GREY, (XL, 0, 0), (.09, .1, .09), .01)
-cyl(P, RED, (XL + .04, .03, 0), (XL + .07, .03, 0), .015, 20)
-cyl(P, CHROME, (XL - .04, 0, 0), (-.34, 0, 0), .016, 20)
+rbox(P, UPH, (0, -.04, -.06), (.38, .075, .22), .034)
+rbox(P, UPH, (0, -.037, .08), (.2, .07, .2), .03)
+rbox(P, GREY, (0, -.082, 0), (.24, .012, .3), .004)
+sweep(P, FRAME, [(0, -.1, -.02), (0, -.1, ZC - .06)], .03, .025, .008, XD)
+rbox(P, FRAME, (0, -.13, ZC), (.11, .17, .11), .008)
+cyl(P, RED, (0, -.1, ZC + .055), (0, -.1, ZC + .09), .016, 20)
+# ---------- yugo en "U": origen en el eje, apunta a -y (el visor lo gira en x). Lleva la leva (derecha) y el cubo acojinado (izquierda) ----------
+P = 'prf_yugo'
+sweep(P, FRAME, [(-XY, .04, 0), (-XY, -.1, 0), (-.09, -RB + .04, 0), (.09, -RB + .04, 0), (XY, -.1, 0), (XY, .1, 0)], .03, .035, .009, ZD, fil=[0, .06, .05, .05, .06, 0])
 for sd in (-1, 1):
-    cyl(P, UPH, (sd * .08, 0, 0), (sd * .29, 0, 0), .021, 28)
-cyl(P, GREY, (-.34, 0, 0), (-.355, 0, 0), .026, 24)
-# ---------- leva (por fuera del poste) ----------
-P = 'prf_leva'
-cyl(P, FRAME, (-.012, 0, 0), (.012, 0, 0), .105, 48)
-cyl(P, GREY, (-.016, 0, 0), (.016, 0, 0), .04, 32)
-cyl(P, BLACK, (-.009, 0, 0), (.009, 0, 0), .11, 48)
-rbox(P, LIGHT, (.014, .045, 0), (.004, .05, .09), .002)          # etiqueta de la leva
-rbox(P, RED, (.016, .045, -.025), (.003, .03, .02), .001)
-for k in range(6):
-    a = 2 * math.pi * k / 6; y, z = .07 * math.sin(a), .07 * math.cos(a)
-    cyl(P, GREY, (-.014, y, z), (.014, y, z), .01, 14)
+    rbox(P, FRAME, (sd * .035, -RB + .01, 0), (.01, .09, .07), .003)            # orejas del perno de los manerales
+    cyl(P, GREY, (sd * XY, 0, 0), (sd * (XY - .03), 0, 0), .04, 24)              # mazas en el eje
+cyl(P, CHROME, (-.05, -RB, 0), (.05, -RB, 0), .012, 16)
+rbox(P, UPH, (XY + .015, .16, 0), (.15, .13, .15), .03)                          # cubo acojinado arriba del eje (izquierda)
+rbox(P, FRAME, (XY + .015, .09, 0), (.08, .012, .08), .003)
+sweep(P, FRAME, [(-XY, 0, 0), (XC, 0, 0)], .02, .03, .006, YD)
+cyl(P, GREY, (XC - .012, 0, 0), (XC + .012, 0, 0), .125, 48)                    # leva
+cyl(P, BLACK, (XC - .008, 0, 0), (XC + .008, 0, 0), .13, 48)
+cyl(P, CHROME, (XC - .02, 0, 0), (XC + .02, 0, 0), .03, 24)
+# ---------- manerales: origen en el perno del yugo, apuntan a -y hacia las manos (el visor los gira) ----------
+P = 'prf_manerales'
+cyl(P, GREY, (-.03, 0, 0), (.03, 0, 0), .02, 20)
+for sd in (-1, 1):
+    tube_curve(P, CHROME, [(sd * .025, 0, 0), (sd * .03, -.07, 0), (sd * .09, -LH + .03, 0), (sd * .11, -LH + .025, 0)], .013, .03)
+    tube_curve(P, UPH, [(sd * .11, -LH + .025, 0), (sd * .25, -LH - .025, 0)], .019, 0)
+    a = Vector((sd * .14, -.05, 0)).normalized()
+    cyl(P, LIGHT, (sd * .25, -LH - .025, 0), (sd * .25 + a.x * .02, -LH - .025 + a.y * .02, 0), .021, 20)   # tapón plateado
 
-PARTS = ('prf_marco', 'prf_asiento', 'prf_palanca', 'prf_barra', 'prf_leva')
+PARTS = ('prf_marco', 'prf_asiento', 'prf_yugo', 'prf_manerales')
 for part in PARTS:
     for o in bpy.data.objects: o.select_set(False)
     objs = [o for o in bpy.data.objects if o.get('part') == part]
