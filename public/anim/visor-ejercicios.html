@@ -2912,7 +2912,7 @@ EX['remo-t']={...RT,nombre:'Remo T con apoyo de pecho, agarre abierto',var:'Agar
   hand:(s,sd,p)=>{const a=TBA.a0+(TBA.a1-TBA.a0)*p,Hd=tbH(sd,a,.265+.075*p),Sw=G.localToWorld(C.rest[s+'Arm'].p.clone());
     return toLocalP(Hd.addScaledVector(Sw.sub(Hd).normalize(),.085))}};
 EX['remo-t-cerrado']={...EX['remo-t'],nombre:'Remo T con apoyo de pecho, agarre cerrado',var:'Agarre cerrado',place:()=>placeTB3(true),
-  arm:{pole:sd=>V(sd*.3,.55,-.8),ext:8,curl:[45,75,50],axis:sd=>V(0,.35,1),palm:sd=>V(-sd,0,0)},
+  arm:{pole:sd=>V(sd*.15,-.4,-1),ext:8,curl:[45,75,50],axis:sd=>V(0,.35,1),palm:sd=>V(-sd,0,0)},   // codos pegados al cuerpo, hacia la cadera
   hand:(s,sd,p)=>{const a=TBA.a0+(TBA.a1-TBA.a0)*p,Hd=tbH(sd,a),Sw=G.localToWorld(C.rest[s+'Arm'].p.clone());
     return toLocalP(Hd.addScaledVector(Sw.sub(Hd).normalize(),.085))}};
 
