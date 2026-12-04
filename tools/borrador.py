@@ -17,7 +17,7 @@ visor=visor.replace('new URLSearchParams(location.search)','new URLSearchParams(
 visor=visor.replace('url("posters/\'+e+\'.svg")','none')
 a="new THREE.GLTFLoader().load('modelos/'+file,";assert visor.count(a)==1
 visor=visor.replace(a,"(function(L,u,f,p,e){var B=parent.__glbBuf&&parent.__glbBuf(u.slice(8));return B?L.parse(B,'',f,e):L.load(u,f,p,e)})(new THREE.GLTFLoader(),'modelos/'+file,")
-a="'modelos/'+MOD+'_n.jpg?v=2'";assert visor.count(a)==1
+a="'modelos/'+MOD+'_n.jpg?v=3'";assert visor.count(a)==1
 visor=visor.replace(a,"(parent.__nrm?parent.__nrm(MOD):"+a+")")
 glb={f:base64.b64encode(open(os.path.join(R,'modelos',f),'rb').read()).decode() for f in sorted(os.listdir(os.path.join(R,'modelos'))) if f.endswith('.glb')}
 nrm={m:'data:image/jpeg;base64,'+base64.b64encode(open(os.path.join(R,'modelos',m+'_n.jpg'),'rb').read()).decode() for m in ('hombre','mujer')}   # sin póster de fondo (no hay archivos sueltos)

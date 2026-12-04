@@ -3141,6 +3141,41 @@ function scfAfter(p){if(!SCF.g)return;const c=scfRoll(p),a=scfAng(c),PV=SCF.PV;
   body:{...E.body,anchor:()=>({local:C.rest.Hips.p.clone(),world:V(0,E.body.seat+.004+(C.rest.Hips.p.y-C.met.seatY)*Math.cos(E.body.rx*D2R),0).add(SCF.off)})},
   hand:(s,sd)=>toLocalP(V(sd*(SCF.GX+.035),SCF.GY-.01,SCF.GZ-.075)),   // muñeca por fuera del agarre vertical, los dedos lo rodean
   headPitch:-20,place:placeSCF,after:scfAfter,cam:{t:V(0,.7,.15),yaw:1.15,pitch:.2,dist:3.8}}}   // cabeza al frente (con el respaldo a 24° miraba al techo)
+/* ===================== v136 · PREDICADOR DE BÍCEPS Life Fitness Pro2 en Blender (prf.glb) =====================
+   Según las fotos de Diego: cojín de brazos inclinado (40°) con el cojín de pecho arriba, columna del frente, poste del eje del lado
+   izquierdo con la leva por fuera, palanca de un solo lado con la barra de dos puños y torre Life Fitness (champaña, como la foto)
+   a la derecha del usuario, junto al asiento. La máquina es fija: el cuerpo se recorre hasta que los codos quedan en el eje (en la máquina real se ajusta el
+   asiento) y el asiento sigue a la cadera. Los hombros van un poco al frente (escápulas
+   separadas) para que los brazos queden sobre el cojín y no dentro del pecho. El cable baja por atrás de la torre, corre por el
+   piso bajo el asiento y sube por fuera del poste a la leva. */
+LFMAX.prf=210;
+EQ.prf=new THREE.Group();scene.add(EQ.prf);
+const PRF={PV:V(0,.85,.43),XC:.52,TX:-.60,TZ:-.01,b:14,rx:26,seat:.55,off:V(),g:null};
+const prfU=sd=>V(sd*.07,-Math.sin(PRF.b*D2R),Math.cos(PRF.b*D2R)).normalize();
+let PFG=null;loadGLB('prf.glb',P=>{PFG=P;if(C&&ex&&ex.place===placePRF)placeEquipStatic()});
+function prfHand(s,sd,p){const S=C.rest[s+'Arm'].p,u=prfU(sd),E=S.clone().addScaledVector(u,C.L.arm*.99),ph=Math.atan2(u.y,u.z)+(14+122*p)*D2R,f=V(0,Math.sin(ph),Math.cos(ph));
+  ex.arm.pole=()=>E.clone().sub(S);CURL.palm[sd]=V(0,Math.cos(ph),-Math.sin(ph));return E.clone().addScaledVector(f,C.L.fore*.97)}
+function prfElbows(){torsoPre(0);const r=[['Right',-1],['Left',1]].map(([s,sd])=>G.localToWorld(TORSO.dyn[s].p.clone().addScaledVector(prfU(sd),C.L.arm*.99)));torsoPost();return r}
+function placePRF(){if(PRF.g){EQ.prf.remove(PRF.g);PRF.g=null}
+  PRF.off.set(0,0,0);placeBody();const [a,b]=prfElbows(),m=a.add(b).multiplyScalar(.5);PRF.off.set(0,PRF.PV.y-m.y,PRF.PV.z-m.z);placeBody();   // codos en el eje
+  if(!PFG)return;const g=PRF.g=new THREE.Group();EQ.prf.add(g);const cl=n=>{const o=PFG[n].clone();o.position.set(0,0,0);o.quaternion.identity();o.scale.set(1,1,1);g.add(o);return o};
+  cl('prf_marco').traverse(o=>{if(o.isMesh&&o.material&&o.material.name==='champana')PRF.champ=o.material});cl('prf_asiento').position.set(0,PRF.seat+PRF.off.y,0);
+  PRF.lev=cl('prf_palanca');PRF.bar=cl('prf_barra');PRF.cam=cl('prf_leva');PRF.lev.position.copy(PRF.PV);PRF.cam.position.copy(PRF.PV).setX(PRF.XC);
+  PRF.cab=[0,1,2,3,4].map(()=>mk(CY(.0045,1,8),M.dark,g));PRF.a0=null}
+function prfAfter(p,gw){if(!PRF.g)return;const m=gw('Right').add(gw('Left')).multiplyScalar(.5),PV=PRF.PV,a=Math.atan2(-(m.z-PV.z),-(m.y-PV.y));
+  if(PRF.a0===null&&p===0)PRF.a0=a;const a0=PRF.a0===null?a:PRF.a0;
+  PRF.lev.rotation.set(a,0,0);PRF.bar.position.set(0,m.y,m.z);PRF.bar.rotation.set(a,0,0);PRF.cam.rotation.set(a-a0,0,0);
+  if(!LFP)return;const S=lfModule(PRF.g,'lf',{x:PRF.TX,z:PRF.TZ,rot:-Math.PI/2,max:LFMAX.prf});
+  if(!S.tint&&PRF.champ){S.tint=1;S.g.traverse(o=>{if(o.isMesh&&o.material&&o.material.name==='marco_titanio')o.material=PRF.champ})}   // torre champaña como el resto de la máquina
+  const r=lfSet(S,.16*p);if(!r)return;
+  const w=LFD.TOP-.16,X=PRF.TX,Z=PRF.TZ,BX=X-.09,WX=PRF.XC,Q=PRF.cab;
+  between(Q[0],V(X,r,Z),V(X,w+.045,Z));between(Q[1],V(BX,w,Z),V(BX,.14,Z));between(Q[2],V(BX+.04,.1,Z),V(WX-.04,.1,Z));
+  between(Q[3],V(WX,.1,Z+.04),V(WX,.1,PV.z-.04));between(Q[4],V(WX,.14,PV.z),V(WX,PV.y-.11,PV.z))}
+{const E=EX['curl-predicador-maquina'];
+ EX['curl-predicador-maquina']={...E,equip:'prf',show:['prf'],
+  body:{rx:PRF.rx,seat:PRF.seat,anchor:()=>({local:C.rest.Hips.p.clone(),world:V(0,PRF.seat+.004+(C.rest.Hips.p.y-C.met.seatY)*Math.cos(PRF.rx*D2R),0).add(PRF.off)})},
+  scap:()=>V(-.015,-.01,.06),torsoHands:true,arm:CURL_ARM('sup',V(1,0,0)),
+  hand:prfHand,place:placePRF,after:prfAfter,cam:{t:V(0,.85,.3),yaw:.75,pitch:.25,dist:3.5}}}
 // estaciones de jalón y remo de la jaula: el bloque de dos pilas se cambia por dos pilas Life Fitness espalda con espalda,
 // con un marco arriba que sostiene las vigas del jalón, del remo y la unión con el crossover. La pila que sube es la que ve el usuario.
 const MTLF={k:'r'};
