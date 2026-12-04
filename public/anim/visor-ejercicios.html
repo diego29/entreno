@@ -2958,28 +2958,37 @@ function placeNau3(){EQ.nau.children.forEach(c=>c.visible=false);if(NN.g){EQ.nau
   NN.rol=cl('nau_rodillos');NN.post=cl('nau_poste');g.add(NN.rol);g.add(NN.post);
   NN.cab=[0,1,2,3].map(()=>mk(CY(.0045,1,8),M.dark,g));
   NN.a0=null}
+// rodillos sobre los muslos (mundo): a la altura del 80 % del muslo, un poco arriba
+function nnRoller(){const q=SIDES.map(([s])=>{const h=C.bones[s+'UpLeg'].getWorldPosition(V()),k=C.bones[s+'Leg'].getWorldPosition(V());return h.lerp(k,.8).add(V(0,.115,0))}),c=q[0].add(q[1]).multiplyScalar(.5);c.x=0;return c}
+// v136: a una mano, la otra se sostiene de la máquina: toma la punta del rodillo de su lado (palma abajo)
+function nnHold(s,sd){const c=nnRoller(),Sw=G.localToWorld(C.rest[s+'Arm'].p.clone()),w=V(sd*.15,c.y+.062,c.z-.01);
+  return toLocalP(w.addScaledVector(Sw.sub(w).normalize(),.05))}
+const nnWork=s=>NN.both||s==='Right';
 function nauAfter3(p,gw){if(!NN.g)return;let ang=0;
-  NN.side.forEach(o=>{const work=o.s==='Right',gp=work?gw(o.s):nnGrip(o.s,o.sd,0),r=nnSolve(gp);if(!r)return;
+  NN.side.forEach(o=>{const work=nnWork(o.s),gp=work?gw(o.s):nnGrip(o.s,o.sd,0),r=nnSolve(gp);if(!r)return;   // el agarre que no se usa se queda colgando arriba
     const x=o.sd*NN.X,tip=V(x,r.tip.y,r.tip.z),la=Math.atan2(r.tip.y-NN.P.y,r.tip.z-NN.P.z);   // palanca: +z local apunta a la punta
-    o.L.rotation.set(-la,0,0);if(work)ang=la;
+    o.L.rotation.set(-la,0,0);if(o.s==='Right')ang=la;
     o.grip.position.copy(gp);o.grip.rotation.set(r.a,0,0);NN.ax[o.sd]=V(0,0,1).applyAxisAngle(V(1,0,0),r.a);
     const A=gp.clone().add(NN.A.clone().applyAxisAngle(V(1,0,0),r.a)),d=tip.clone().sub(A);
     o.rod.position.copy(tip);o.rod.quaternion.setFromUnitVectors(V(0,-1,0),d.clone().normalize().negate());o.rod.scale.set(1,d.length(),1);
     const eye=V(x,0,0).add(NN.P.clone().setX(0)).add(V(0,-.045,.32).applyAxisAngle(V(1,0,0),-la));   // ojo del cable en la palanca
-    const toE=V(0,eye.y-NN.CAM.y,eye.z-NN.CAM.z).normalize().multiplyScalar(NN.CR);between(NN.cab[work?0:1],eye,NN.CAM.clone().add(toE).setX(o.sd*.03))});
+    const toE=V(0,eye.y-NN.CAM.y,eye.z-NN.CAM.z).normalize().multiplyScalar(NN.CR);between(NN.cab[o.s==='Right'?0:1],eye,NN.CAM.clone().add(toE).setX(o.sd*.03))});
   if(NN.a0===null&&p<.02)NN.a0=ang;const turn=NN.a0===null?0:NN.a0-ang;NN.cam.rotation.x=turn*2.2;
-  // la pila sube con la palanca que trabaja
-  const up=.2*p;NN.pl.forEach((o,i)=>o.position.y=NN.y0+i*NN.pit+(i>=NN.sel?up:0));
+  // la pila sube con la(s) palanca(s) que trabajan
+  const up=(NN.both?.26:.2)*p;NN.pl.forEach((o,i)=>o.position.y=NN.y0+i*NN.pit+(i>=NN.sel?up:0));
   const ty=NN.y0+(NN.n-1)*NN.pit+.013+up;NN.tapa.position.set(0,ty,NN.ZC);
   between(NN.cab[2],V(0,ty+.1,NN.ZC),V(0,NN.TT-.1,NN.ZC));between(NN.cab[3],V(0,NN.TT-.1,NN.TB+.11),V(0,NN.CAM.y,NN.CAM.z-NN.CR));
   // rodillos sobre los muslos y su poste desde el soporte del asiento
-  const q=SIDES.map(([s])=>{const h=C.bones[s+'UpLeg'].getWorldPosition(V()),k=C.bones[s+'Leg'].getWorldPosition(V());return h.lerp(k,.8).add(V(0,.115,0))}),c=q[0].add(q[1]).multiplyScalar(.5);c.x=0;
-  NN.rol.position.copy(c);const b=V(0,ex.body.seat-.075,.15),e=c.clone().add(V(0,-.03,0)),dd=e.clone().sub(b);
+  const c=nnRoller();NN.rol.position.copy(c);const b=V(0,ex.body.seat-.075,.15),e=c.clone().add(V(0,-.03,0)),dd=e.clone().sub(b);
   NN.post.position.copy(b);NN.post.quaternion.setFromUnitVectors(V(0,1,0),dd.clone().normalize());NN.post.scale.set(1,dd.length(),1)}
-Object.assign(EX['jalon-nautilus'],{place:placeNau3,after:nauAfter3,body:{rx:10,seat:.47},
-  hand:(s,sd,p)=>s==='Right'?nnPath(s,sd,p):nnPath(s,sd,0),
-  arm:{pole:sd=>V(sd*.6,-1,-.25),ext:5,curl:[45,75,50],axis:sd=>NN.ax[sd]?toLocalD(NN.ax[sd]):V(0,0,1),palm:sd=>V(-sd,0,0)},
+const NAU_ARM={pole:sd=>V(sd*.6,-1,-.25),ext:5,curl:[45,75,50],axis:sd=>NN.ax[sd]?toLocalD(NN.ax[sd]):V(0,0,1),palm:sd=>V(-sd,0,0)};
+Object.assign(EX['jalon-nautilus'],{place:()=>{NN.both=false;placeNau3()},after:nauAfter3,body:{rx:10,seat:.47},
+  hand:(s,sd,p)=>s==='Right'?nnPath(s,sd,p):nnHold(s,sd),
+  arm:{pole:sd=>sd>0?V(sd*.8,-.3,-.6):NAU_ARM.pole(sd),ext:5,curl:[45,75,50],axis:sd=>sd>0?toLocalD(V(1,0,0)):NAU_ARM.axis(sd),palm:sd=>sd>0?toLocalD(V(0,-1,0)):NAU_ARM.palm(sd)},
   cam:{t:V(0,1.2,.55),yaw:-2.25,pitch:.16,dist:5.1}});
+// v136: la misma máquina a dos manos: las dos palancas bajan juntas
+EX['jalon-nautilus-dos']={...EX['jalon-nautilus'],nombre:'Jalón en máquina Nautilus a dos manos',place:()=>{NN.both=true;placeNau3()},
+  hand:(s,sd,p)=>nnPath(s,sd,p),arm:NAU_ARM};
 
 /* ===================== PRESS CON MANCUERNAS: recorrido corregido =====================
    Antes la mano iba en línea recta de abajo a arriba y el codo "salía a donde cupiera": a media repetición los codos se abrían de más,
