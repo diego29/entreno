@@ -153,11 +153,10 @@ def under(z):
     s = (z - (PS.z - NP.z * (TP + .03))) / TU.z
     return PS + TU * s - NP * (TP + .03)
 UC = under(ZC); YR = .15                                   # YR: altura del travesaño bajo que une el poste con la pata
-# pata del frente: arco corto (como la línea naranja de Diego) que sale de abajo del bastidor y baja en curva al travesaño del frente
+# pata del frente (como la marcó Diego): sale de abajo del bastidor casi horizontal hacia el frente, dobla 90° con esquina redonda y baja al travesaño del frente
 FT = under(ZL) + NP * .012                                # arriba: metida en el bastidor (ya no flota)
-FC, FB = V(0, .36, ZL + .07), V(0, .04, ZF - .02)            # control de la curva y pie
-def arc(t): return FT * (1 - t) ** 2 + FC * 2 * (1 - t) * t + FB * t * t
-LEG = [arc(k / 16) for k in range(17)]
+FB = V(0, .04, ZF - .02)                                     # pie, sobre el travesaño del frente
+LEG = fillet_path([FT, V(0, FT.y - .03, FB.z), FB], [0, .09, 0], 12)
 sweep(P, FRAME, [(p.x, p.y, p.z) for p in LEG], .04, .045, .01, XD)
 rbox(P, FRAME, (0, FT.y + .005, FT.z), (.1, .012, .09), .003)                     # placa donde la pata se atornilla al bastidor
 ZR = next(p.z for p in LEG if p.y <= YR)                     # donde la pata pasa a la altura del travesaño bajo
@@ -194,7 +193,7 @@ ZP, HP, TPC, WP = TOP.z - .09, .24, .07, .40               # cara del pecho, alt
 YP = TOP.y - .005                                          # arriba: se junta con la orilla del cojín de brazos
 rbox(P, UPH, (0, YP - HP / 2, ZP + TPC / 2), (WP, HP, TPC), .03)
 rbox(P, GREY, (0, YP - HP / 2, ZP + TPC + .006), (WP - .05, HP - .04, .012), .003)    # tabla del respaldo
-YK = YP - HP + .05; ZK = next(p.z for p in LEG if p.y <= YK)
+YK = FT.y - .01; ZK = FT.z + .01
 sweep(P, FRAME, [(0, YK, ZP + TPC + .01), (0, YK, ZK)], .05, .03, .006, YD)        # escuadra: del respaldo del cojín de pecho a la pata
 # ---------- poleas del cable: pie de la torre, bajo la leva y esquina ----------
 BX = TX - .09
