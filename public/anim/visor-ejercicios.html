@@ -113,9 +113,13 @@ function buildModel(obj,height,only){   // only: músculos a pintar en este ejer
   const root=obj;G.add(root);
   const meshes=[];root.traverse(o=>{if(o.isMesh){meshes.push(o);o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false}});
   root.updateMatrixWorld(true);
-  const bx=new THREE.Box3();meshes.forEach(m=>bx.expandByObject(m));
+  // v136: la caja se mide con la malla ya deformada por los huesos (pose de reposo), no con la geometría de amarre: en los cuerpos
+  // de Blender las dos no coinciden y los pies quedaban 4-5 cm arriba del piso o de la máquina en todos los ejercicios
+  const skinBox=()=>{const bx=new THREE.Box3(),v=new THREE.Vector3();meshes.forEach(m=>{if(!m.isSkinnedMesh){bx.expandByObject(m);return}
+    m.skeleton.update();const pos=m.geometry.attributes.position;for(let i=0;i<pos.count;i++){v.fromBufferAttribute(pos,i);m.boneTransform(i,v);bx.expandByPoint(v.applyMatrix4(m.matrixWorld))}});return bx};
+  const bx=skinBox();
   root.scale.multiplyScalar(height/(bx.max.y-bx.min.y));root.updateMatrixWorld(true);
-  const b2=new THREE.Box3();meshes.forEach(m=>b2.expandByObject(m));
+  const b2=skinBox();
   root.position.y-=b2.min.y;root.position.x-=(b2.min.x+b2.max.x)/2;root.position.z-=(b2.min.z+b2.max.z)/2;root.updateMatrixWorld(true);
   const bones={};root.traverse(o=>{if(o.isBone&&!bones[nameOf(o)])bones[nameOf(o)]=o});   // el FBX duplica cada hueso por malla: el primero es el que mueve la jerarquía
   const need=['Hips','RightArm','RightForeArm','RightHand','LeftArm','LeftForeArm','LeftHand','RightUpLeg','RightLeg','RightFoot','RightToeBase','LeftUpLeg','LeftLeg','LeftFoot','LeftToeBase','RightHandMiddle1','LeftHandMiddle1'];
@@ -273,7 +277,7 @@ function gripCands(){if(GRIPC)return GRIPC;GRIPC=[];Object.values(EQ).forEach(g=
     if(!c||c.r+c.g+c.b>1.5)return;const rr=q.radiusTop*Math.abs(m.scale.x),hh=q.height*Math.abs(m.scale.y);if(rr<.017||rr>.032||hh<.07||hh>.4)return;
     let o=m,vis=true;while(o){if(!o.visible){vis=false;break}o=o.parent}if(vis)GRIPC.push(m)})});return GRIPC}
 function snapGrip(s,c){const L=gripCands();if(!L.length)return;let best=null,bd=.07;
-  L.forEach(m=>{m.updateMatrixWorld(true);const h=m.geometry.parameters.height*Math.abs(m.scale.y),a=toLocalD(V(0,1,0).applyQuaternion(m.getWorldQuaternion(new THREE.Quaternion()))).normalize(),
+  L.forEach(m=>{if(!m.geometry||!m.geometry.parameters)return;m.updateMatrixWorld(true);const h=m.geometry.parameters.height*Math.abs(m.scale.y),a=toLocalD(V(0,1,0).applyQuaternion(m.getWorldQuaternion(new THREE.Quaternion()))).normalize(),
     o=toLocalP(m.getWorldPosition(V())),t=Math.max(-h/2+.045,Math.min(h/2-.045,c.clone().sub(o).dot(a))),pt=o.clone().addScaledVector(a,t),d=pt.distanceTo(c);
     if(d<bd){bd=d;best={pt,a,r:m.geometry.parameters.radiusTop*Math.abs(m.scale.x)}}});
   if(best){GRIP_PT[s]=best.pt;GRIP_AX[s]=best.a;GRIP_R[s]=best.r}}
@@ -1027,6 +1031,11 @@ function placeHack(){const P=hk.pool,{m,Sy,Hy,rz}=hkLoc();P.reset();
   hk.plat.position.copy(sole.clone().addScaledVector(up,-.02).add(V(0,0,.04)));hk.plat.rotation.set(-HK.b,0,0);
   P.BR(V(-.28,.03,sole.z),V(-.28,sole.y-.05,sole.z),.06);P.BR(V(.28,.03,sole.z),V(.28,sole.y-.05,sole.z),.06);P.BR(V(-.34,.03,sole.z),V(.34,.03,sole.z),.07);
   P.BR(V(0,.03,sole.z),V(0,.03,ends[0][0].z-.3),.08);P.done()}
+/* v136: discos de colores en los cuernos del hack (los de la serie, por lado; sin datos: un 45). Mismo tamaño y color que en la app. */
+function hkDiscos(i,P,sd){const h=hk.horns[i];h.pl.forEach(m=>m.visible=false);const key=JSON.stringify(DISCOS);
+  if(!h.cp||h.cpk!==key){if(h.cp)EQ.hack.remove(h.cp);const g=h.cp=new THREE.Group();h.cpk=key;EQ.hack.add(g);let off=.07;
+    (DISCOS||[45]).slice().sort((a,b)=>b-a).forEach(w=>{const t=PLT[w][1];if(off+t>.29)return;const m=plateMesh(w);m.position.set(sd*(off+t/2),0,0);g.add(m);off+=t+.003})}
+  h.cp.position.copy(P)}
 function hackAfter(p,gw){const {m,Sy,Hy,rz}=hkLoc(),L=v=>G.localToWorld(v);
   hk.back.position.copy(L(V(0,(Hy+Sy)/2+.02,m.backZ-.045)));hk.back.quaternion.copy(G.quaternion);
   const F=hk.frame;F.reset();
@@ -1035,7 +1044,7 @@ function hackAfter(p,gw){const {m,Sy,Hy,rz}=hkLoc(),L=v=>G.localToWorld(v);
     hk.sl[i].position.copy(L(V(sd*.24,(Hy+Sy)/2,rz)));hk.sl[i].quaternion.copy(G.quaternion);
     F.BR(L(V(sd*.12,Sy+.06,m.backZ-.08)),L(V(sd*.12,Sy+.09,(m.chestZ+m.backZ)/2-.03)),.04);                 // brazo del cojín de hombro
     F.BR(g.clone(),L(V(sd*.24,Sy-.02,rz)),.035);                          // soporte de la empuñadura
-    F.BR(L(V(sd*.24,Hy+.05,rz)),L(V(sd*.4,Hy+.05,rz)),.05);placeHorn(hk.horns[i],L(V(sd*.4,Hy+.05,rz)),V(sd,0,0))});
+    F.BR(L(V(sd*.24,Hy+.05,rz)),L(V(sd*.4,Hy+.05,rz)),.05);placeHorn(hk.horns[i],L(V(sd*.4,Hy+.05,rz)),V(sd,0,0));hkDiscos(i,L(V(sd*.4,Hy+.05,rz)),sd)});
   F.BR(L(V(-.24,Hy-.15,rz)),L(V(-.24,Sy+.1,rz)),.06);F.BR(L(V(.24,Hy-.15,rz)),L(V(.24,Sy+.1,rz)),.06);F.BR(L(V(-.24,Sy+.06,m.backZ-.08)),L(V(.24,Sy+.06,m.backZ-.08)),.05);F.done()}
 
 // prensas: asiento + respaldo fijos al cuerpo, empuñaduras a los lados de la cadera, plataforma en un carro
@@ -1435,7 +1444,7 @@ Object.assign(EX,{
   'prensa-una-pierna':{nombre:'Prensa horizontal a una pierna',grupo:'Pierna',equip:'lfp',show:['lfp'],musc:{cuadriceps:1,gluteo:.7},
     body:{stand:true},bodyAt:p=>({rx:LF.rx,hips:lf1Hips(p)}),
     leg:(sd,p)=>{if(sd<0)return{ankle:V(LF1.x,LF.ay+LF1.dy,LF.F-footY()),floor:'abs',up:V(0,0,-1),fwd:V(-.1,1,0),pole:V(-.3,1,-.1)};
-      const J=jointW('Left'),l=V(.13,.2,LF.F+.1).sub(J).normalize();return{ankle:J.addScaledVector(l,(C.L.thigh+C.L.shin)*.97),floor:'abs',up:l.clone().negate(),fwd:V(0,l.z,-l.y),pole:V(0,1,0)}},
+      const J=jointW('Left');return{ankle:V(.24,0,J.z+.42),pole:V(.15,.3,1),fwd:V(.12,0,1)}},   // v136: la pierna libre apoya el pie en el piso
     arm:{pole:sd=>V(sd*.7,-.2,-.6),ext:5,curl:[50,75,50],axis:sd=>V(0,0,1),palm:sd=>V(-sd,0,0)},clear:.03,
     hand:(s,sd)=>toLocalP(G.localToWorld(C.rest.Hips.p.clone()).add(V(sd*.33,0,.12))).add(V(0,-.06,-.03)),
     place:placeLF,after:p=>lfAfter(p,lf1Hips),cam:{t:V(0,.8,.3),yaw:1.25,pitch:.2,dist:4.2}}
@@ -1513,7 +1522,8 @@ const CORE_ARM=(pole,palm,axis)=>({pole,ext:0,curl:[45,70,50],axis:axis||(sd=>V(
 
 // ---------- plancha (antebrazos y puntas de los pies) ----------
 const plS=()=>V(0,C.L.arm*.97+.05,0);
-function plankRx(){let lo=60,hi=90;const v=ankleRestMid().sub(Smid());for(let i=0;i<24;i++){const m=(lo+hi)/2,y=plS().y+v.clone().applyQuaternion(qX(m)).y;(y>.11)?hi=m:lo=m}return(lo+hi)/2}
+function plankRx(){let lo=60,hi=90;const v=ankleRestMid().sub(Smid());for(let i=0;i<24;i++){const m=(lo+hi)/2,y=plS().y+v.clone().applyQuaternion(qX(m)).y;(y>PLK.ay)?hi=m:lo=m}return(lo+hi)/2}
+const PLK={get ay(){return C.rest.RightToeBase.p.distanceTo(C.rest.RightFoot.p)+.068}};   // v136: altura del tobillo en la plancha: con la punta del pie apoyada (antes la punta se hundía en el piso)
 const plElbow=sd=>{const S=C.rest[sd>0?'LeftArm':'RightArm'].p;return V(sd*(Math.abs(S.x)-.02),.05,G.localToWorld(S.clone()).z+.03)};
 
 // ---------- plancha lateral (izquierda / derecha): antebrazo de abajo en el piso, mano de arriba en la cadera ----------
@@ -1583,7 +1593,7 @@ Object.assign(EX,{
   'plancha':{nombre:'Plancha (posición de plancha para abdomen)',grupo:'Core',equip:'core',show:['mat'],musc:{abdomen:1,oblicuos:.5},
     body:{stand:true},bodyAt:p=>{const rx=plankRx()+5+.5*Math.sin(p*Math.PI);const q=qX(rx);return{rx,hips:hipsFor(plS(),q)}},place:()=>{mat.position.set(0,.0075,-.3)},
     leg:sd=>{const q=G.quaternion,q0=qX(plankRx()),A=C.rest[sd>0?'LeftFoot':'RightFoot'].p,Aw=plS().add(A.clone().add(V(0,0,.02)).sub(Smid()).applyQuaternion(q0));   // pies donde estarían con el cuerpo recto
-      return{ankle:Aw,floor:'abs',pole:V(0,0,1).applyQuaternion(q),fwd:V(0,-1,0),up:V(0,1,0).applyQuaternion(q0)}},
+      return{ankle:Aw,floor:'abs',pole:V(0,0,1).applyQuaternion(q),fwd:V(0,-1,.55),up:V(0,1,0).applyQuaternion(q0)}},
     arm:CORE_ARM(sd=>V(0,-1,0),sd=>CURL.palm[sd]||V(0,0,1)),clear:.02,
     hand:(s,sd)=>{const S=C.rest[s+'Arm'].p,Sw=G.localToWorld(S.clone()),E=plElbow(sd);ex.arm.pole=()=>toLocalD(E.clone().sub(Sw));CURL.palm[sd]=toLocalD(V(0,-1,0));return toLocalP(E.clone().add(V(-sd*.05,-.005,C.L.fore*.92)))},
     cam:{t:V(0,.35,-.3),yaw:1.25,pitch:.25,dist:3.3}},
@@ -2837,8 +2847,8 @@ function mtPlace(k){EQ.cross.position.set(0,0,0);placeCross();crossParts(true);
     MTG.rj.g.forEach(m=>m.visible=k!=='j');MTG.cab[2].visible=k!=='j';MTG.cab[1].visible=MTG.cab[3].visible=k==='r';mtLift(0)}
   if(k==='j'){EQ.cross.rotation.set(0,Math.PI,0);EQ.cross.position.set(hw.x+MTB.XB,0,hw.z+MTB.JZ+zc)}
   else{// remo: rodillas apenas dobladas con los pies en las pisaderas (más lejos que antes: más recorrido)
-    const D=legD(30),dz=Math.sqrt(Math.max(.1,D*D-Math.pow(hw.y-.26,2)));FRW={fz:hw.z+dz+.05};
-    EQ.cross.rotation.set(0,0,0);EQ.cross.position.set(hw.x-MTB.XB,0,hw.z+dz+.12-MTB.FZ-zc);
+    const D=legD(30),dz=Math.sqrt(Math.max(.1,D*D-Math.pow(hw.y-.26,2)));FRW={fz:hw.z+dz+.05,pz:hw.z+dz+.07};
+    EQ.cross.rotation.set(0,0,0);EQ.cross.position.set(hw.x-MTB.XB,0,FRW.pz-MTB.FZ-zc);
     if(MTG&&ex.hand){const y=[0,1].map(p=>G.localToWorld(ex.hand('Right',-1,p).clone()).y);mtCarro((y[0]+y[1])/2-.04+.05)}}
   EQ.cross.updateMatrixWorld(true)}
 // en los demás ejercicios del crossover se ve solo el crossover (sin las estaciones)
@@ -2867,8 +2877,12 @@ function rowHand(W,close){return(s,sd,p)=>{const S=C.rest[s+'Arm'].p,sx=Math.abs
   const t=close?V(sd*W,S.y-.3,C.met.chestZ+.05):V(sd*W,S.y-.15,C.met.chestZ);
   return b0.lerp(t,p)}}
 const ROW0=EX['remo-abierto-polea-sentado'];
+/* v136: la planta queda sobre la pisadera de Blender (inclinada 28°, centro a .30 m de alto): antes quedaba en el aire con solo los dedos tocando */
+const PIS={n:V(0,Math.sin(28*D2R),-Math.cos(28*D2R)),u:V(0,Math.cos(28*D2R),Math.sin(28*D2R))};
 const ROWB={...ROW0,show:['cross','ag'],cable:undefined,body:{rx:-3,seat:.46},
-  leg:sd=>({ankle:V(sd*.15,.26,FRW?FRW.fz-.05:.9),floor:'abs',up:V(0,.42,-.9),fwd:V(sd*.1,.9,.42),pole:V(sd*.2,1,.2)}),
+  leg:sd=>{if(!FRW||FRW.pz==null)return{ankle:V(sd*.15,.26,FRW?FRW.fz-.05:.9),floor:'abs',up:V(0,.42,-.9),fwd:V(sd*.1,.9,.42),pole:V(sd*.2,1,.2)};
+    const a=V(sd*.14,.30,FRW.pz).addScaledVector(PIS.u,-.03).addScaledVector(PIS.n,.006+footY());
+    return{ankle:a,floor:'abs',up:PIS.n.clone(),fwd:PIS.u.clone().add(V(sd*.08,0,0)),pole:V(sd*.2,1,.2)}},
   place:()=>mtPlace('r'),cam:{t:V(0,.8,.7),yaw:-1.95,pitch:.18,dist:4.4}};
 function mkRemo(id,nombre,k,v,W,close){EX[id]={...ROWB,nombre,var:v,ag:k,arm:rowArm(k,close),hand:rowHand(W,close),
   after:(p,gw)=>{mtGrip(agAtQ(k,gw,mtExit()));mtLift(.3*p)}}}
