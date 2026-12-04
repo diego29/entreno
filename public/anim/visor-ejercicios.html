@@ -3004,6 +3004,31 @@ Object.assign(EX['jalon-nautilus'],{place:()=>{NN.both=false;placeNau3()},after:
 EX['jalon-nautilus-dos']={...EX['jalon-nautilus'],nombre:'Jalón en máquina Nautilus a dos manos',place:()=>{NN.both=true;placeNau3()},
   hand:(s,sd,p)=>nnPath(s,sd,p),arm:NAU_ARM};
 
+/* ===================== v137 · CURL FEMORAL ACOSTADO Life Fitness en Blender (lcf.glb) =====================
+   Según las fotos de Diego: banco en "V", torre Life Fitness en la cabecera (esquina redondeada del lado del usuario, placa negra
+   sin imágenes), agarres bajo el frente del cojín de pecho, poste del eje a la altura de la rodilla con leva gris y palanca de un
+   lado con un rodillo largo. La máquina es fija: el cuerpo se recorre sobre el cojín hasta que la rodilla queda en el eje
+   (rodillas justo afuera del cojín, como dice la placa); el rodillo se ajusta al largo de la pierna. */
+let LFG=null;loadGLB('lcf.glb',P=>{LFG=P;if(C&&ex&&ex.place===placeLCF)placeEquipStatic()});
+const LCF={PV:V(-.26,.864,-.40),GP:[V(-.25,.40,.60),V(.25,.40,.60)],off:V(),n:14,pit:.032,y0:.24,sel:9,TZ:.89,ZF:.72,TOP:1.72,g:null};
+function placeLCF(){EQ.lcm.children.forEach(c=>c.visible=false);if(LCF.g){EQ.lcm.remove(LCF.g);LCF.g=null}
+  LCF.off.set(0,0,0);placeBody();const K=lcKnee(-1);LCF.off.set(0,LCF.PV.y-K.y,LCF.PV.z-K.z);placeBody();   // rodilla en el eje
+  if(!LFG)return;const g=LCF.g=new THREE.Group();EQ.lcm.add(g);const cl=n=>{const o=LFG[n].clone();o.position.set(0,0,0);o.quaternion.identity();o.scale.set(1,1,1);g.add(o);return o};
+  cl('lcf_marco');LCF.pl=[...Array(LCF.n)].map((_,i)=>{const o=cl('lcf_placa');o.position.set(0,LCF.y0+i*LCF.pit,LCF.TZ);return o});LCF.tapa=cl('lcf_tapa');
+  LCF.lev=cl('lcf_palanca');LCF.lev.position.copy(LCF.PV);LCF.rol=cl('lcf_rodillo');LCF.cam=cl('lcf_leva');LCF.cam.position.copy(LCF.PV).add(V(-.13,0,0));
+  LCF.cab=[0,1,2,3].map(()=>mk(CY(.0045,1,8),M.dark,g));LCF.a0=null}
+function lcfAfter(p){if(!LCF.g)return;const PV=LCF.PV,R=lcKnee(-1).add(lcRollV(p)),d=V(0,R.y-PV.y,R.z-PV.z),a=Math.atan2(d.y,-d.z);
+  if(LCF.a0===null)LCF.a0=Math.atan2(lcRollV(0).y+lcKnee(-1).y-PV.y,-(lcRollV(0).z+lcKnee(-1).z-PV.z));
+  LCF.lev.rotation.set(a,0,0);LCF.rol.position.set(PV.x,PV.y+d.y,PV.z+d.z);LCF.rol.rotation.set(a,0,0);LCF.cam.rotation.set(a-LCF.a0,0,0);
+  const up=.18*p;LCF.pl.forEach((o,i)=>o.position.y=LCF.y0+i*LCF.pit+(i>=LCF.sel?up:0));const ty=LCF.y0+(LCF.n-1)*LCF.pit+.015+up;LCF.tapa.position.set(0,ty,LCF.TZ);
+  const top=LCF.TOP-.16,fl=V(PV.x-.07,.1,PV.z+.02);between(LCF.cab[0],V(0,ty+.1,LCF.TZ),V(0,top,LCF.TZ));between(LCF.cab[1],V(0,top,LCF.TZ-.1),V(0,.145,LCF.ZF-.06));
+  between(LCF.cab[2],V(0,.1,LCF.ZF-.1),V(fl.x,.1,fl.z));between(LCF.cab[3],fl,V(PV.x-.13,PV.y-.13,PV.z))}
+{const E=EX['curl-femoral-acostado'];
+ EX['curl-femoral-acostado']={...E,body:{...E.body,anchor:()=>({local:V(0,C.rest.Hips.p.y,lcFront()),world:V(0,LCB.BT,LCB.HZ).add(LCF.off)})},
+  hand:(s,sd)=>toLocalP(LCF.GP[sd<0?0:1].clone()),
+  arm:{pole:sd=>V(sd*.6,-1,-.2),ext:5,curl:[50,75,50],axis:sd=>toLocalD(V(0,1,0)),palm:sd=>toLocalD(V(-sd,0,0))},
+  place:placeLCF,after:lcfAfter,cam:{t:V(0,.8,.2),yaw:1.35,pitch:.22,dist:4.4}}}
+
 /* ===================== PRESS CON MANCUERNAS: recorrido corregido =====================
    Antes la mano iba en línea recta de abajo a arriba y el codo "salía a donde cupiera": a media repetición los codos se abrían de más,
    el antebrazo se inclinaba hacia adentro y la mancuerna se ladeaba. Ahora manda el brazo: el brazo (hombro→codo) gira en su plano y el
