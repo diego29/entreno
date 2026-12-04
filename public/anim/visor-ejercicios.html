@@ -3151,7 +3151,7 @@ function scfAfter(p){if(!SCF.g)return;const c=scfRoll(p),a=scfAng(c),PV=SCF.PV;
    frente del cojín) y los manerales, que giran libres en su perno, llegan a las manos. Cable de la leva por el piso a la torre. */
 LFMAX.prf=210;
 EQ.prf=new THREE.Group();scene.add(EQ.prf);
-const PRF={PV:V(0,.85,.43),XC:-.43,TX:-.60,TZ:.15,RB:.28,LH:.20,b:14,rx:26,seat:.55,off:V(),g:null};
+const PRF={PV:V(0,.85,.43),XC:-.43,TX:-.60,TZ:.15,RB:.28,LH:.22,b:14,rx:26,seat:.55,off:V(),g:null};
 const prfU=sd=>V(sd*.07,-Math.sin(PRF.b*D2R),Math.cos(PRF.b*D2R)).normalize();
 let PFG=null;loadGLB('prf.glb',P=>{PFG=P;if(C&&ex&&ex.place===placePRF)placeEquipStatic()});
 function prfHand(s,sd,p){const S=C.rest[s+'Arm'].p,u=prfU(sd),E=S.clone().addScaledVector(u,C.L.arm*.99),ph=Math.atan2(u.y,u.z)+(14+122*p)*D2R,f=V(0,Math.sin(ph),Math.cos(ph));
@@ -3160,11 +3160,15 @@ function prfElbows(){torsoPre(0);const r=[['Right',-1],['Left',1]].map(([s,sd])=
 function placePRF(){if(PRF.g){EQ.prf.remove(PRF.g);PRF.g=null}
   PRF.off.set(0,0,0);placeBody();const [a,b]=prfElbows(),m=a.add(b).multiplyScalar(.5);PRF.off.set(0,PRF.PV.y-m.y,PRF.PV.z-m.z);placeBody();   // codos en el eje
   if(!PFG)return;const g=PRF.g=new THREE.Group();EQ.prf.add(g);const cl=n=>{const o=PFG[n].clone();o.position.set(0,0,0);o.quaternion.identity();o.scale.set(1,1,1);g.add(o);return o};
-  cl('prf_marco');cl('prf_asiento').position.set(0,PRF.seat+PRF.off.y,0);
+  cl('prf_marco');PRF.as=cl('prf_asiento');PRF.as.position.set(0,PRF.seat+PRF.off.y-.012,0);PRF.sy=null;   // la altura final la pone prfSeat (cadera apoyada, sin hundirse)
   PRF.yu=cl('prf_yugo');PRF.mn=cl('prf_manerales');PRF.yu.position.copy(PRF.PV);
   PRF.cab=[0,1,2,3,4].map(()=>mk(CY(.0045,1,8),M.dark,g))}
 const prfAng=(c,o)=>Math.atan2(-(c.z-o.z),-(c.y-o.y));
-function prfAfter(p,gw){if(!PRF.g)return;const m=gw('Right').add(gw('Left')).multiplyScalar(.5),PV=PRF.PV,{RB,LH}=PRF,a=prfAng(m,PV);
+// asiento a la altura real de los glúteos del personaje (hombre y mujer se sientan distinto): punto más bajo del cuerpo sobre el asiento
+function prfSeat(){let gy=9;const v=V();C.root.updateMatrixWorld(true);C.root.traverse(s=>{if(!s.isSkinnedMesh)return;const P=s.geometry.attributes.position;
+  for(let i=0;i<P.count;i+=2){v.fromBufferAttribute(P,i);s.boneTransform(i,v);v.applyMatrix4(s.matrixWorld);if(Math.abs(v.x)<.17&&v.z>-.17&&v.z<.11&&v.y<gy)gy=v.y}});
+  if(gy<9)PRF.as.position.y=gy+.0045;PRF.sy=gy}
+function prfAfter(p,gw){if(!PRF.g)return;if(PRF.sy===null&&PRF.as){try{prfSeat()}catch(e){PRF.sy=0}}const m=gw('Right').add(gw('Left')).multiplyScalar(.5),PV=PRF.PV,{RB,LH}=PRF,a=prfAng(m,PV);
   const rh=Math.hypot(m.y-PV.y,m.z-PV.z),d=Math.acos(Math.max(-1,Math.min(1,(RB*RB+rh*rh-LH*LH)/(2*RB*rh)))),ay=a+d;   // el yugo va atrás de la mano lo justo para que los manerales lleguen
   PRF.yu.rotation.set(ay,0,0);const B=V(0,PV.y-RB*Math.cos(ay),PV.z-RB*Math.sin(ay));PRF.mn.position.copy(B);PRF.mn.rotation.set(prfAng(m,B),0,0);
   if(!LFP)return;const S=lfModule(PRF.g,'lf',{x:PRF.TX,z:PRF.TZ,rot:-Math.PI/2,max:LFMAX.prf}),r=lfSet(S,.16*p);if(!r)return;
