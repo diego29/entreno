@@ -314,7 +314,7 @@ function poseArm(s,sd,T,pole,axis,ext,curl,palmWant,_pass2){
   /* v130: el tubo va en la PALMA (antes de los nudillos), no debajo de ellos: el centro del agarre queda a gD de la muñeca
      (nudillos − radio − 6 mm) y a po del eje de la mano. Para no mover el equipo, la mano se recorre y el brazo se vuelve a
      resolver (segunda pasada) dejando el agarre donde siempre estuvo: W + hd·.085 + hp·.03. */
-  const rG=(_pass2&&GRIP_R[s])||gripR(),po=.016+rG,grab=curl.length===3&&curl[0]+curl[1]+curl[2]>=100&&!ex.noContact&&C.bones[s+'HandIndex1'];
+  const rG=(_pass2&&GRIP_R[s])||HF.r[s]||gripR(),po=.016+rG,grab=curl.length===3&&curl[0]+curl[1]+curl[2]>=100&&!ex.noContact&&C.bones[s+'HandIndex1'];
   if(!C.kd)C.kd={};if(C.kd[s]==null&&C.bones[s+'HandIndex1']){const h=R[s+'Hand'].p;C.kd[s]=(R[s+'HandIndex1'].p.distanceTo(h)+R[s+'HandMiddle1'].p.distanceTo(h))/2}
   const gD=grab?Math.min(.085,(C.kd[s]||.095)-rG-.006):.085;
   // agarre fijo (palanca de máquina): GRIP_PT[s] es el centro real del puño; la muñeca se resuelve para que la palma quede sobre él
@@ -362,7 +362,7 @@ function poseArm(s,sd,T,pole,axis,ext,curl,palmWant,_pass2){
       dT=T.clone().sub(P1).normalize(),k=Math.min(1,(g-.4)/.4);
     t1.lerp(dT.clone().addScaledVector(hd,-.25).normalize(),k).normalize();t2.lerp(dT,k).normalize();t3.lerp(dT.clone().addScaledVector(hp,.35).normalize(),k).normalize()}
   aim(s+'HandThumb1',t1,PALM0,hp);aim(s+'HandThumb2',t2,PALM0,hp);aim(s+'HandThumb3',t3,PALM0,hp);
-  return{W,hd,hp,across:ax,po:grab?po:.03,gD}
+  return{W,hd,hp,across:ax,po:grab?po:.03,gD,grab:!!grab}
 }
 function poseLeg(s,ankleW,poleW,fwdW,floor,upW){
   const R=C.rest,H=R[s+'UpLeg'].p;ankleW=ankleW.clone();if(floor!=='abs')ankleW.y=R[s+'Foot'].p.y+.003+(floor||0);const T=toLocalP(ankleW),pole=toLocalD(poleW),fwd=toLocalD(fwdW).normalize(),upL=toLocalD(upW||UPV);
@@ -3195,7 +3195,7 @@ function placeBody(){
   const h=H.clone().applyQuaternion(G.quaternion);
   G.position.copy(hipsW).sub(h);G.updateMatrixWorld(true);Ginv.copy(G.quaternion).invert();
 }
-function placeEquipStatic(){GRIPC=null;
+function placeEquipStatic(){GRIPC=null;hfReset();
   Object.values(EQ).forEach(g=>g.visible=false);(ex.show||[]).forEach(k=>{if(EQ[k])EQ[k].visible=true});if(ex.equip==='fly')placeFly();if(ex.equip==='dip')placeDip();if(ex.place)ex.place();upgradeTowers();dbPick();benchPick();scottPick();rackPick();capPick();
   if(ex.equip==='machine'){
     const loc=(x,y,z)=>G.localToWorld(V(x,y,z));const R=C.rest,hp=R.Hips.p,S=R.RightArm.p,hw=G.localToWorld(hp.clone()),st=ex.body.seat;
@@ -3231,8 +3231,130 @@ function progress(t){if(t<T_HOLD)return 1;t-=T_HOLD;if(t<T_DOWN)return 1-ease(t/
 /* v114: el músculo se enciende al empujar (fase concéntrica) y baja un poco al regresar: se ve que trabaja, no un parche fijo */
 function EFF(){if(/^plancha/.test(exId))return .95;let x=t;if(x<T_HOLD)return 1-.16*ease(x/T_HOLD);x-=T_HOLD;if(x<T_DOWN)return .84-.12*ease(x/T_DOWN);x-=T_DOWN;if(x<T_PAUSE)return .72;x-=T_PAUSE;return .72+.28*ease(Math.min(1,x/T_UP))}
 
+/* ===================== v141 · LA MANIJA VA A LA MANO =====================
+   La mano se queda donde la pone la animación (su "cilindro de agarre": centro en la palma y eje a lo ancho de la mano).
+   En cada ejercicio se busca la manija real más cercana a cada palma, se ajusta su eje (tubo local) y se mueve la PIEZA
+   que la carga (palanca, barra, agarre de polea, o solo el puño de hule si está pegado a un marco fijo) para que el eje
+   del tubo pase por el centro de la palma y vaya a lo ancho de la mano. Los dedos ya cierran sobre ese cilindro (v130),
+   así que con la manija en su lugar la rodean sin traspasarla. */
+const HF={list:null,r:{}};
+const hfV=(x,y,z)=>new THREE.Vector3(x,y,z);
+function hfReset(){if(HF.list)HF.list.forEach(h=>{if(h.bp){h.obj.position.copy(h.bp);h.obj.quaternion.copy(h.bq)}if(h.extr)h.extr()});HF.list=null;HF.r={}}
+function hfRestore(){if(HF.list)HF.list.forEach(h=>{if(h.bp){h.obj.position.copy(h.bp);h.obj.quaternion.copy(h.bq)}})}
+function hfMeshes(){const out=[],isBody=o=>{while(o){if(C&&o===C.root)return true;o=o.parent}return false};
+  scene.updateMatrixWorld(true);
+  scene.traverse(m=>{if(!m.isMesh||m===floor||m===blob||!m.geometry||!m.geometry.attributes||!m.geometry.attributes.position)return;
+    let o=m;while(o){if(!o.visible)return;o=o.parent}if(isBody(m))return;
+    if(m.material&&m.material.transparent&&m.material.opacity<.9)return;if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();out.push(m)});return out}
+// componentes conexas (soldando vértices por posición) de una geometría, en índices de triángulo
+function hfComps(geo){if(geo.userData.hfc)return geo.userData.hfc;const pos=geo.attributes.position,idx=geo.index,nT=(idx?idx.count:pos.count)/3,vi=k=>idx?idx.getX(k):k;
+  const key=new Map(),wid=new Int32Array(pos.count);for(let i=0;i<pos.count;i++){const k=Math.round(pos.getX(i)*2e3)+','+Math.round(pos.getY(i)*2e3)+','+Math.round(pos.getZ(i)*2e3);let w=key.get(k);if(w==null){w=key.size;key.set(k,w)}wid[i]=w}
+  const par=new Int32Array(key.size).map((_,i)=>i),f=x=>{while(par[x]!==x){par[x]=par[par[x]];x=par[x]}return x};
+  for(let t=0;t<nT;t++){const a=f(wid[vi(3*t)]),b=f(wid[vi(3*t+1)]),c=f(wid[vi(3*t+2)]);par[b]=a;par[f(c)]=a}
+  const tc=new Int32Array(nT);for(let t=0;t<nT;t++)tc[t]=f(wid[vi(3*t)]);return geo.userData.hfc={tc,nT,vi}}
+const hfTri=new THREE.Triangle(),hfA=hfV(),hfB=hfV(),hfCc=hfV(),hfP=hfV();
+function hfNearest(P,meshes,R,all){let best=null,bd=R;const box=new THREE.Box3(),list=[];
+  meshes.forEach(m=>{box.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld);if(box.distanceToPoint(P)>R)return;if(all){best=null;bd=R}
+    const pos=m.geometry.attributes.position,{nT,vi}=hfComps(m.geometry),W=m.matrixWorld;
+    for(let t=0;t<nT;t++){hfA.fromBufferAttribute(pos,vi(3*t)).applyMatrix4(W);hfB.fromBufferAttribute(pos,vi(3*t+1)).applyMatrix4(W);hfCc.fromBufferAttribute(pos,vi(3*t+2)).applyMatrix4(W);
+      hfTri.set(hfA,hfB,hfCc);hfTri.closestPointToPoint(P,hfP);const d=hfP.distanceTo(P);if(d<bd){bd=d;best={m,t,d,pt:hfP.clone()}}}if(all&&best)list.push(best)});return all?list.sort((a,b)=>a.d-b.d):best}
+// tubo local alrededor de P: eje por PCA de los vértices cercanos de las mallas dadas; centro en el eje, radio medio, tramo útil
+function hfEig(pts){const mn=hfV();pts.forEach(p=>mn.add(p));mn.multiplyScalar(1/pts.length);const Cv=[[0,0,0],[0,0,0],[0,0,0]];
+  pts.forEach(p=>{const d=[p.x-mn.x,p.y-mn.y,p.z-mn.z];for(let a=0;a<3;a++)for(let b=0;b<3;b++)Cv[a][b]+=d[a]*d[b]});
+  const mul=u=>hfV(Cv[0][0]*u.x+Cv[0][1]*u.y+Cv[0][2]*u.z,Cv[1][0]*u.x+Cv[1][1]*u.y+Cv[1][2]*u.z,Cv[2][0]*u.x+Cv[2][1]*u.y+Cv[2][2]*u.z),out=[];
+  [hfV(1,.3,.2),hfV(.2,1,.3),hfV(.3,.2,1)].forEach(u0=>{let u=u0.normalize();for(let k=0;k<40;k++){out.forEach(e=>u.addScaledVector(e,-u.dot(e)));const w=mul(u);if(w.lengthSq()<1e-16)break;u=w.normalize()}out.push(u)});return{mn,ev:out}}
+function hfTube(P,m,comp,ax0,S){const S0=(S||P).clone();
+  const all=[],pos=m.geometry.attributes.position,W=m.matrixWorld,v=hfV(),{tc,nT,vi}=hfComps(m.geometry),seen=new Set();
+  for(let t=0;t<nT;t++)if(tc[t]===comp)for(let k=0;k<3;k++){const i=vi(3*t+k);if(seen.has(i))continue;seen.add(i);v.fromBufferAttribute(pos,i).applyMatrix4(W);if(v.distanceTo(S0)<.25)all.push(v.clone())}
+  if(all.length<6)return null;
+  const med=a=>{const b=[...a].sort((x,y)=>x-y);return b[b.length>>1]};
+  const fit=(u0,c0)=>{let u=u0.clone().normalize(),c=c0.clone(),r=.03,sd=9,pts;
+    for(let it=0;it<8;it++){const Rp=r*1.6+.003,Rm=it?r*.45:0;
+      pts=all.filter(v=>{const d=v.clone().sub(c),t=d.dot(u),q=d.addScaledVector(u,-t).length();return Math.abs(t)<.06&&q<Rp&&q>=Rm});
+      if(pts.length<6)return null;const E=hfEig(pts);let best=E.ev[0];E.ev.forEach(e=>{if(Math.abs(e.dot(u))>Math.abs(best.dot(u)))best=e});
+      // el eje es el vector propio más parecido al eje actual (en un tubo corto el mayor puede ser el diámetro)
+      u=best.dot(u)<0?best.clone().negate():best.clone();c=E.mn;
+      const rr=pts.map(p=>{const d=p.clone().sub(c);return d.addScaledVector(u,-d.dot(u)).length()});r=med(rr);sd=med(rr.map(x=>Math.abs(x-r)))/Math.max(r,1e-4)}
+    return{u,c,r,sd,n:pts.length}};
+  // varios arranques: eje de la mano y los ejes propios de la nube cercana; gana el más redondo
+  const loc=all.filter(v=>v.distanceTo(S0)<.06);let cands=[];
+  if(loc.length>=6){const E=hfEig(loc);const c0=S0.clone().lerp(E.mn,.5);[ax0,...E.ev].forEach(u0=>{const f=fit(u0,c0);if(f&&f.r>.006)cands.push(f)})}
+  if(!cands.length)return null;cands.sort((a,b)=>a.sd-b.sd);const F=cands[0];let {u,r}=F,c=F.c;
+  c=c.clone().addScaledVector(u,P.clone().sub(c).dot(u));                                            // punto del eje frente a la palma
+  const ts=all.map(v=>{const d=v.clone().sub(c),t=d.dot(u);return Math.abs(t)<.3&&d.addScaledVector(u,-t).length()<r*1.35+.004?t:null}).filter(t=>t!=null).sort((a,b)=>a-b);
+  const t0=ts.length?Math.min(0,ts[0]):0,t1=ts.length?Math.max(0,ts[ts.length-1]):0;
+  return{c,u,r,sd:F.sd,t0,t1}}
+function hfDiag(o){const b=new THREE.Box3().setFromObject(o);return b.isEmpty()?0:b.max.distanceTo(b.min)}
+// separa la componente (y lo que está pegado a ella en las otras primitivas de la misma pieza) en un grupo que se puede mover solo
+function hfExtract(m,comp){const grp=new THREE.Group();m.parent.add(grp);grp.position.copy(m.position);grp.quaternion.copy(m.quaternion);grp.scale.copy(m.scale);grp.updateMatrixWorld(true);
+  const box=new THREE.Box3(),undo=[];const sib=[m,...m.parent.children.filter(o=>o.isMesh&&o!==m&&o.position.equals(m.position)&&o.quaternion.equals(m.quaternion))];
+  const cut=(mm,keepTri)=>{const g=mm.geometry,{tc,nT,vi}=hfComps(g),idx=[];for(let t=0;t<nT;t++)if(keepTri(t,tc[t]))idx.push(vi(3*t),vi(3*t+1),vi(3*t+2));return idx};
+  // componente principal
+  const g0=m.geometry,c0=hfComps(g0).tc;const pos=g0.attributes.position,v=hfV();
+  const inIdx=cut(m,(t,c)=>c===comp);inIdx.forEach(i=>box.expandByPoint(v.fromBufferAttribute(pos,i)));box.expandByScalar(.008);
+  sib.forEach(mm=>{const g=mm.geometry,{tc,nT,vi}=hfComps(g),p=g.attributes.position,inside=new Set();
+    for(let t=0;t<nT;t++){if(mm===m){if(tc[t]===comp)inside.add(tc[t]);continue}}
+    if(mm!==m){const cbox=new Map();for(let t=0;t<nT;t++){const c=tc[t];let b=cbox.get(c);if(!b){b=new THREE.Box3();cbox.set(c,b)}[0,1,2].forEach(k=>b.expandByPoint(v.fromBufferAttribute(p,vi(3*t+k))))}
+      cbox.forEach((b,c)=>{if(box.containsBox(b))inside.add(c)})}
+    if(!inside.size)return;
+    const a=cut(mm,(t,c)=>inside.has(c)),b=cut(mm,(t,c)=>!inside.has(c));
+    const ng=g.clone();ng.setIndex(a);ng.userData={};const piece=new THREE.Mesh(ng,mm.material);piece.castShadow=mm.castShadow;piece.receiveShadow=mm.receiveShadow;grp.add(piece);
+    const old=g;const rg=g.clone();rg.setIndex(b);rg.userData={};mm.geometry=rg;undo.push(()=>{mm.geometry=old})});
+  return{obj:grp,extr:()=>{undo.forEach(f=>f());if(grp.parent)grp.parent.remove(grp)}}}
+/* no se mueven: la barra en la espalda (sentadillas: va sobre los trapecios), la barra Z (sus tramos en ángulo ya los toma la mano)
+   y la elevación lateral en máquina (se empuja con el antebrazo; la manija es solo de apoyo) */
+const HF_NO=new Set(['sentadilla-libre','sentadilla-smith','curl-biceps-barra-z','elevacion-lateral-maquina']);
+function hfBuild(grips){if(HF_NO.has(exId)){HF.list=[];return}HF.list=[];scene.updateMatrixWorld(true);const meshes=hfMeshes(),byObj=new Map();
+  ['Right','Left'].forEach(s=>{const g=grips[s];if(!g||!g.grab||ex.noHF)return;const Gc=G.localToWorld(g.c.clone()),ax=g.ax.clone().applyQuaternion(G.quaternion).normalize();
+    // la manija: entre lo que está a <5 cm de la palma, primero lo oscuro (hule/puño) y que sea un tubo; si no, lo más cercano a <11 cm
+    const near=hfNearest(Gc,meshes,.16,true);let nb=null,tb=null;
+    const dark=m=>{const c=m.material&&m.material.color;return c&&c.r+c.g+c.b<1.2};
+    const order=[...near.filter(n=>n.d<.05&&dark(n.m)),...near];
+    for(const n of order){const t=hfTube(Gc,n.m,hfComps(n.m.geometry).tc[n.t],ax,n.pt);if(t&&t.r>=.007&&t.r<=.045&&t.sd<=.12&&t.t1-t.t0>=Math.max(.05,2.5*t.r)&&n.m.geometry.type!=='SphereGeometry'){nb=n;tb=t;break}}
+    if(!nb)return;                                                                                  // no hay tubo (cojín, asiento, placa): no se mueve
+    // ¿qué pieza se mueve?
+    const {tc}=hfComps(nb.m.geometry),comp=tc[nb.t];let obj=null,extr=null;
+    const cb=new THREE.Box3(),p=nb.m.geometry.attributes.position,{nT,vi}=hfComps(nb.m.geometry),v=hfV();let ct=0;
+    for(let t=0;t<nT;t++)if(tc[t]===comp){ct++;[0,1,2].forEach(k=>cb.expandByPoint(v.fromBufferAttribute(p,vi(3*t+k)).applyMatrix4(nb.m.matrixWorld)))}
+    let o=nb.m;while(o.parent&&o.parent!==scene&&!Object.values(EQ).includes(o.parent)&&hfDiag(o.parent)<1.25)o=o.parent;
+    if(hfDiag(o)<1.25&&!(o===nb.m&&hfDiag(o)>1.25))obj=o;                                       // palanca, barra o agarre completo
+    else if(cb.max.distanceTo(cb.min)<.5&&ct<nT){const e=hfExtract(nb.m,comp);obj=e.obj;extr=e.extr} // puño de un marco fijo: solo el puño
+    else if(cb.max.distanceTo(cb.min)<.5){obj=nb.m}
+    if(!obj)return;obj.updateMatrixWorld(true);
+    let u=tb.u.clone();if(u.dot(ax)<0)u.negate();
+    // punto del tubo que toma la mano: donde cae la palma, pero con la mano completa dentro del tramo (4.5 cm a cada lado)
+    let t=0;const hw=.045;if(tb.t1-tb.t0<2*hw)t=(tb.t0+tb.t1)/2;else t=Math.max(tb.t0+hw,Math.min(tb.t1-hw,0));
+    const pw=tb.c.clone().addScaledVector(u,t),inv=new THREE.Matrix4().copy(obj.matrixWorld).invert();
+    const err=pw.distanceTo(Gc),ang=Math.acos(Math.min(1,u.dot(ax)))/D2R;HF.r[s]=Math.max(.012,Math.min(.036,tb.r*1.08+.002));                                   // los dedos cierran sobre el grosor real (un poco holgado)
+    if(err<.004&&ang<5)return;
+    let it=byObj.get(obj);if(!it){it={obj,extr,hands:[]};byObj.set(obj,it);HF.list.push(it)}
+    it.hands.push({s,pl:pw.clone().applyMatrix4(inv),ul:u.clone().transformDirection(inv),err,ang})});
+}
+const hfQ=new THREE.Quaternion(),hfQ2=new THREE.Quaternion();
+function hfApply(grips){if(!HF.list)hfBuild(grips);
+  HF.list.forEach(h=>{const o=h.obj;h.bp=o.position.clone();h.bq=o.quaternion.clone();o.updateWorldMatrix(true,true);
+    if(h.off)return;const H=h.hands.filter(x=>grips[x.s]&&grips[x.s].grab);if(!H.length)return;
+    const cur=H.map(x=>({p:x.pl.clone().applyMatrix4(o.matrixWorld),u:x.ul.clone().transformDirection(o.matrixWorld)})),
+      tg=H.map(x=>{const g=grips[x.s];return{p:G.localToWorld(g.c.clone()),u:g.ax.clone().applyQuaternion(G.quaternion).normalize()}});
+    tg.forEach((t,i)=>{if(t.u.dot(cur[i].u)<0)t.u.negate()});
+    let R=new THREE.Quaternion(),pivot,target;
+    if(H.length===1){R.setFromUnitVectors(cur[0].u,tg[0].u);pivot=cur[0].p;target=tg[0].p}
+    else{const a=cur[1].p.clone().sub(cur[0].p),b=tg[1].p.clone().sub(tg[0].p);
+      if(a.length()>.02&&b.length()>.02){a.normalize();b.normalize();R.setFromUnitVectors(a,b);
+        // giro alrededor de la línea entre manos para que los ejes de los puños queden como los de las manos
+        const mu=cur[0].u.clone().add(cur[1].u).applyQuaternion(R),tu=tg[0].u.clone().add(tg[1].u),pm=mu.addScaledVector(b,-mu.dot(b)),pt=tu.addScaledVector(b,-tu.dot(b));
+        if(pm.length()>.2&&pt.length()>.2){hfQ2.setFromUnitVectors(pm.normalize(),pt.normalize());R.premultiply(hfQ2)}}
+      else{R.setFromUnitVectors(cur[0].u,tg[0].u)}
+      pivot=cur[0].p.clone().add(cur[1].p).multiplyScalar(.5);target=tg[0].p.clone().add(tg[1].p).multiplyScalar(.5)}
+    // si para tomarla habría que girar la manija más de 35° o llevarla más de 15 cm, no es esa manija (o la mano va de otra forma): se deja
+    if(!h.chk){h.chk=1;const ang=2*Math.acos(Math.min(1,Math.abs(R.w)))/D2R;h.rot=ang;h.mov=target.distanceTo(pivot);if(ang>35||h.mov>.15){h.off=true;return}}
+    // nueva transformación mundial = T(target)·R·T(−pivot)·actual
+    const Mw=new THREE.Matrix4().makeTranslation(target.x,target.y,target.z).multiply(new THREE.Matrix4().makeRotationFromQuaternion(R)).multiply(new THREE.Matrix4().makeTranslation(-pivot.x,-pivot.y,-pivot.z)).multiply(o.matrixWorld);
+    const Ml=new THREE.Matrix4().copy(o.parent.matrixWorld).invert().multiply(Mw),sc=hfV();Ml.decompose(o.position,o.quaternion,sc);o.updateMatrixWorld(true)})}
+
 function pose(p){
   if(ex.soloEquipo){if(ex.anim)ex.anim(p);return}
+  hfRestore();
   const A=ex.arm,R=C.rest,grips={};GRIP_PT.Right=GRIP_PT.Left=GRIP_AX.Right=GRIP_AX.Left=GRIP_R.Right=GRIP_R.Left=null;
   torsoPre(p);
   if(ex.bodyAt){const b=torsoBody(ex.bodyAt(p));if(b.q)setBodyQ(b.q,b.hips);else setBodyFrame(b.rx,b.hips)}
@@ -3243,7 +3365,7 @@ function pose(p){
       GRIP_PT[s]=toLocalP(V(sd*(MACH.xL+(MACH.hx==null?-.09:MACH.hx)),y,z));GRIP_AX[s]=ex.hd?toLocalD(V(0,y-MACH.Py,z-MACH.Pz).normalize()):toLocalD(V(1,0,0));T=GRIP_PT[s].clone().add(V(0,.03,-.085))}            // la mano sigue el arco del brazo de la máquina
     T=guardPoint(T,ex.clear||.075);torsoHand(0);torsoScapAuto(s,sd,T,A.pole(sd));const Sh=C.rest[s+'Arm'].p,pl=safePole(Sh,T,C.L.arm,C.L.fore,A.pole(sd),sd);
     const r=poseArm(s,sd,T,pl,A.axis(sd),A.ext,A.curl,A.palm?A.palm(sd):null);
-    grips[s]={c:r.W.clone().addScaledVector(r.hd,r.gD||.085).addScaledVector(r.hp,r.po||.03),ax:r.across};
+    grips[s]={c:r.W.clone().addScaledVector(r.hd,r.gD||.085).addScaledVector(r.hp,r.po||.03),ax:r.across,grab:r.grab};
   });
   if(ex.headPitch){const hp=ex.headPitch*D2R;[['Neck',.4],['Head',1]].forEach(([n,f])=>{const b=C.bones[n];if(!b)return;
     const q=new THREE.Quaternion().setFromAxisAngle(V(1,0,0),-hp*f).multiply(C.rest[n].q).premultiply(TORSO.Rtop);curWorldQ(b.parent,tq);b.quaternion.copy(tq.invert().multiply(q))})}
@@ -3256,6 +3378,7 @@ function pose(p){
   if(ex.equip==='machine')pcLift(p);
   if(ex.after)ex.after(p,gw,grips);
   liftTowers(p);
+  try{hfApply(grips)}catch(e){console.error(e);HF.list=[]}
   paint(EFF());
   torsoPost();
 }
