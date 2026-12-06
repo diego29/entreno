@@ -3181,6 +3181,41 @@ function prfAfter(p,gw){if(!PRF.g)return;if(PRF.sy===null&&PRF.as){try{prfSeat()
   leg:sd=>({ankle:V(sd*.24,0,.42),pole:V(sd*.3,.6,1),fwd:V(sd*.2,0,1)}),   // rodillas abiertas: el poste central pasa entre las piernas
   scap:()=>V(-.015,-.01,.08),torsoHands:true,arm:CURL_ARM('sup',V(1,0,0)),
   hand:prfHand,place:placePRF,after:prfAfter,cam:{t:V(0,.85,.3),yaw:.75,pitch:.25,dist:3.5}}}
+/* ===================== v144 · PREDICADOR DE BÍCEPS TKO Achieve en Blender (tko.glb) =====================
+   Según las fotos y el video de Diego: torre TKO a la IZQUIERDA del usuario con la ranura del selector hacia el asiento
+   (acrílico claro y ámbar, tapa negra en "D"), cojín de brazos grande a 40°, un solo brazo del lado de la torre con la leva
+   por fuera y el contrapeso negro arriba del eje. El brazo es telescópico (los puños se ajustan solos al largo del antebrazo):
+   tko_brazo gira en el eje y tko_mango (tubo de abajo, barra, estribos y puños) se pone en las manos con el mismo giro.
+   Mismo acomodo del cuerpo que el predicador Life Fitness (prfHand/prfElbows): codos en el eje, el cuerpo se recorre y el
+   asiento sigue a la cadera. Pila de 160 lb (placas negras con números blancos) dentro de la torre, frente hacia el usuario. */
+const TKO={PV:V(0,.86,.40),XL:.47,TX:.80,TZ:.18,H:1.22,rx:26,seat:.55,max:160,off:V(),g:null};
+EQ.tko=new THREE.Group();scene.add(EQ.tko);
+const tkoGlass=P=>Object.values(P).forEach(o=>o.traverse(m=>{if(!m.isMesh)return;[].concat(m.material).forEach(x=>{if(/acrilico/.test(x.name)){
+  x.transparent=true;x.opacity=/ambar/.test(x.name)?.5:.32;x.depthWrite=false;m.castShadow=false}})}));
+let TKG=null;loadGLB('tko.glb',P=>{TKG=P;tkoGlass(P);if(C&&ex&&ex.place===placeTKO)placeEquipStatic()});
+const TKM={};   // pila TKO: placas negras y números blancos (copias de los materiales de lf_pila)
+function tkoTint(S){S.g.traverse(m=>{if(!m.isMesh||m.userData.tk)return;m.userData.tk=1;const x=m.material;if(!x)return;
+  if(/gris_pila/.test(x.name)){if(!TKM.p){TKM.p=x.clone();TKM.p.color.setRGB(.012,.012,.014);TKM.p.roughness=.45}m.material=TKM.p}
+  else if(/negro/.test(x.name)&&/lfp_n/.test((m.parent&&m.parent.name)||m.name)){if(!TKM.n){TKM.n=x.clone();TKM.n.color.setRGB(.85,.85,.85);TKM.n.metalness=0}m.material=TKM.n}})}
+function placeTKO(){if(TKO.g){EQ.tko.remove(TKO.g);TKO.g=null}
+  TKO.off.set(0,0,0);placeBody();const [a,b]=prfElbows(),m=a.add(b).multiplyScalar(.5);TKO.off.set(0,TKO.PV.y-m.y,TKO.PV.z-m.z);placeBody();   // codos en el eje
+  if(!TKG)return;const g=TKO.g=new THREE.Group();EQ.tko.add(g);const cl=n=>{const o=TKG[n].clone();o.position.set(0,0,0);o.quaternion.identity();o.scale.set(1,1,1);g.add(o);return o};
+  cl('tko_marco');TKO.as=cl('tko_asiento');TKO.as.position.set(0,TKO.seat+TKO.off.y-.012,0);TKO.sy=null;
+  TKO.br=cl('tko_brazo');TKO.mg=cl('tko_mango');TKO.br.position.copy(TKO.PV);TKO.cab=mk(CY(.0045,1,8),M.dark,g)}
+function tkoSeat(){let gy=9;const v=V();C.root.updateMatrixWorld(true);C.root.traverse(s=>{if(!s.isSkinnedMesh)return;const P=s.geometry.attributes.position;
+  for(let i=0;i<P.count;i+=2){v.fromBufferAttribute(P,i);s.boneTransform(i,v);v.applyMatrix4(s.matrixWorld);if(Math.abs(v.x)<.17&&v.z>-.17&&v.z<.11&&v.y<gy)gy=v.y}});
+  if(gy<9)TKO.as.position.y=gy+.0045;TKO.sy=gy}
+function tkoAfter(p,gw){if(!TKO.g)return;if(TKO.sy===null&&TKO.as){try{tkoSeat()}catch(e){TKO.sy=0}}
+  const m=gw('Right').add(gw('Left')).multiplyScalar(.5),PV=TKO.PV,d=V(0,m.y-PV.y,m.z-PV.z).normalize(),pl=CURL.palm[1]||V(0,-d.z,d.y);
+  const q=m.clone().addScaledVector(d,TKO.gf).addScaledVector(pl,TKO.gp).setX(0),a=Math.atan2(-(q.z-PV.z),-(q.y-PV.y));   // eje de los puños: en la palma
+  TKO.br.rotation.set(a,0,0);TKO.mg.position.copy(q);TKO.mg.rotation.set(a,0,0);
+  if(!LFP)return;const S=lfStack(TKO.g,'lf',{x:TKO.TX,z:TKO.TZ,rot:Math.PI/2,max:TKO.max,base:.12,park:TKO.H-.17});tkoTint(S);
+  const r=lfSet(S,.16*p);S.mc.forEach((c,k)=>c.visible=k<S.m);if(r)between(TKO.cab,V(TKO.TX,r,TKO.TZ),V(TKO.TX,TKO.H-.09,TKO.TZ))}
+TKO.gf=.035;TKO.gp=.018;
+{const E=EX['curl-predicador-maquina'];
+ EX['curl-predicador-tko']={...E,nombre:'Curl de bíceps predicador en máquina TKO',equip:'tko',show:['tko'],
+  body:{rx:TKO.rx,seat:TKO.seat,anchor:()=>({local:C.rest.Hips.p.clone(),world:V(0,TKO.seat+.004+(C.rest.Hips.p.y-C.met.seatY)*Math.cos(TKO.rx*D2R),0).add(TKO.off)})},
+  hand:prfHand,place:placeTKO,after:tkoAfter,cam:{t:V(0,.85,.35),yaw:-.85,pitch:.25,dist:3.6}}}
 // estaciones de jalón y remo de la jaula: el bloque de dos pilas se cambia por dos pilas Life Fitness espalda con espalda,
 // con un marco arriba que sostiene las vigas del jalón, del remo y la unión con el crossover. La pila que sube es la que ve el usuario.
 const MTLF={k:'r'};
