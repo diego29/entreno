@@ -2889,7 +2889,7 @@ const placeCross1=placeCross;placeCross=function(){EQ.cross.children.forEach(c=>
 // el agarre y la barra se pueden girar (en el remo el cable va al frente): se regresan derechos en los jalones
 const agAt0=agAt;agAt=function(k,gw){EQ.ag.quaternion.identity();return agAt0(k,gw)};
 // jalón: la máquina Life Fitness se cambia por la estación del crossover
-const placeLat2=placeLat;placeLat=function(){placeLat2();EQ.latbar.quaternion.identity();if(LTG)LTG.marco.visible=false;mtPlace('j')};
+const placeLat2=placeLat;placeLat=function(){placeLat2();EQ.latbar.quaternion.identity();if(LTG){LTG.marco.visible=false;[...LTG.stack,LTG.tapa,...LTG.cab].forEach(m=>m.visible=false)}mtPlace('j')};   // v143: la pila vieja de lat.glb (placas negras) ya no se ve: solo queda la pila Life Fitness de la torre
 // mtInit corre cuando ya cargaron multi.glb, lat.glb y cross.glb (en cualquier orden)
 {const iv=setInterval(()=>{if(MTG)return clearInterval(iv);mtInit()},300)}
 Object.keys(EX).filter(k=>/^jalon-pecho-/.test(k)).forEach(k=>{EX[k].show=[...new Set([...(EX[k].show||[]),'cross'])].filter(s=>s!=='col');EX[k].equip='lat'});
