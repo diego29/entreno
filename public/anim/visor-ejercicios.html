@@ -428,7 +428,7 @@ function placeFly(){const R=C.rest,S=R.RightArm.p,hp=R.Hips.p,loc=(x,y,z)=>G.loc
   fly.base.position.set(0,.03,(tz+hw.z+.3)/2);fly.base.scale.z=hw.z+.3-tz;
   const Sw=loc(0,S.y,S.z),py=Sw.y+.42;
   fly.beam.position.set(0,py+.09,(tz+Sw.z)/2);fly.beam.scale.z=Sw.z-tz+.1;fly.cross.position.set(0,py+.09,Sw.z);fly.cross.scale.x=2*sx+.16;
-  const rh=.9*(C.L.arm+C.L.fore)+.085,handY=Sw.y-.04,drop=py-handY;
+  const rh=.93*(C.L.arm+C.L.fore)+.085,handY=Sw.y-.04,drop=py-handY;
   FLY={py,rh,handY,sx,Sz:Sw.z,phi0:-8*D2R,phi1:Math.acos(Math.max(-1,Math.min(1,(.08-sx)/rh)))};   // cierra hasta que las empuñaduras quedan a 8 cm del centro
   fly.hubs.forEach((h,i)=>h.position.set((i?1:-1)*sx,py,Sw.z));
   fly.arms.forEach((a,i)=>{a.g.position.set((i?1:-1)*sx,py,Sw.z);a.h.position.set(rh/2,0,0);a.h.scale.x=rh;
@@ -524,9 +524,9 @@ const EX={
       return flyT(s,f,d,palm,sd)},
     after:p=>{const f=FLY,phi=f.phi0+(f.phi1-f.phi0)*p;fly.arms.forEach((a,i)=>{const sd=i?1:-1;a.g.rotation.y=Math.atan2(-Math.sin(phi),sd*Math.cos(phi))})},
     cam:{t:V(0,1.05,.05),yaw:-.55,pitch:.2,dist:4.4}},
-  'fondos-maquina-hammer':{nombre:'Fondos en máquina tipo Hammer',equip:'dip',grupo:'Pecho',musc:{pec:1},show:['dip'],
+  'fondos-maquina-hammer':{nombre:'Fondos en máquina tipo Hammer',equip:'dip',grupo:'Pecho',musc:{triceps:1,pec:.6},show:['dip'],
     body:{rx:8,seat:.48},
-    leg:sd=>({ankle:V(sd*.2,0,.46),pole:V(0,.6,1),fwd:V(0,0,1)}),
+    leg:sd=>({ankle:V(sd*.2,0,.38),pole:V(0,.6,1),fwd:V(0,0,1)}),
     arm:{pole:sd=>V(sd*.25,.25,-1),ext:5,curl:[45,75,50],axis:sd=>V(0,0,-sd)},
     hand:(s,sd,p)=>{const D=DIP,y=D.yS+(D.yE-D.yS)*p,a=Math.asin(Math.max(-1,Math.min(1,(D.Py-y)/D.Rr))),z=D.Pz-D.Rr*Math.cos(a);return toLocalP(V(sd*D.gx,y+.08,z))},
     after:(p,gw)=>{const g=gw('Right');dip.lever.rotation.x=Math.atan2(g.y-DIP.Py,-(g.z-DIP.Pz));
@@ -2007,10 +2007,11 @@ Object.assign(EX,{
     place:placeM45,after:m45After,cam:{t:V(0,.62,.1),yaw:1.25,pitch:.2,dist:4.6}},
   'aductores-maquina':{...EX['aductores-maquina'],equip:'mhip',show:['mhip'],body:{rx:-14,seat:.565},hand:(s,sd)=>handAt(V(sd*.28,.6,EQ.mhip.position.z+.1)),place:placeMH,after:mhAfter,cam:{t:V(0,.75,.4),yaw:-2.05,pitch:.25,dist:4.2}},
   'abductores-maquina':{...EX['abductores-maquina'],equip:'mhip',show:['mhip'],body:{rx:-14,seat:.565},hand:(s,sd)=>handAt(V(sd*.28,.6,EQ.mhip.position.z+.1)),place:placeMH,after:mhAfter,cam:{t:V(0,.75,.4),yaw:-2.05,pitch:.25,dist:4.2}},
-  'pec-fly-maquina':{...EX['pec-fly-maquina'],show:['mfly'],
+  'pec-fly-maquina':{...EX['pec-fly-maquina'],show:['mfly'],noHF:true,   // v150: el brazo gira sobre su pivote; la mano ya va al puño (flyT), no se arrastra la pieza
+    
     place:()=>{const f=FLY,b=fly.back.position;buildPrecor({face:1,padC:V(0,b.y+.04,b.z+.005),seatY:ex.body.seat,seatZ:fly.seat.position.z,sx:f.sx,py:f.py,Sz:f.Sz,rh:f.rh,drop:f.py-f.handY})},
     after:p=>{const f=FLY;precorArms(f.phi0+(f.phi1-f.phi0)*p);precorStack(p)}},
-  'apertura-posterior-maquina':{...EX['apertura-posterior-maquina'],show:['mfly'],
+  'apertura-posterior-maquina':{...EX['apertura-posterior-maquina'],show:['mfly'],noHF:true,
     place:()=>{placeRFly();const f=RF,b=rf.pad.position;buildPrecor({face:-1,padH:.34,padC:b.clone().add(V(0,.04,0)),seatY:ex.body.seat,seatZ:rf.seat.position.z,sx:f.sx,py:f.py,Sz:f.Sz,rh:f.rh,drop:f.py-f.handY})},
     after:p=>{const f=RF;precorArms(f.phiFront+(f.phiOpen-f.phiFront)*p);precorStack(p)}},
   'curl-femoral-acostado':{...EX['curl-femoral-acostado'],equip:'lcm',show:['lcm'],place:placeLCM,after:p=>lcmAnim(p),cam:{t:V(0,.7,.1),yaw:1.35,pitch:.25,dist:4.0}}
@@ -2351,7 +2352,7 @@ Object.assign(EX,{
 // pero solo trabaja un brazo (el derecho); el izquierdo sostiene su puño al frente sin moverse.
 const rfUniPhi=(sd,p)=>{const f=RF;return sd<0?f.phiFront+(f.phiOpen-f.phiFront)*p:f.phiFront};
 Object.assign(EX,{
-  'apertura-unilateral-pec-fly':{...EX['apertura-posterior-maquina'],nombre:'Apertura posterior unilateral en pec fly',
+  'apertura-unilateral-pec-fly':{...EX['apertura-posterior-maquina'],noHF:true,nombre:'Apertura posterior unilateral en pec fly',
     hand:(s,sd,p)=>{const f=RF,phi=rfUniPhi(sd,p),d=V(sd*Math.cos(phi),0,Math.sin(phi)),palm=V(0,-sd,0).cross(d).normalize();return flyT(s,f,d,palm,sd)},
     after:p=>{RFQ.arms.forEach(([a,sd])=>{const phi=rfUniPhi(sd,p);a.rotation.y=Math.atan2(-Math.sin(phi),sd*Math.cos(phi))});precorStack(p)}}
 });
@@ -2600,7 +2601,7 @@ function buildDip2(){const g=EQ.mdip;while(g.children.length)g.remove(g.children
   ex.cam.t=V(0,.6,(zB+zF)/2);
 }
 function dip2After(p,gw){const gg=gw('Right'),a=Math.atan2(gg.y-DIP.Py,-(gg.z-DIP.Pz));DPQ.lev.forEach(L=>L.rotation.x=a);
-  const q=SIDES.map(([s])=>{const h=C.bones[s+'UpLeg'].getWorldPosition(V()),k=C.bones[s+'Leg'].getWorldPosition(V());return h.lerp(k,.8).add(V(0,.118,0))});
+  const q=SIDES.map(([s])=>{const h=C.bones[s+'UpLeg'].getWorldPosition(V()),k=C.bones[s+'Leg'].getWorldPosition(V());return h.lerp(k,.8).add(V(0,.15,0))});
   DPQ.rol.forEach((r,i)=>{r.position.copy(q[i]);r.rotation.set(0,0,Math.PI/2)});between(DPQ.bar,q[0],q[1]);
   const c=q[0].clone().add(q[1]).multiplyScalar(.5),k=DPQ.col(c.y);bar3(DPQ.link,c.clone().add(V(0,0,-.03)),k.clone().add(V(0,0,.03)),.06)}
 
