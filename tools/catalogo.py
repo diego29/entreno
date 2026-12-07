@@ -1,6 +1,6 @@
 # Genera public/anim/catalogo.json (la lista de ejercicios 3D que usa anim/biblioteca.html).
 # Lee los ejercicios del visor (EX) abriéndolo en Chromium y toma los valores sugeridos (series, reps, nota…)
-# de las bibliotecas *_LIB de Tempo.  Uso: python3 tools/catalogo.py RUTA_A_THREE_R128
+# de las bibliotecas *_LIB de Tempo. v151: los músculos (principales p:1, secundarios p:0, estabilizadores est) salen de MUSC_EJ del visor.  Uso: python3 tools/catalogo.py RUTA_A_THREE_R128
 import sys,os,re,json,http.server,socketserver,functools,threading,time
 from playwright.sync_api import sync_playwright
 ROOT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','public');TH=sys.argv[1]
@@ -14,7 +14,7 @@ def route(r):
     for k,v in MAP.items():
         if u.endswith('/'+k):return r.fulfill(status=200,content_type='text/javascript',body=open(os.path.join(TH,v)).read())
     if 'visor-ejercicios.html' in u:
-        b=r.fetch().text().replace("let exId='press-pecho-maquina',ex=EX[exId];","let exId='press-pecho-maquina',ex=EX[exId];window.__EX=EX;window.__MN=MUSC_NAME;")
+        b=r.fetch().text().replace("let exId='press-pecho-maquina',ex=EX[exId];","let exId='press-pecho-maquina',ex=EX[exId];window.__EX=EX;window.__MN=MUSC_NAME;applyMuscEJ();")
         return r.fulfill(status=200,content_type='text/html',body=b)
     if '127.0.0.1' in u:return r.continue_()
     return r.abort()
@@ -22,7 +22,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(args=['--use-gl=swiftshader','--enable-webgl','--ignore-gpu-blocklist']);pg=b.new_page();pg.route('**/*',route)
     pg.goto(f'http://127.0.0.1:{PORT}/anim/visor-ejercicios.html?ej=press-pecho-maquina&compact=1')
     pg.wait_for_function("document.documentElement.classList.contains('ready')",timeout=90000)
-    ex=pg.evaluate("Object.entries(__EX).filter(([k,e])=>!e.soloEquipo&&!e.oculto).map(([k,e])=>({id:k,nombre:e.nombre,grupo:e.grupo,musc:Object.entries(e.musc||{}).sort((a,b)=>b[1]-a[1]).map(([m,v])=>({m:__MN[m]||m,p:v>=1?1:0}))}))")
+    ex=pg.evaluate("Object.entries(__EX).filter(([k,e])=>!e.soloEquipo&&!e.oculto).map(([k,e])=>({id:k,nombre:e.nombre,grupo:e.grupo,musc:Object.entries(e.musc||{}).sort((a,b)=>b[1]-a[1]).map(([m,v])=>({m:__MN[m]||m,p:v>=1?1:0,k:m})),est:e.est||[]}))")
     b.close()
 srv.shutdown()
 t=open(os.path.join(ROOT,'entrenador/index.html')).read();lib={}

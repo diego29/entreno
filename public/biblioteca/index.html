@@ -246,7 +246,7 @@ function notesBox(e){const all=S.notes.filter(n=>n.ex===e.id).sort((a,b)=>a.done
 function colHtml(e){return `
         <div><div class="eyebrow">${esc(e.grupo)} · ${esc(PATN[patOf(e)]||"")}</div><h2 class="ttl">${esc(e.nombre)}</h2></div>
         ${(()=>{const vs=allVars(e.id);return vs.length>1?`<div class="box"><h3>Variante</h3><div class="vars" role="group" aria-label="Variante">${vs.map(x=>`<button type="button" class="chip" data-var="${x.id}" aria-pressed="${x.id===e.id}">${esc(varOf(x))}${pend(x.id).length?" •":""}</button>`).join("")}</div></div>`:""})()}
-        <div class="box"><h3>Músculos</h3><div class="musc">${e.musc.map(m=>`<span class="pill ${m.p?"main":"g"}">${esc(m.m)}</span>`).join("")}</div><div class="hint">En rojo, el principal. Así se iluminan en la animación.</div></div>
+        <div class="box"><h3>Músculos</h3><div class="musc">${e.musc.map(m=>`<span class="pill ${m.p?"main":"add"}">${esc(m.m)}</span>`).join("")}</div><div class="hint">En rojo intenso, los principales; en rojo tenue, los secundarios. Así se iluminan en la animación.${(e.est||[]).length?`<br>Estabilizan: ${esc(e.est.join(", "))}.`:""}</div></div>
         ${libBox(e)}${notesBox(e)}
 `}
 // v128: cambiar de variante solo redibuja el texto; el iframe del 3D no se toca (moverlo lo recargaría)
