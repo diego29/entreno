@@ -3259,6 +3259,47 @@ EX['curl-biceps-nautilus']={nombre:'Curl de bíceps en máquina Nautilus Nitro',
   body:{rx:NCB.rx,seat:NCB.seat,anchor:()=>({local:C.rest.Hips.p.clone(),world:V(0,NCB.seat+.004+(C.rest.Hips.p.y-C.met.seatY)*Math.cos(NCB.rx*D2R),0).add(NCB.off)})},
   leg:sd=>({ankle:V(sd*.22,0,.46),pole:V(sd*.15,.6,1),fwd:V(sd*.12,0,1)}),arm:CURL_ARM('sup',V(1,0,0)),clear:.02,
   hand:ncbHand,place:placeNCB,after:ncbAfter,cam:{t:V(0,1.0,.1),yaw:-.55,pitch:.15,dist:3.9}};
+/* ===================== v146 · EXTENSIÓN DE TRÍCEPS Hammer Strength Select en Blender (trx.glb) =====================
+   Según la foto de Diego (Hammer Strength es de Life Fitness: torre y pila Life Fitness de lf_pila.glb). Sentado inclinado al
+   frente, pecho en su cojín y los brazos sobre el cojín de brazos (al frente, 10° arriba), codos en el eje PV; puños neutros.
+   Al empezar las manos están arriba junto a la cabeza (codo doblado ~125°) y se extienden al frente hasta ~20°. Una sola palanca
+   a la izquierda del usuario (telescópica: brazo + mango), contrapeso negro abajo, torre a la derecha con el frente al asiento. */
+LFMAX.trx=210;
+const TRX={PV:V(0,1.03,.55),UA:10,rx:38,seat:.55,TX:-.62,TZ:.18,off:V(),g:null};
+EQ.trx=new THREE.Group();scene.add(EQ.trx);
+let TXG=null;loadGLB('trx.glb',P=>{TXG=P;if(C&&ex&&ex.place===placeTRX)placeEquipStatic()});
+const trxU=sd=>toLocalD(V(sd*.05,Math.sin(TRX.UA*D2R),Math.cos(TRX.UA*D2R)).normalize());          // brazo (mundo → marco del cuerpo)
+const trxN=()=>toLocalD(V(0,Math.cos(TRX.UA*D2R),-Math.sin(TRX.UA*D2R)));                          // arriba en el plano del brazo
+// la mano se calcula desde el codo FIJO en el eje (mundo): al moverse el hombro el codo no se sale del cojín
+function trxHand(s,sd,p){const Sw=G.localToWorld(C.rest[s+'Arm'].p.clone()),Ew=V(TRX.ex?TRX.ex[sd]:sd*.2,TRX.PV.y,TRX.PV.z),a=TRX.UA*D2R,
+  u=Ew.clone().sub(Sw).normalize(),n=V(0,u.z,-u.y).normalize(),ph=(125-108*p)*D2R,   // el antebrazo gira respecto al brazo real (125° → 17°)
+  f=u.multiplyScalar(Math.cos(ph)).addScaledVector(n,Math.sin(ph));
+  ex.arm.pole=()=>toLocalD(Ew.clone().sub(Sw));CURL.palm[sd]=toLocalD(V(-sd,0,0));return toLocalP(Ew.clone().addScaledVector(f,C.L.fore*.97))}
+function trxElbows(){torsoPre(0);const r=[['Right',-1],['Left',1]].map(([s,sd])=>G.localToWorld(TORSO.dyn[s].p.clone().addScaledVector(trxU(sd),C.L.arm*.99)));torsoPost();return r}
+function placeTRX(){if(TRX.g){EQ.trx.remove(TRX.g);TRX.g=null}
+  TRX.off.set(0,0,0);placeBody();let [a,b]=trxElbows(),m=a.add(b).multiplyScalar(.5);TRX.off.set(0,TRX.PV.y-m.y,TRX.PV.z-m.z);placeBody();
+  [a,b]=trxElbows();m=a.add(b).multiplyScalar(.5);TRX.off.add(V(0,TRX.PV.y-m.y,TRX.PV.z-m.z));placeBody();   // segunda pasada (la inclinación mueve el marco)
+  [a,b]=trxElbows();TRX.ex={'-1':a.x,'1':b.x};
+  for(let k=0;k<3;k++){pose(0);const eR=C.bones.RightForeArm.getWorldPosition(V()),eL=C.bones.LeftForeArm.getWorldPosition(V()),mm=eR.clone().add(eL).multiplyScalar(.5);   // con los huesos reales
+    TRX.off.add(V(0,TRX.PV.y-mm.y,TRX.PV.z-mm.z));placeBody();TRX.ex={'-1':eR.x,'1':eL.x}}
+  if(!TXG)return;const g=TRX.g=new THREE.Group();EQ.trx.add(g);const cl=n=>{const o=TXG[n].clone();o.position.set(0,0,0);o.quaternion.identity();o.scale.set(1,1,1);g.add(o);return o};
+  cl('trx_marco');TRX.as=cl('trx_asiento');TRX.po=cl('trx_poste');TRX.pe=cl('trx_pecho');TRX.br=cl('trx_brazo');TRX.mg=cl('trx_mango');TRX.sy=null;
+  const R=C.rest,mt=C.met;TRX.pe.position.copy(G.localToWorld(V(0,R.Hips.p.y+(R.RightArm.p.y-R.Hips.p.y)*.66,mt.chestZ)));TRX.pe.quaternion.copy(G.quaternion);
+  TRX.lu=cl('trx_lumbar');TRX.lu.rotation.x=-.25;   // respaldo curvo atrás del asiento (como la foto; al inclinarse la espalda no lo toca)
+  TRX.br.position.copy(TRX.PV)}
+function trxSeat(){let gy=9;const v=V(),H=C.bones.Hips.getWorldPosition(V());C.root.updateMatrixWorld(true);C.root.traverse(s=>{if(!s.isSkinnedMesh)return;const P=s.geometry.attributes.position;
+  for(let i=0;i<P.count;i+=2){v.fromBufferAttribute(P,i);s.boneTransform(i,v);v.applyMatrix4(s.matrixWorld);if(Math.abs(v.x)<.17&&v.z>H.z-.16&&v.z<H.z+.16&&v.y<gy)gy=v.y}});
+  if(gy>8)gy=TRX.seat;const z=H.z-.02;TRX.as.position.set(0,gy+.0045,z);TRX.lu.position.set(0,gy+.0045+.3,z-.24);TRX.po.position.set(0,gy+.0045-.12,z);TRX.po.scale.y=Math.max(.2,gy-.12-.03);TRX.sy=gy}
+function trxAfter(p,gw){if(!TRX.g)return;if(TRX.sy===null){try{trxSeat()}catch(e){TRX.sy=0}}
+  const c=gw('Right').add(gw('Left')).multiplyScalar(.5).setX(0),PV=TRX.PV,f=V(0,c.y-PV.y,c.z-PV.z).normalize(),Y=V(0,-f.z,f.y),M4=new THREE.Matrix4().makeBasis(f,Y,V(1,0,0));
+  TRX.br.quaternion.setFromRotationMatrix(M4);TRX.mg.position.copy(c);TRX.mg.quaternion.copy(TRX.br.quaternion);
+  if(!LFP)return;const S=lfModule(TRX.g,'lf',{x:TRX.TX,z:TRX.TZ,rot:-Math.PI/2,max:LFMAX.trx}),r=lfSet(S,.18*p);if(!r)return;
+  if(!TRX.cab)TRX.cab=[0,1].map(()=>mk(CY(.0045,1,8),M.dark,TRX.g));const w=LFD.TOP-.16,X=TRX.TX,Z=TRX.TZ,BX=X-.09;
+  between(TRX.cab[0],V(X,r,Z),V(X,w+.045,Z));between(TRX.cab[1],V(BX,w,Z),V(BX,.08,Z))}
+EX['extension-triceps-hammer']={nombre:'Extensión de tríceps en máquina Hammer Strength',grupo:'Brazo',equip:'trx',show:['trx'],musc:{triceps:1},
+  body:{rx:TRX.rx,seat:TRX.seat,anchor:()=>({local:C.rest.Hips.p.clone(),world:V(0,TRX.seat+.004+(C.rest.Hips.p.y-C.met.seatY)*Math.cos(TRX.rx*D2R),0).add(TRX.off)})},
+  leg:sd=>({ankle:V(sd*.2,0,.5),pole:V(sd*.1,.6,1),fwd:V(sd*.1,0,1)}),arm:CURL_ARM('neutro',V(0,0,1)),clear:.02,scap:()=>V(0,0,.03),
+  hand:trxHand,place:placeTRX,after:trxAfter,cam:{t:V(0,.85,.3),yaw:-1.35,pitch:.15,dist:3.8}};
 // estaciones de jalón y remo de la jaula: el bloque de dos pilas se cambia por dos pilas Life Fitness espalda con espalda,
 // con un marco arriba que sostiene las vigas del jalón, del remo y la unión con el crossover. La pila que sube es la que ve el usuario.
 const MTLF={k:'r'};
