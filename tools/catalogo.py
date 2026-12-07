@@ -46,6 +46,7 @@ PAT_DEF={'face-pull-polea':'hombro_post','elevacion-lateral-mancuernas':'hombro_
   'curl-predicador-tko':'flex_codo',   # v144: predicador TKO Achieve
   'curl-biceps-nautilus':'flex_codo',  # v145: curl Nautilus Nitro (codos arriba)
   'extension-triceps-hammer':'ext_codo',  # v146: tríceps Hammer Strength Select
+  'extension-triceps-tko':'ext_codo','extension-triceps-nautilus':'ext_codo',  # v153: tríceps TKO Achieve y Nautilus Nitro
   # v133: remo sentado en la estación del crossover con todos los agarres
   **{k:'remo' for k in ('remo-polea-barra','remo-polea-w-ancha','remo-polea-w-media','remo-polea-w-cerrada','remo-polea-cerrado-neutro','remo-polea-cerrado-prono','remo-polea-doble-d','remo-polea-soga')},
   **{k:'ext_codo' for k in ('extension-triceps-polea-neutro','extension-triceps-polea-prono','extension-triceps-polea-doble-d')}}
@@ -55,7 +56,7 @@ VAR={'press-pecho-maquina':'Máquina Life Fitness','press-pecho-nautilus':'Nauti
   'press-hombro-mancuernas-banco':'Mancuernas','face-pull-polea':'Face pull de pie','face-pull-sentado':'Face pull sentado','apertura-posterior-maquina':'Pec fly invertido',
   'apertura-unilateral-pec-fly':'Pec fly a una mano','deltoides-posterior-polea':'Polea a una mano','elevacion-lateral-mancuernas':'Mancuernas de pie',
   'elevacion-lateral-mancuernas-sentado':'Mancuernas sentado','elevacion-lateral-polea-grillete':'Polea con grillete','elevacion-lateral-maquina':'Máquina',
-  'extension-triceps-polea-soga':'Soga','extension-triceps-polea-barra':'Barra recta','extension-triceps-maquina':'Máquina',
+  'extension-triceps-polea-soga':'Soga','extension-triceps-polea-barra':'Barra recta','extension-triceps-maquina':'Life Fitness','extension-triceps-tko':'TKO','extension-triceps-nautilus':'Nautilus Nitro',
   'extension-triceps-polea-neutro':'Agarre neutro','extension-triceps-polea-prono':'Agarre prono','extension-triceps-polea-doble-d':'Doble D',
   'jalon-pecho-abierto-barra':'Barra abierta','jalon-pecho-w-ancha':'W ancha','jalon-pecho-w-media':'W media','jalon-pecho-w-cerrada':'W cerrada',
   'jalon-pecho-cerrado-neutro':'Cerrado neutro','jalon-pecho-cerrado-prono':'Cerrado prono','jalon-pecho-doble-d':'Doble D',
