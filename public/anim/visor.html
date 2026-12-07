@@ -137,6 +137,7 @@ const cuff=add(new THREE.CylinderGeometry(.043,.043,.06,32,1,true),new THREE.Mes
 const ringM=add(new THREE.TorusGeometry(.018,.004,10,24),metal,0,0,0);
 const cable=add(new THREE.CylinderGeometry(.0045,.0045,1,8),dark,0,0,0);
 
+const SEC=[.6,.2,.19],SEC_K=.46;
 let root=null,armR,armL,restR,restL,parentInvR,parentInvL,foreR,handR,colorAttr,weights=[],baseCol=[.25,.26,.28],hot;
 const UP=new THREE.Vector3(0,1,0),X=new THREE.Vector3(1,0,0),Z=new THREE.Vector3(0,0,1);
 function boneOf(obj,n){let f=null;obj.traverse(o=>{if(!f&&o.isBone&&o.name.replace(/^mixamorig:?/,'')===n)f=o});return f}
@@ -165,15 +166,15 @@ function setup(obj,height){
     const cP=J.clone().add(new THREE.Vector3(0.085,-0.07,0.05)),rP=new THREE.Vector3(.085,.06,.07);
     for(let i=0;i<n;i++){
       v.fromBufferAttribute(pos,i);m.boneTransform(i,v);v.applyMatrix4(m.matrixWorld);
-      let w=0;
+      let w=0,w2=0;   // v152: w = deltoides anterior (principal), w2 = porción clavicular del pectoral (secundario)
       if(v.z>J.z-0.005){
         const dx=(v.x-cD.x)/rD.x,dy=(v.y-cD.y)/rD.y,dz=(v.z-cD.z)/rD.z,e=Math.sqrt(dx*dx+dy*dy+dz*dz);
         if(e<1)w=Math.max(w,1-Math.pow(e,5));
         const px=(v.x-cP.x)/rP.x,py=(v.y-cP.y)/rP.y,pz=(v.z-cP.z)/rP.z,ep=Math.sqrt(px*px+py*py+pz*pz);
-        if(ep<1)w=Math.max(w,0.45*(1-Math.pow(ep,4)));
+        if(ep<1)w2=1-Math.pow(ep,4);
       }
       col[i*3]=baseCol[0];col[i*3+1]=baseCol[1];col[i*3+2]=baseCol[2];
-      if(w>0)weights.push(i,w);
+      if(w>0||w2>0)weights.push(i,w,w2);
     }
     colorAttr=new THREE.BufferAttribute(col,3);m.geometry.setAttribute('color',colorAttr);
   });
@@ -205,9 +206,9 @@ function pose(a){
   cd.subVectors(rp,PUL);const L=cd.length();
   cable.position.copy(PUL).addScaledVector(cd,.5);cable.scale.set(1,L,1);cable.quaternion.setFromUnitVectors(UP,cd.normalize());
   if(colorAttr){
-    const k=0.7+0.3*(a/MAX),arr=colorAttr.array;
-    for(let j=0;j<weights.length;j+=2){const i=weights[j],w=weights[j+1]*k;
-      arr[i*3]=baseCol[0]+(red[0]-baseCol[0])*w;arr[i*3+1]=baseCol[1]+(red[1]-baseCol[1])*w;arr[i*3+2]=baseCol[2]+(red[2]-baseCol[2])*w}
+    const k=0.7+0.3*(a/MAX),ks=SEC_K*(.85+.15*k),arr=colorAttr.array;   /* v152: mismo esquema que visor-ejercicios: principal rojo intenso, secundario rojo tenue */
+    for(let j=0;j<weights.length;j+=3){const i=weights[j],w=Math.min(1,weights[j+1]*k),w2=weights[j+2]*ks;
+      for(let c=0;c<3;c++){const b=baseCol[c]+(SEC[c]-baseCol[c])*w2;arr[i*3+c]=b+(red[c]-b)*w}}
     colorAttr.needsUpdate=true;
   }
 }
