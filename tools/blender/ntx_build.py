@@ -154,8 +154,8 @@ def frame(sd):
     u = V(sd * .68, .08, .73).normalized(); w = (V(0, 1, 0) - u * u.y).normalized()
     A = u.cross(w); b = -A if sd > 0 else A
     return V(sd * XP, YP, ZP), u, w, b
-TXS, TZS = -.84, .02                   # torre (centro de la pila): al costado derecho del usuario, frente hacia adelante
-TOPT = 1.0                             # torre baja (como la foto)
+TXS, TZS = -.56, -.04                  # pila integrada en el marco derecho del usuario, frente hacia adelante
+TOPT = .80
 P = 'ntx_marco'
 # ---------- base: rieles laterales, travesaño de atrás, riel central (el poste del asiento corre en él) ----------
 XR, ZF, ZBK = .56, .52, -.42
@@ -165,16 +165,18 @@ for sd in (-1, 1):
 sweep(P, FRAME, [(-XR - .1, .035, ZBK), (XR, .035, ZBK)], .035, .035, .008, ZD)
 sweep(P, FRAME, [(0, .035, ZBK), (0, .035, .30)], .04, .03, .008, XD)
 rbox(P, BLACK, (0, .036, .31), (.085, .07, .012), .003)
-sweep(P, FRAME, [(-XR, .035, ZBK), (-XR, .035, TZS - .12), (TXS - .2, .035, TZS - .12)], .035, .035, .008, YD, fil=[0, .08, 0])
 # ---------- marcos laterales en "Y" hasta una barra arriba (el cabezal de cada lado se monta en ella) ----------
 TOPY = .86
 for sd in (-1, 1):
     Pv, u, w, b = frame(sd)
     zt = (Pv + b * .19).z
     sweep(P, FRAME, [(sd * XR, .05, ZF - .06), (sd * .50, TOPY - .03, zt + .03)], .04, .03, .008, XD)                # pata del frente
-    sweep(P, FRAME, [(sd * XR, .05, ZBK + .08), (sd * .52, .74, zt - .07)], .035, .03, .008, XD)                     # pata de atrás
-    sweep(P, FRAME, [(sd * (XR - .02), .45, ZBK + .25), (sd * (XR - .03), .45, ZF - .2)], .025, .025, .006, XD)   # travesaños
-    sweep(P, FRAME, [(sd * (XR - .04), .70, -.05), (sd * (XR - .04), .70, zt)], .025, .025, .006, XD)
+    if sd > 0:
+        sweep(P, FRAME, [(sd * XR, .05, ZBK + .08), (sd * .52, .74, zt - .07)], .035, .03, .008, XD)                 # pata de atrás
+        sweep(P, FRAME, [(sd * (XR - .02), .45, ZBK + .25), (sd * (XR - .03), .45, ZF - .2)], .025, .025, .006, XD)   # travesaños
+        sweep(P, FRAME, [(sd * (XR - .04), .70, -.05), (sd * (XR - .04), .70, zt)], .025, .025, .006, XD)
+    else:                                                                       # lado de la pila: pata de atrás por detrás de la pila
+        sweep(P, FRAME, [(sd * XR, .05, ZBK + .08), (sd * .55, TOPY - .03, TZS - .25), (sd * .52, TOPY - .03, zt - .03)], .035, .03, .008, XD, fil=[0, .06, 0])
     sweep(P, FRAME, [(sd * .38, TOPY, zt), (sd * .58, TOPY, zt)], .035, .03, .008, ZD)                               # barra del cabezal
     for x in (.38, .58): rbox(P, BLACK, (sd * (x + .002 * sd), TOPY, zt), (.008, .058, .068), .002)
 # ---------- cabezal de cada lado (va en el eje del codo; el visor lo pone donde cae el codo de cada cuerpo) ----------
@@ -200,24 +202,24 @@ ZT0 = (frame(1)[0] + frame(1)[3] * .19).z
 sweep(P, FRAME, [(.50, TOPY, ZT0 - .03), (.47, TOPY + .12, -.30), (-.47, TOPY + .12, -.30), (-.50, TOPY, ZT0 - .03)], .035, .035, .008, YD, fil=.08)
 rbox(P, LIGHT, (0, TOPY + .2, -.31), (.34, .16, .006), .004)
 for x in (-.12, .12): sweep(P, FRAME, [(x, TOPY + .12, -.30), (x, TOPY + .13, -.31)], .01, .01, .003, ZD)
-# viga del marco derecho a la torre (a la altura de la barra del cabezal)
-ZTR = (frame(-1)[0] + frame(-1)[3] * .19).z
-sweep(P, FRAME, [(-.58, TOPY, ZTR), (TXS + .2, TOPY, ZTR), (TXS + .2, TOPY, TZS)], .035, .03, .008, YD, fil=.06)
-# ---------- torre baja: dos postes, varillas, zócalo, polea, guarda negra con el logo (la pila la pone el visor) ----------
+# ---------- pila integrada en el marco derecho (como la foto): entre las patas del marco, frente hacia adelante ----------
+# (la pila la pone el visor con la placa Nautilus); postes, varillas, zócalo, tapa negra arriba, guarda negra abajo con el logo
 for dx in (-1, 1):
-    sweep(P, FRAME, [(TXS + dx * .2, .03, TZS), (TXS + dx * .2, TOPT, TZS)], .035, .04, .008, ZD)
-    cyl(P, CHROME, (TXS + dx * .09, .12, TZS), (TXS + dx * .09, TOPT - .05, TZS), .012, 16)
-sweep(P, FRAME, [(TXS - .24, TOPT, TZS), (TXS + .24, TOPT, TZS)], .04, .04, .008, ZD)
-rbox(P, BLACK, (TXS, .08, TZS), (.36, .1, .24), .006)
-wheel(P, (TXS, TOPT - .07, TZS), .05, .02, XD)
-rbox(P, BLACK, (TXS, .3, TZS + .13), (.38, .5, .012), .006)                    # guarda de abajo (frente, negra)
-rbox(P, YEL, (TXS + .1, .47, TZS + .137), (.1, .05, .003), .002)               # etiqueta amarilla
-cu = bpy.data.curves.new('nitro', 'FONT'); cu.body = 'NITRO'; cu.size = .055; cu.extrude = .002; cu.align_x = 'CENTER'
+    sweep(P, FRAME, [(TXS, .03, TZS + dx * .19), (TXS, TOPT, TZS + dx * .19)], .03, .035, .007, XD)
+    cyl(P, CHROME, (TXS, .12, TZS + dx * .09), (TXS, TOPT - .03, TZS + dx * .09), .012, 16)
+rbox(P, BLACK, (TXS, TOPT + .02, TZS), (.26, .05, .44), .01)                  # tapa de arriba
+rbox(P, BLACK, (TXS, .08, TZS), (.24, .1, .36), .006)                          # zócalo
+wheel(P, (TXS, TOPT - .07, TZS), .045, .02, ZD)
+rbox(P, BLACK, (TXS, .25, TZS + .185), (.24, .36, .012), .006)                 # guarda de abajo (frente)
+rbox(P, BLACK, (TXS, .25, TZS - .185), (.24, .36, .012), .006)                 # guarda de abajo (atrás)
+rbox(P, YEL, (TXS + .06, .39, TZS + .192), (.07, .04, .003), .002)               # etiqueta amarilla
+cu = bpy.data.curves.new('nitro', 'FONT'); cu.body = 'NITRO'; cu.size = .04; cu.extrude = .002; cu.align_x = 'CENTER'
 lo = bpy.data.objects.new('nitro', cu); bpy.context.scene.collection.objects.link(lo); cu.materials.append(FRAME); lo['part'] = P
-lo.matrix_world = C @ Matrix(((1, 0, 0, TXS), (0, 1, 0, .2), (0, 0, 1, TZS + .139), (0, 0, 0, 1)))
-cyl(P, BLACK, (TXS, TOPT - .03, TZS), (-.58, TOPY + .03, ZTR), .0045, 8)        # cable de arriba (de la polea de la torre al marco)
-# cables: bajan atrás de cada cabezal al pie de su marco y van por el piso a la torre
-for sd in (-1, 1):
+lo.matrix_world = C @ Matrix(((1, 0, 0, TXS - .02), (0, 1, 0, .17), (0, 0, 1, TZS + .192), (0, 0, 0, 1)))
+CBR = frame(-1)[0] + frame(-1)[3] * .19
+cyl(P, BLACK, (CBR.x, TOPY - .03, CBR.z - .05), (TXS, TOPT + .03, TZS), .0045, 8)   # cable de la leva derecha a la pila
+# cable de la leva izquierda: baja atrás de su cabezal al pie del marco y va por el piso a la pila
+for sd in (1,):
     Pv, u, w, b = frame(sd); cb = Pv + b * .19
     cyl(P, BLACK, (cb.x, TOPY - .03, cb.z - .05), (cb.x, .12, cb.z - .05), .0045, 8)
     wheel(P, (cb.x, .1, cb.z - .01), .04, .02, XD)

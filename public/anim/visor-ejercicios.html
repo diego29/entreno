@@ -3185,7 +3185,7 @@ TKO.gf=0;TKO.gp=0;
    que el codo llegue a su eje... (v145: el brazo va siempre igual —afuera, un poco arriba y al frente— y el cabezal de cada lado
    se pone en el codo de cada cuerpo); el cuerpo se recorre (la máquina real sube y adelanta el asiento); asiento, poste y respaldo
    siguen al cuerpo. Palancas telescópicas (brazo + mango) para el largo del antebrazo. Pila con la placa Nautilus (nau.glb). */
-const NCB={P:V(0,1.10,.25),XP:.36,TX:-.40,TZ:-.62,n:14,pit:.03,y0:.15,sel:9,rx:-8,seat:.5,off:V(),g:null};
+const NCB={P:V(0,1.10,.25),XP:.36,TX:-.56,TZ:-.04,n:12,pit:.03,y0:.15,sel:7,top:.80,rx:-8,seat:.5,off:V(),g:null};
 EQ.ncb=new THREE.Group();scene.add(EQ.ncb);
 let NCG=null;loadGLB('ncb.glb',P=>{NCG=P;if(C&&ex&&ex.place===placeNCB)placeEquipStatic()});
 // brazo (en el marco del cuerpo): afuera, un poco arriba y al frente, igual que los ejes de la máquina (fijos); el cabezal de
@@ -3214,9 +3214,9 @@ function ncbAfter(p,gw){if(!NCB.g)return;if(NCB.sy===null){try{ncbSeat()}catch(e
   NCB.L.forEach(L=>{const u=ncbU(L.sd).applyQuaternion(q),w=ncbW(ncbU(L.sd)).applyQuaternion(q),A=u.clone().cross(w).normalize(),Pv=V(L.px,NCB.P.y,NCB.P.z),
     c=gw(L.s),f=c.clone().sub(Pv);f.addScaledVector(A,-f.dot(A)).normalize();const Y=A.clone().cross(f);
     M4.makeBasis(f,Y,A);L.br.position.copy(Pv);L.br.quaternion.setFromRotationMatrix(M4);L.mg.position.copy(c).addScaledVector(A,-c.clone().sub(Pv).dot(A));L.mg.quaternion.copy(L.br.quaternion)});
-  if(!NCB.tapa&&NAG){NCB.pl=[...Array(NCB.n)].map(()=>{const o=NCB.cl('nau_placa',NAG);o.rotation.y=Math.PI;return o});NCB.tapa=NCB.cl('nau_tapa',NAG);NCB.tapa.rotation.y=Math.PI}   // placa Nautilus (nau.glb)
-  if(!NCB.tapa)return;const up=.2*p;NCB.pl.forEach((o,i)=>o.position.set(NCB.TX,NCB.y0+i*NCB.pit+(i>=NCB.sel?up:0),NCB.TZ));
-  const ty=NCB.y0+(NCB.n-1)*NCB.pit+.013+up;NCB.tapa.position.set(NCB.TX,ty,NCB.TZ);between(NCB.cab,V(NCB.TX,ty+.1,NCB.TZ),V(NCB.TX,1.43,NCB.TZ))}
+  if(!NCB.tapa&&NAG){NCB.pl=[...Array(NCB.n)].map(()=>{const o=NCB.cl('nau_placa',NAG);o.rotation.y=Math.PI/2;return o});NCB.tapa=NCB.cl('nau_tapa',NAG);NCB.tapa.rotation.y=Math.PI/2}   // placa Nautilus (nau.glb)
+  if(!NCB.tapa)return;const up=.16*p;NCB.pl.forEach((o,i)=>o.position.set(NCB.TX,NCB.y0+i*NCB.pit+(i>=NCB.sel?up:0),NCB.TZ));
+  const ty=NCB.y0+(NCB.n-1)*NCB.pit+.013+up;NCB.tapa.position.set(NCB.TX,ty,NCB.TZ);between(NCB.cab,V(NCB.TX,ty+.1,NCB.TZ),V(NCB.TX,NCB.top-.07,NCB.TZ))}
 EX['curl-biceps-nautilus']={nombre:'Curl de bíceps en máquina Nautilus Nitro',grupo:'Brazo',equip:'ncb',show:['ncb'],musc:{biceps:1,braquiorradial:.4},
   body:{rx:NCB.rx,seat:NCB.seat,anchor:()=>({local:C.rest.Hips.p.clone(),world:V(0,NCB.seat+.004+(C.rest.Hips.p.y-C.met.seatY)*Math.cos(NCB.rx*D2R),0).add(NCB.off)})},
   leg:sd=>({ankle:V(sd*.22,0,.46),pole:V(sd*.15,.6,1),fwd:V(sd*.12,0,1)}),arm:CURL_ARM('sup',V(1,0,0)),clear:.02,
@@ -3265,8 +3265,8 @@ EX['extension-triceps-hammer']={nombre:'Extensión de tríceps en máquina Hamme
 /* ===================== v153 · EXTENSIÓN DE TRÍCEPS Nautilus Nitro en Blender (ntx.glb) =====================
    Según las fotos de Diego (Nitro blanca): el mismo marco del curl Nitro (ncb) con los brazos ARRIBA sobre los cojines de codo,
    a la altura de los hombros; cada palanca, independiente, gira en el eje de su codo. Al empezar el antebrazo está doblado junto
-   a la cabeza (~125°) y se extiende hacia afuera y al frente (~15°); la palma empuja el puño. Pila baja al costado derecho, al frente. */
-const NTX={P:V(0,1.10,.25),TX:-.84,TZ:.02,n:14,pit:.03,y0:.15,sel:9,rx:-8,seat:.5,top:1.0,off:V(),g:null};
+   a la cabeza (~125°) y se extiende hacia afuera y al frente (~15°); la palma empuja el puño. Pila integrada en el marco derecho (v154). */
+const NTX={P:V(0,1.10,.25),TX:-.56,TZ:-.04,n:12,pit:.03,y0:.15,sel:7,rx:-8,seat:.5,top:.80,off:V(),g:null};
 EQ.ntx=new THREE.Group();scene.add(EQ.ntx);
 let NTG=null;loadGLB('ntx.glb',P=>{NTG=P;if(C&&ex&&ex.place===placeNTX)placeEquipStatic()});
 function ntxHand(s,sd,p){const S=C.rest[s+'Arm'].p,u=ncbU(sd),w=ncbW(u),E=S.clone().addScaledVector(u,C.L.arm*.99),ph=(125-106*p)*D2R,
@@ -3288,8 +3288,8 @@ function ntxAfter(p,gw){if(!NTX.g)return;if(NTX.sy===null){try{ntxSeat()}catch(e
   NTX.L.forEach(L=>{const u=ncbU(L.sd).applyQuaternion(q),w=ncbW(ncbU(L.sd)).applyQuaternion(q),A=u.clone().cross(w).normalize(),Pv=V(L.px,NTX.P.y,NTX.P.z),
     c=gw(L.s),f=c.clone().sub(Pv);f.addScaledVector(A,-f.dot(A)).normalize();const Y=A.clone().cross(f);
     M4.makeBasis(f,Y,A);L.br.position.copy(Pv);L.br.quaternion.setFromRotationMatrix(M4);L.mg.position.copy(c).addScaledVector(A,-c.clone().sub(Pv).dot(A));L.mg.quaternion.copy(L.br.quaternion)});
-  if(!NTX.tapa&&NAG){NTX.pl=[...Array(NTX.n)].map(()=>{const o=NTX.cl('nau_placa',NAG);o.rotation.y=Math.PI;return o});NTX.tapa=NTX.cl('nau_tapa',NAG);NTX.tapa.rotation.y=Math.PI}
-  if(!NTX.tapa)return;const up=.2*p;NTX.pl.forEach((o,i)=>o.position.set(NTX.TX,NTX.y0+i*NTX.pit+(i>=NTX.sel?up:0),NTX.TZ));
+  if(!NTX.tapa&&NAG){NTX.pl=[...Array(NTX.n)].map(()=>{const o=NTX.cl('nau_placa',NAG);o.rotation.y=Math.PI/2;return o});NTX.tapa=NTX.cl('nau_tapa',NAG);NTX.tapa.rotation.y=Math.PI/2}
+  if(!NTX.tapa)return;const up=.16*p;NTX.pl.forEach((o,i)=>o.position.set(NTX.TX,NTX.y0+i*NTX.pit+(i>=NTX.sel?up:0),NTX.TZ));
   const ty=NTX.y0+(NTX.n-1)*NTX.pit+.013+up;NTX.tapa.position.set(NTX.TX,ty,NTX.TZ);between(NTX.cab,V(NTX.TX,ty+.1,NTX.TZ),V(NTX.TX,NTX.top-.07,NTX.TZ))}
 EX['extension-triceps-nautilus']={nombre:'Extensión de tríceps en máquina Nautilus Nitro',grupo:'Brazo',equip:'ntx',show:['ntx'],musc:{triceps:1},
   body:{rx:NTX.rx,seat:NTX.seat,anchor:()=>({local:C.rest.Hips.p.clone(),world:V(0,NTX.seat+.004+(C.rest.Hips.p.y-C.met.seatY)*Math.cos(NTX.rx*D2R),0).add(NTX.off)})},
