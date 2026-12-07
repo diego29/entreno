@@ -1581,7 +1581,10 @@ function swipeBack(){}
 const PKEY="mi-entreno-pausa";
 function saveP(){try{if(P&&CID)localStorage.setItem(PKEY,JSON.stringify({cid:CID,P:{...P,ex:P.ex.map(e=>({...e,img:""}))}}));else localStorage.removeItem(PKEY)}catch(e){}}
 function restoreP(){try{const x=JSON.parse(localStorage.getItem(PKEY)||"null");if(!x||x.cid!==CID||!x.P||P)return;
-  P=x.P;P.ex.forEach(e=>{e.img=e.noImg?"":resolveImg(e.imgRef)||libImg(e.name)});P.paused=true;$("#player").hidden=true}catch(e){}}
+  P=x.P;P.ex.forEach(e=>{e.img=e.noImg?"":resolveImg(e.imgRef)||libImg(e.name)});$("#player").hidden=true;
+  /* v149: si cerraste la app con la rutina activa, al volver se abre sola donde ibas. Solo se queda en "pausada" si tú la pausaste. */
+  if(!P.paused)REOPEN=true}catch(e){}}
+let REOPEN=false;
 function pauseWorkout(){if(!P)return;P.paused=true;setTimeout(nativeRest,0);clearInterval(tick);clearInterval(alarmTimer);try{navigator.vibrate?.(0)}catch(e){}releaseAwake();
   $("#player").hidden=true;document.body.style.overflow="";saveP();render();toast("Rutina pausada. Reanúdala cuando quieras.")}
 function resumeWorkout(){if(!P)return;P.paused=false;unlockAudio();saveP();reopen()}
@@ -1771,7 +1774,8 @@ function checkPing(){const pg=CLIENT?.ping;if(!pg?.id||pg.id===pingSeen()||$("#p
   $("#ping-ok").onclick=()=>{try{localStorage.setItem("reps-ping-seen",pg.id)}catch(e){}el.remove();if(P){P.ack=pg.id;pushLive();saveP()}}}
 function apply(){if(!CLIENT)return;if(window.__waitClient){window.__waitClient=false;clearTimeout(window.__waitT);document.querySelector(".tabs").hidden=false}setTimeout(checkPing,300);
   ME.full=CLIENT.name||"";ME.name=(CLIENT.name||"").split(" ")[0];ME.goal=CLIENT.goal||"";ME.note=CLIENT.note||"";
-  WEEK=mapRoutine(effRoutineC(CLIENT));rebuildUnits();syncP();if(!pOpen())render();warm3D()}
+  WEEK=mapRoutine(effRoutineC(CLIENT));rebuildUnits();syncP();if(!pOpen())render();warm3D();
+  if(REOPEN){REOPEN=false;setTimeout(()=>{if(P&&!P.paused&&!pOpen()){unlockAudio();reopen()}},60)}}
 /* ===== v94: el entrenador también entra a Reps (Mi entreno) y desde aquí abre su panel (pestaña Coach).
    En la app de Android, Google no deja iniciar sesión dentro de la app: se abre Chrome en /entrar/ y regresa con el token. */
 const COACH_BTN=`<button class="btn ghost" id="coach-go" style="align-self:center;color:var(--muted)">Soy entrenador</button>`;
@@ -1840,6 +1844,7 @@ function coachFrame(){let f=$("#coachf");if(f)return f;f=document.createElement(
   f.src="../entrenador/?embed=1";document.body.appendChild(f);return f}
 function coachGo(o){const f=coachFrame();CF=o.cf||o.tab;render();
   const go=()=>{const w=f.contentWindow;if(w&&w.__embedGo){try{w.__embedGo(o)}catch(e){}return}setTimeout(go,120)};go()}
+window.__coachResume=()=>{if(!pOpen())coachGo({tab:"vivo",resume:true,cf:"vivo"})};   // v149: el panel tenía una rutina abierta al cerrar la app
 window.__coachBack=()=>{if(!CF)return;CF=null;render()};
 window.__coachFull=f=>document.documentElement.classList.toggle("cfull",!!f&&!!CF);
 window.__coachTheme=()=>{try{$("#coachf")?.contentWindow?.__embedTheme?.()}catch(e){}};

@@ -854,7 +854,7 @@ let started=false;
 function startData(){setTimeout(()=>FB?.push?.refresh?.("trainer"),4000);
   if(started)return;started=true;document.querySelector(".tabs").hidden=false;
   const db=FB.db;S.db=db;ASSETS=FB.assets||null;render();
-  const sub=(name,key)=>db.collection(name).onSnapshot(snap=>{S[key]={};snap.docs.forEach(d=>{const v=d.data()||{};if(name==="clients"&&v.solo)return;S[key][d.id]={id:d.id,...structuredClone(v)}});if(name==="clients"){S.ready=true;migrateKg();syncActiveSessions();syncCodes()}S.loaded[name]=true;render();if(name==="library")setTimeout(autoLib147,0);if(name==="sessions"||name==="clients")setTimeout(autoClose,1500);if(name==="sessions")setTimeout(dropFinished,0)},err=>toast("Error al leer "+name+": "+err.code));
+  const sub=(name,key)=>db.collection(name).onSnapshot(snap=>{S[key]={};snap.docs.forEach(d=>{const v=d.data()||{};if(name==="clients"&&v.solo)return;S[key][d.id]={id:d.id,...structuredClone(v)}});if(name==="clients"){S.ready=true;migrateKg();syncActiveSessions();syncCodes()}S.loaded[name]=true;render();if(name==="library")setTimeout(autoLib147,0);if(name==="clients")setTimeout(autoResume,300);if(name==="sessions"||name==="clients")setTimeout(autoClose,1500);if(name==="sessions")setTimeout(dropFinished,0)},err=>toast("Error al leer "+name+": "+err.code));
   sub("media","media");sub("clients","clients");sub("library","library");sub("templates","templates");sub("sessions","sessions");sub("logs","logs");sub("privnotes","priv");
   db.doc("meta/profile").onSnapshot(p=>{S.profile=p||{};render()});
   setTimeout(()=>FB.push?.refresh("trainer"),3000);
@@ -932,6 +932,7 @@ const DUMB_S='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke
 window.__embedGo=o=>{if(o.tab)S.tab=o.tab;S.clientId=o.clientId||null;if(o.clientId)S.day=todayKey();window.scrollTo(0,0);EMB_HOLD=!!(o.newClient||o.settings);render();
   if(o.newClient)clientSheet();else if(o.settings)settingsSheet();
   /* v148: Reps abre aquí el entreno propio del coach (start) o lo retoma (show) */
+  if(o.resume){EMB_SELF=true;showPlayer();return}
   if(o.start||o.show){const id=o.start?.id||o.show;let n=0;EMB_SELF=true;const go=()=>{const c=S.clients[id];if(!c){if(n++<80)return setTimeout(go,250);EMB_SELF=false;try{parent.__coachBack?.()}catch(e){}return}
     if(W[id])return showPlayer(id);if(LIVE[id])return joinLive(id);if(o.start){S.day=o.start.day||todayKey();startWorkout(c)}};go()}};
 let EMB_SELF=false;
@@ -2605,9 +2606,13 @@ function addLiveSheet(){const tk=todayKey();const list=Object.values(S.clients).
 }
 function showPlayer(id){
   if(id&&W[id])CUR=id;if(!CUR||!W[CUR])CUR=sessions()[0]?.clientId||null;if(!CUR)return;
-  W[CUR].ready=false;OPEN=true;$("#player").hidden=false;document.body.style.overflow="hidden";lockScreen();drawPlayer();render();
+  W[CUR].ready=false;OPEN=true;try{localStorage.setItem(OPEN_KEY,"1")}catch(e){}$("#player").hidden=false;document.body.style.overflow="hidden";lockScreen();drawPlayer();render();
 }
-function hidePlayer(){OPEN=false;DKO=null;$("#player").hidden=true;document.body.style.overflow="";unlockScreen();render();
+/* v149: la rutina en curso se queda abierta aunque cierres la app: si estaba abierta al salir, al volver se abre sola (si la minimizaste, no) */
+const OPEN_KEY="rutina-abierta";let RESUMED=false;
+function autoResume(){if(RESUMED)return;RESUMED=true;let on=false;try{on=localStorage.getItem(OPEN_KEY)==="1"}catch(e){}
+  if(!on||OPEN||!sessions().length)return;if(EMBED){try{parent.__coachResume?.()}catch(e){}}else showPlayer()}
+function hidePlayer(){try{localStorage.removeItem(OPEN_KEY)}catch(e){}OPEN=false;DKO=null;$("#player").hidden=true;document.body.style.overflow="";unlockScreen();render();
   if(EMBED&&EMB_SELF){EMB_SELF=false;try{parent.__coachBack?.()}catch(e){}}}   // v148: al minimizar o terminar tu propio entreno, regresas a tu Hoy en Reps
 function endSession(id){delete W[id];delete lastPushed[id];persistLocal();if(S.db)S.db.doc("live/"+id).delete().catch(()=>{});const rest=sessions();if(rest.length&&OPEN){CUR=rest[0].clientId;W[CUR].ready=false;drawPlayer();render()}else{CUR=null;hidePlayer()}}
 
