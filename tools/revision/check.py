@@ -20,7 +20,7 @@ def route(r):
     if 'visor-ejercicios.html' in u:
         h=open(ROOT+'/anim/visor-ejercicios.html').read()
         h=h.replace('pose(progress(t))','pose(window.__P!=null?window.__P:progress(t))',1)
-        h=h.replace('let PFG=null;','window.__PRF=PRF;let PFG=null;',1).replace('let TKG=null;','window.__TKO=TKO;let TKG=null;',1)
+        h=h.replace('let PFG=null;','window.__PRF=PRF;let PFG=null;',1).replace('let TKG=null;','window.__TKO=TKO;let TKG=null;',1).replace('let NCG=null;','window.__NCB=NCB;let NCG=null;',1)
         a='let t=0,last=null,run=!reduce,speed=1;';h=h.replace(a,a+'window.__G=()=>({C,EQ,THREE,G,ex});',1)
         return r.fulfill(status=200,content_type='text/html',body=h)
     if '127.0.0.1' in u:return r.continue_()

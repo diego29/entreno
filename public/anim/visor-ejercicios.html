@@ -3211,11 +3211,54 @@ function tkoAfter(p,gw){if(!TKO.g)return;if(TKO.sy===null&&TKO.as){try{tkoSeat()
   TKO.br.rotation.set(a,0,0);TKO.mg.position.copy(q);TKO.mg.rotation.set(a,0,0);
   if(!LFP)return;const S=lfStack(TKO.g,'lf',{x:TKO.TX,z:TKO.TZ,rot:Math.PI/2,max:TKO.max,base:.12,park:TKO.H-.17});tkoTint(S);
   const r=lfSet(S,.16*p);S.mc.forEach((c,k)=>c.visible=k<S.m);if(r)between(TKO.cab,V(TKO.TX,r,TKO.TZ),V(TKO.TX,TKO.H-.09,TKO.TZ))}
-TKO.gf=.035;TKO.gp=.018;
+TKO.gf=0;TKO.gp=0;
 {const E=EX['curl-predicador-maquina'];
  EX['curl-predicador-tko']={...E,nombre:'Curl de bíceps predicador en máquina TKO',equip:'tko',show:['tko'],
   body:{rx:TKO.rx,seat:TKO.seat,anchor:()=>({local:C.rest.Hips.p.clone(),world:V(0,TKO.seat+.004+(C.rest.Hips.p.y-C.met.seatY)*Math.cos(TKO.rx*D2R),0).add(TKO.off)})},
   hand:prfHand,place:placeTKO,after:tkoAfter,cam:{t:V(0,.85,.35),yaw:-.85,pitch:.25,dist:3.6}}}
+/* ===================== v145 · CURL DE BÍCEPS Nautilus Nitro en Blender (ncb.glb) =====================
+   Según las fotos y el video de Diego: sentado con la espalda en el respaldo alto, los codos ARRIBA a los lados sobre los cojines
+   de codo (a la altura de los hombros, un poco al frente) y cada palanca, independiente, gira en el eje de su codo: el antebrazo
+   sube de afuera hacia la cabeza, palma hacia arriba. Los ejes están fijos (±XP): el brazo de cada cuerpo se abre lo justo para
+   que el codo llegue a su eje... (v145: el brazo va siempre igual —afuera, un poco arriba y al frente— y el cabezal de cada lado
+   se pone en el codo de cada cuerpo); el cuerpo se recorre (la máquina real sube y adelanta el asiento); asiento, poste y respaldo
+   siguen al cuerpo. Palancas telescópicas (brazo + mango) para el largo del antebrazo. Pila con la placa Nautilus (nau.glb). */
+const NCB={P:V(0,1.10,.25),XP:.36,TX:-.40,TZ:-.62,n:14,pit:.03,y0:.15,sel:9,rx:-8,seat:.5,off:V(),g:null};
+EQ.ncb=new THREE.Group();scene.add(EQ.ncb);
+let NCG=null;loadGLB('ncb.glb',P=>{NCG=P;if(C&&ex&&ex.place===placeNCB)placeEquipStatic()});
+// brazo (en el marco del cuerpo): afuera, un poco arriba y al frente, igual que los ejes de la máquina (fijos); el cabezal de
+// cada lado se pone donde cae el codo de cada cuerpo
+const ncbU=sd=>V(sd*.68,.08,.73).normalize();
+const ncbW=u=>V(0,1,0).addScaledVector(u,-u.y).normalize();
+function ncbHand(s,sd,p){const S=C.rest[s+'Arm'].p,u=ncbU(sd),w=ncbW(u),E=S.clone().addScaledVector(u,C.L.arm*.99),ph=(20+110*p)*D2R,
+  f=u.clone().multiplyScalar(Math.cos(ph)).addScaledVector(w,Math.sin(ph));ex.arm.pole=()=>E.clone().sub(S);
+  CURL.palm[sd]=w.clone().multiplyScalar(Math.cos(ph)).addScaledVector(u,-Math.sin(ph));return E.clone().addScaledVector(f,C.L.fore*.97)}
+function ncbElbows(){torsoPre(0);const r=[['Right',-1],['Left',1]].map(([s,sd])=>G.localToWorld(TORSO.dyn[s].p.clone().addScaledVector(ncbU(sd),C.L.arm*.99)));torsoPost();return r}
+function placeNCB(){if(NCB.g){EQ.ncb.remove(NCB.g);NCB.g=null}
+  NCB.off.set(0,0,0);placeBody();const [a,b]=ncbElbows(),m=a.add(b).multiplyScalar(.5);NCB.off.set(0,NCB.P.y-m.y,NCB.P.z-m.z);placeBody();   // codos en los ejes
+  if(!NCG)return;const g=NCB.g=new THREE.Group();EQ.ncb.add(g);const cl=(n,P=NCG)=>{const o=P[n].clone();o.position.set(0,0,0);o.quaternion.identity();o.scale.set(1,1,1);g.add(o);return o};
+  cl('ncb_marco');NCB.as=cl('ncb_asiento');NCB.po=cl('ncb_poste');NCB.rs=cl('ncb_respaldo');NCB.sy=null;
+  const R=C.rest;NCB.rs.position.copy(G.localToWorld(V(0,(R.Hips.p.y+R.RightArm.p.y)/2+.04,C.met.backZ)));NCB.rs.quaternion.copy(G.quaternion);
+  const E2=ncbElbows();NCB.L=SIDES.map(([s,sd],i)=>{const k=sd>0?'i':'d',cb=cl('ncb_cabezal_'+k),px=E2[i].x;cb.position.set(px,NCB.P.y,NCB.P.z);
+    return{s,sd,px,br:cl('ncb_brazo_'+k),mg:cl('ncb_mango_'+k)}});
+  NCB.pl=[];NCB.tapa=null;NCB.cl=cl;
+  NCB.cab=mk(CY(.0045,1,8),M.dark,g)}
+// asiento a la altura real de los glúteos y bajo la cadera (se recorre con el cuerpo); el poste baja al riel del piso
+function ncbSeat(){let gy=9;const v=V(),H=C.bones.Hips.getWorldPosition(V());C.root.updateMatrixWorld(true);C.root.traverse(s=>{if(!s.isSkinnedMesh)return;const P=s.geometry.attributes.position;
+  for(let i=0;i<P.count;i+=2){v.fromBufferAttribute(P,i);s.boneTransform(i,v);v.applyMatrix4(s.matrixWorld);if(Math.abs(v.x)<.17&&v.z>H.z-.2&&v.z<H.z+.13&&v.y<gy)gy=v.y}});
+  if(gy>8)gy=NCB.seat;const z=H.z-.02;NCB.as.position.set(0,gy+.0045,z);NCB.po.position.set(0,gy+.0045-.12,z);NCB.po.scale.y=Math.max(.2,(gy-.12-.03)/1.0);NCB.sy=gy}
+function ncbAfter(p,gw){if(!NCB.g)return;if(NCB.sy===null){try{ncbSeat()}catch(e){NCB.sy=0}}
+  const q=G.quaternion,M4=new THREE.Matrix4();
+  NCB.L.forEach(L=>{const u=ncbU(L.sd).applyQuaternion(q),w=ncbW(ncbU(L.sd)).applyQuaternion(q),A=u.clone().cross(w).normalize(),Pv=V(L.px,NCB.P.y,NCB.P.z),
+    c=gw(L.s),f=c.clone().sub(Pv);f.addScaledVector(A,-f.dot(A)).normalize();const Y=A.clone().cross(f);
+    M4.makeBasis(f,Y,A);L.br.position.copy(Pv);L.br.quaternion.setFromRotationMatrix(M4);L.mg.position.copy(c).addScaledVector(A,-c.clone().sub(Pv).dot(A));L.mg.quaternion.copy(L.br.quaternion)});
+  if(!NCB.tapa&&NAG){NCB.pl=[...Array(NCB.n)].map(()=>{const o=NCB.cl('nau_placa',NAG);o.rotation.y=Math.PI;return o});NCB.tapa=NCB.cl('nau_tapa',NAG);NCB.tapa.rotation.y=Math.PI}   // placa Nautilus (nau.glb)
+  if(!NCB.tapa)return;const up=.2*p;NCB.pl.forEach((o,i)=>o.position.set(NCB.TX,NCB.y0+i*NCB.pit+(i>=NCB.sel?up:0),NCB.TZ));
+  const ty=NCB.y0+(NCB.n-1)*NCB.pit+.013+up;NCB.tapa.position.set(NCB.TX,ty,NCB.TZ);between(NCB.cab,V(NCB.TX,ty+.1,NCB.TZ),V(NCB.TX,1.43,NCB.TZ))}
+EX['curl-biceps-nautilus']={nombre:'Curl de bíceps en máquina Nautilus Nitro',grupo:'Brazo',equip:'ncb',show:['ncb'],musc:{biceps:1,braquiorradial:.4},
+  body:{rx:NCB.rx,seat:NCB.seat,anchor:()=>({local:C.rest.Hips.p.clone(),world:V(0,NCB.seat+.004+(C.rest.Hips.p.y-C.met.seatY)*Math.cos(NCB.rx*D2R),0).add(NCB.off)})},
+  leg:sd=>({ankle:V(sd*.22,0,.46),pole:V(sd*.15,.6,1),fwd:V(sd*.12,0,1)}),arm:CURL_ARM('sup',V(1,0,0)),clear:.02,
+  hand:ncbHand,place:placeNCB,after:ncbAfter,cam:{t:V(0,1.0,.1),yaw:-.55,pitch:.15,dist:3.9}};
 // estaciones de jalón y remo de la jaula: el bloque de dos pilas se cambia por dos pilas Life Fitness espalda con espalda,
 // con un marco arriba que sostiene las vigas del jalón, del remo y la unión con el crossover. La pila que sube es la que ve el usuario.
 const MTLF={k:'r'};

@@ -44,6 +44,7 @@ PAT_DEF={'face-pull-polea':'hombro_post','elevacion-lateral-mancuernas':'hombro_
   **{k:'jalon_v' for k in ('jalon-pecho-w-ancha','jalon-pecho-w-media','jalon-pecho-w-cerrada','jalon-pecho-cerrado-neutro','jalon-pecho-cerrado-prono','jalon-pecho-doble-d')},
   'remo-t-cerrado':'remo','jalon-nautilus-dos':'jalon_v',
   'curl-predicador-tko':'flex_codo',   # v144: predicador TKO Achieve
+  'curl-biceps-nautilus':'flex_codo',  # v145: curl Nautilus Nitro (codos arriba)
   # v133: remo sentado en la estación del crossover con todos los agarres
   **{k:'remo' for k in ('remo-polea-barra','remo-polea-w-ancha','remo-polea-w-media','remo-polea-w-cerrada','remo-polea-cerrado-neutro','remo-polea-cerrado-prono','remo-polea-doble-d','remo-polea-soga')},
   **{k:'ext_codo' for k in ('extension-triceps-polea-neutro','extension-triceps-polea-prono','extension-triceps-polea-doble-d')}}
@@ -63,7 +64,7 @@ VAR={'press-pecho-maquina':'Máquina Life Fitness','press-pecho-nautilus':'Nauti
   'extension-cuadriceps':'Máquina','aductores-maquina':'Aductores','abductores-maquina':'Abductores','pantorrilla-de-pie':'De pie','pantorrilla-sentado':'Sentado',
   'pantorrilla-prensa':'En prensa','curl-femoral-acostado':'Acostado','curl-femoral-sentado':'Sentado','peso-muerto-mancuernas':'Mancuernas','peso-muerto-barra':'Barra',
   'hip-thrust':'Con barra','bulgara-mancuernas':'Búlgara','prensa-una-pierna':'Prensa a una pierna','curl-biceps-barra-z':'Barra Z','curl-martillo-alterno':'Martillo alternado',
-  'curl-martillo':'Martillo','curl-predicador-maquina':'Predicador Life Fitness','curl-predicador-tko':'Predicador TKO','curl-martillo-polea-soga':'Martillo en polea','curl-martillo-scott-invertido':'Martillo en Scott',
+  'curl-martillo':'Martillo','curl-predicador-maquina':'Predicador Life Fitness','curl-predicador-tko':'Predicador TKO','curl-biceps-nautilus':'Nautilus Nitro','curl-martillo-polea-soga':'Martillo en polea','curl-martillo-scott-invertido':'Martillo en Scott',
   'plancha':'Plancha','plancha-lateral-derecha':'Lateral derecha','plancha-lateral-izquierda':'Lateral izquierda','elevacion-piernas-acostado':'Acostado',
   'elevacion-piernas-maquina':'Silla de capitán','elevacion-piernas-colgado':'Colgado','ab-coaster':'Ab Coaster'}
 PATS=json.dumps(re.findall(r'\["([a-z_]+)","([^"]+)","([^"]+)"\]',t[t.index('const PATTERNS=['):t.index('];',t.index('const PATTERNS=['))]))
