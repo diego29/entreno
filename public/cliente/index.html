@@ -1183,8 +1183,13 @@ function bindSlider(){
   kn.addEventListener("pointerup",up);kn.addEventListener("pointercancel",up);
   kn.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();stopAlarm()}});
 }
+/* v148: tu propia rutina como coach se hace en el panel de Reps Coach (mismas opciones que con un cliente: editar la rutina en curso,
+   cambiar/agregar ejercicios, notas, detalle de la progresión…) */
+const selfMode=()=>COACH&&!!CLIENT?.self;
+function selfGo(k){closeSheet();if(liveFresh(LIVE))return coachGo({tab:"vivo",show:CID,cf:"vivo"});coachGo({tab:"vivo",start:{id:CID,day:k},cf:"vivo"})}
 function start(k){
   if(P){resumeWorkout();return}
+  if(selfMode())return selfGo(k);
   if(liveFresh(LIVE)){closeSheet();toast(ME.trainer+" ya inició tu entreno: te sincronizo");return joinLive()}
   closeSheet();unlockAudio();keepAwake();const d=WEEK[k];const ex=structuredClone(d.ex);
   P={srcSig:exSig(d.ex),sskip:{},k,title:d.title,ex,plates:{},bars:{},plan:buildPlan(ex),i:0,res:ex.map(e=>Array(e.sets).fill(null)),phase:"energy",energyStart:"",energyEnd:"",cardio:{machine:d.cardio?.machine||"",min:"",km:""},cardioPlan:d.cardio||null,notes:"",startedAt:Date.now(),startedBy:"cliente",restEnd:0,restTotal:0};
@@ -1505,6 +1510,7 @@ function onLive(d){
     if(d.updatedBy!==DEV&&(d.rev||0)>=(P.rev||0)&&liveSig(d)!==lastSig)adopt(d);
     else if(!pOpen())render();
     return}
+  if(selfMode()){render();return}   // v148: tu entreno de coach vive en el panel; aquí solo se muestra "Continuar"
   if(AUTOJOIN&&liveFresh(d)){AUTOJOIN=false;return joinLive()}
   if(liveFresh(d)&&!first&&d.updatedBy!==DEV&&(!had||had.startedAt!==d.startedAt)){
     try{navigator.vibrate?.([300,120,300])}catch(e){}toast(`${ME.trainer} inició tu entreno. Toca Sincronizar.`)}
@@ -1520,6 +1526,7 @@ function exitWorkout(){const wasLinked=linked()||P?.synced;closePlayer();if(wasL
 function liveBannerHTML(){
   if(P&&P.paused&&$("#player").hidden)return S.tab==="hoy"&&!S.progEx?"":pausedHTML(false);
   if(P&&$("#player").hidden)return `<div class="livebar"><span class="pulse"></span><div class="grow"><b>Entreno en curso</b><br><span class="muted">${esc(P.title)}${P.phase==="rest"?" · descansando":""}</span></div><button class="lb-go" id="live-cont">Continuar</button></div>`;
+  if(!P&&selfMode()&&liveFresh(LIVE))return `<div class="livebar"><span class="pulse"></span><div class="grow"><b>Tu entreno en curso</b><br><span class="muted">${esc(LIVE.title||"Rutina")}${LIVE.phase==="rest"?" · descansando":""}</span></div><button class="lb-go" id="self-cont">Continuar</button></div>`;
   if(!P&&liveFresh(LIVE)&&LIVE.startedAt!==dismissed)return `<div class="livebar"><span class="pulse"></span><div class="grow"><b>${esc(LIVE.startedBy==="cliente"?"Tienes un entreno abierto":ME.trainer+" inició tu entreno")}</b><br><span class="muted">${esc(LIVE.title||"Rutina")} · los dos verán y podrán registrar todo</span></div>
     <button class="lb-go" id="live-join">Sincronizar</button><button class="lb-x" id="live-no" aria-label="Ahora no">${ICON.close}</button></div>`;
   return ""}
@@ -1609,6 +1616,7 @@ document.addEventListener("click",e=>{
   if(t.dataset.tab){if(COACH&&t.dataset.tab==="vivo"){S.tab="vivo";coachGo({tab:"vivo"});return}CF=null;S.tab=t.dataset.tab;S.progEx=null;window.scrollTo(0,0);render();return}
   if(t.dataset.start)return start(t.dataset.start);
   if(t.id==="live-join")return joinLive();
+  if(t.id==="self-cont")return selfGo();
   if(t.id==="notif-on")return notifOn(t);
   if(t.id==="notif-test")return notifDiag(CID,{to:"client",cid:CID});
   if(t.id==="notif-x"){notifHide=true;try{localStorage.setItem("mi-entreno-notif-hide","1")}catch(x){}render();return}
@@ -1858,7 +1866,7 @@ function viewClientsC(){const list=Object.values(CL).map(c=>({c,x:cliState(c)}))
     <div class="cgrid">${list.map(tile).join("")}<button class="ctile add" id="c-new">+ Nuevo cliente</button></div>`}
 /* v147: Reps Coach · cuando ya hiciste tu entreno de hoy (o hoy descansas), Hoy se vuelve el resumen de tus clientes:
    quién viene, qué le toca, quién ya entrenó, quién va atrasado y quién viene mañana. */
-function coachDash(){if(!COACH||P)return false;return SESSIONS.some(x=>x.date===iso(TODAY))||!WEEK[dayKeyOf(TODAY)]}
+function coachDash(){if(!COACH||P||(selfMode()&&liveFresh(LIVE)))return false;return SESSIONS.some(x=>x.date===iso(TODAY))||!WEEK[dayKeyOf(TODAY)]}
 function cliSwap(c,r,dk,date){const m=iso(monday);if(date<m||date>addISO(m,6))return dk;
   const done=new Set(Object.entries(SW).filter(([d])=>d!==date).flatMap(([,a])=>a||[]).filter(x=>x.clientId===c.id&&x.day).map(x=>x.day));
   if(!done.has(dk))return dk;return DAYS.map(x=>x[0]).find(k=>(r[k]?.exercises||[]).length&&!done.has(k))||dk}

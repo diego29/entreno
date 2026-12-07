@@ -930,7 +930,11 @@ function miEntrenoBtn(){const me=FB?.auth?.user?.uid,c=Object.values(S.clients).
 const DUMB_S='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="margin-right:6px;flex:none"><path d="M6 6v12M18 6v12M3 9v6M21 9v6M6 12h12"/></svg>';
 /* v96: modo embebido en Reps: Reps manda a qué pantalla ir; la lista de clientes la dibuja Reps (cuadrícula) */
 window.__embedGo=o=>{if(o.tab)S.tab=o.tab;S.clientId=o.clientId||null;if(o.clientId)S.day=todayKey();window.scrollTo(0,0);EMB_HOLD=!!(o.newClient||o.settings);render();
-  if(o.newClient)clientSheet();else if(o.settings)settingsSheet()};
+  if(o.newClient)clientSheet();else if(o.settings)settingsSheet();
+  /* v148: Reps abre aquí el entreno propio del coach (start) o lo retoma (show) */
+  if(o.start||o.show){const id=o.start?.id||o.show;let n=0;EMB_SELF=true;const go=()=>{const c=S.clients[id];if(!c){if(n++<80)return setTimeout(go,250);EMB_SELF=false;try{parent.__coachBack?.()}catch(e){}return}
+    if(W[id])return showPlayer(id);if(LIVE[id])return joinLive(id);if(o.start){S.day=o.start.day||todayKey();startWorkout(c)}};go()}};
+let EMB_SELF=false;
 window.__embedTheme=()=>{try{themeApply(themeGet())}catch(e){}};
 let EMB_HOLD=false;
 /* hojas y entrenamiento a pantalla completa: Reps esconde su barra para no tapar los botones de abajo */
@@ -2271,7 +2275,8 @@ const meOn=()=>navigator.onLine!==false&&Date.now()-hbOkAt<HB_OK;
 function beat(force){if(!S.db)return;const vis=document.visibilityState==="visible";
   Object.values(W).forEach(p=>{const d=LIVE[p.clientId];if(!p.synced||!d||!d.exercises||d.startedAt!==p.startedAt)return;
     S.db.doc("live/"+p.clientId).update({hbT:vis?Date.now():0}).then(()=>{if(vis){hbOkAt=Date.now();paintPresence()}}).catch(()=>{})});if(force)paintPresence()}
-function presenceHTML(p){if(!p.synced)return"";const d=LIVE[p.clientId];const me=meOn(),cl=peerOn(d)&&d.startedAt===p.startedAt;const nm=esc((p.clientName||"Cliente").split(" ")[0]);
+const isSelf=p=>!!S.clients[p?.clientId]?.self;   // v148: tu propio entreno
+function presenceHTML(p){if(!p.synced||isSelf(p))return"";const d=LIVE[p.clientId];const me=meOn(),cl=peerOn(d)&&d.startedAt===p.startedAt;const nm=esc((p.clientName||"Cliente").split(" ")[0]);
   return `<div class="presence" data-pres="${esc(p.clientId)}"><span class="pr ${me?"on":"off"}"><i></i>Tú ${me?"en línea":"sin conexión"}</span><span class="pr ${cl?"on":"off"}"><i></i>${nm} ${cl?"en línea":"fuera de línea"}</span></div>`}
 function paintPresence(){document.querySelectorAll("[data-pres]").forEach(el=>{const p=W[el.dataset.pres];if(p)el.outerHTML=presenceHTML(p)});
   document.querySelectorAll("[data-vtdot]").forEach(el=>{const p=W[el.dataset.vtdot];const d=p&&LIVE[p.clientId];el.className="vt-dot "+(p&&peerOn(d)&&d.startedAt===p.startedAt?"on":"off")})}
@@ -2551,7 +2556,7 @@ function startWorkout(c){
      srcDay:dk(c),srcSig:routineSig(d),sskip:{},exercises:ex,results:ex.map(e=>Array(setsOf(e)).fill(null)),plates:{},bars:{},plan:buildPlan(ex),k:0,skipped:{},phase:"energy",startedBy:"entrenador",energyStart:"",energyEnd:"",cardio:{machine:d.cardio?.machine||"",min:"",km:""},cardioPlan:d.cardio&&(d.cardio.machine||d.cardio.min)?{...d.cardio}:null,notes:"",restEnd:0,restTotal:0,startedAt:Date.now(),ready:false};
   W[c.id].dl=!!dlOf(c).on;
   persist();showPlayer(c.id);
-  notify(c.id,`${S.profile?.name||"Tu entrenador"} inició tu entreno`,`${d.title||"Tu rutina"} · Toca para sincronizar y registrar juntos`,"cliente/?join=1");
+  if(!c.self)notify(c.id,`${S.profile?.name||"Tu entrenador"} inició tu entreno`,`${d.title||"Tu rutina"} · Toca para sincronizar y registrar juntos`,"cliente/?join=1");
 }
 
 /* ===== Transiciones: el panel entra deslizándose, sale con una "sombra" que se desvanece, y cada cambio de pantalla hace un fundido ===== */
@@ -2602,7 +2607,8 @@ function showPlayer(id){
   if(id&&W[id])CUR=id;if(!CUR||!W[CUR])CUR=sessions()[0]?.clientId||null;if(!CUR)return;
   W[CUR].ready=false;OPEN=true;$("#player").hidden=false;document.body.style.overflow="hidden";lockScreen();drawPlayer();render();
 }
-function hidePlayer(){OPEN=false;DKO=null;$("#player").hidden=true;document.body.style.overflow="";unlockScreen();render()}
+function hidePlayer(){OPEN=false;DKO=null;$("#player").hidden=true;document.body.style.overflow="";unlockScreen();render();
+  if(EMBED&&EMB_SELF){EMB_SELF=false;try{parent.__coachBack?.()}catch(e){}}}   // v148: al minimizar o terminar tu propio entreno, regresas a tu Hoy en Reps
 function endSession(id){delete W[id];delete lastPushed[id];persistLocal();if(S.db)S.db.doc("live/"+id).delete().catch(()=>{});const rest=sessions();if(rest.length&&OPEN){CUR=rest[0].clientId;W[CUR].ready=false;drawPlayer();render()}else{CUR=null;hidePlayer()}}
 
 /* Reloj global: lleva los descansos de TODAS las rutinas aunque no estén en pantalla */
@@ -2697,7 +2703,7 @@ function liveEditSheet(p){const C=()=>S.clients[p.clientId],D=()=>routineOf(C()|
   });
 }
 function headHTML(p,label){
-  return `<div class="row"><button class="icon-btn" id="pl-min" aria-label="Minimizar">${ICON.down}</button><button class="icon-btn" id="pl-ping" aria-label="Mandar nota en vivo al cliente">${CHAT_SVG}</button><button class="icon-btn notesbtn ${(p.notes||"").trim()?"has":""} ${NOTES_OPEN?"on":""}" id="pl-notes" aria-label="Notas de la sesión"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13 7l4 4"/></svg></button>
+  return `<div class="row"><button class="icon-btn" id="pl-min" aria-label="Minimizar">${ICON.down}</button>${isSelf(p)?"":`<button class="icon-btn" id="pl-ping" aria-label="Mandar nota en vivo al cliente">${CHAT_SVG}</button>`}<button class="icon-btn notesbtn ${(p.notes||"").trim()?"has":""} ${NOTES_OPEN?"on":""}" id="pl-notes" aria-label="Notas de la sesión"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13 7l4 4"/></svg></button>
     <div class="grow" style="text-align:center"><div class="eyebrow">${p.synced?'<span class="syncdot" title="Sincronizado con el cliente"></span>':""}${esc(p.clientName)} · ${esc(p.title||p.dayName)}</div><div style="font-weight:600;font-size:13px">${label}</div></div>
     <button class="icon-btn" id="pl-edit" aria-label="Editar la rutina en curso">${LIST_SVG}</button><button class="icon-btn" id="pl-exit" aria-label="Salir de esta rutina">${ICON.close}</button></div>${presenceHTML(p)}${switcherHTML()}${pbarHTML(p)}${notesPanel(p)}`;
 }
@@ -2752,8 +2758,8 @@ function drawPlayer0(){
   if(p.phase==="done"){el.innerHTML=`<div class="in">${switcherHTML()}${doneHTML(p)}</div>`;return}
   if(p.phase==="energy"){const first=p.exercises[p.plan[0].ei];
     el.innerHTML=`<div class="in">${headHTML(p,"Antes de empezar")}
-      <div style="margin-top:8px"><div class="p-set">Nivel de energía</div><div class="p-name">¿Cómo llega ${esc(p.clientName.split(" ")[0])} hoy?</div></div>
-      <p class="muted" style="margin:0">Pregúntale cómo se siente: sueño, comida, estrés. Te ayuda a decidir si hoy se empuja o se cuida.</p>
+      <div style="margin-top:8px"><div class="p-set">Nivel de energía</div><div class="p-name">${isSelf(p)?"¿Cómo llegas hoy?":`¿Cómo llega ${esc(p.clientName.split(" ")[0])} hoy?`}</div></div>
+      <p class="muted" style="margin:0">${isSelf(p)?"Piensa en cómo dormiste, comiste y tu estrés: decide si hoy se empuja o se cuida.":"Pregúntale cómo se siente: sueño, comida, estrés. Te ayuda a decidir si hoy se empuja o se cuida."}</p>
       <div class="spacer"></div>
       <div class="energy">${Object.entries(ENERGY).map(([k,f])=>`<button data-energy="${k}" style="--fc:${f.c}"><span class="bars3">${[1,2,3].map(n=>`<i class="${n<=({bajo:1,medio:2,alto:3})[k]?"on":""}"></i>`).join("")}</span>${f.t}</button>`).join("")}</div>
       <div class="row" style="justify-content:space-between"><span class="muted" style="font-size:13px">Primero: ${esc(first.name)}</span><button class="btn ghost" id="en-skip">Saltar</button></div></div>`;
