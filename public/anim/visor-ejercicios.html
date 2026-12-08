@@ -170,7 +170,7 @@ function buildModel(obj,height,only){   // only: músculos a pintar en este ejer
   const Sy=rest.RightArm.p.y,Hp=rest.Hips.p,met={chestZ:-9,backZ:9,seatY:9,torsoW:0,thighZ:-9,bellyZ:-9,headTop:0};
   meshes.forEach(m=>{const joints=/joint/i.test(m.name);
     m.material=new THREE.MeshStandardMaterial({color:joints?0x8f9094:0xffffff,roughness:joints?.4:BODY_ROUGH,metalness:joints?.25:0,skinning:!!m.isSkinnedMesh,vertexColors:!joints,morphTargets:!!(m.geometry.morphAttributes&&m.geometry.morphAttributes.position)});   /* v126: cuerpo mate (antes .55 = brillo de plástico) */
-    if(!joints&&m.isSkinnedMesh)bodyMats.push(m.material);if(m.morphTargetDictionary&&Object.keys(m.morphTargetDictionary).length)morphMesh=m;
+    if(!joints&&m.isSkinnedMesh)bodyMats.push(bodyStyle(m.material));if(m.morphTargetDictionary&&Object.keys(m.morphTargetDictionary).length)morphMesh=m;
     if(joints||!m.isSkinnedMesh)return;
     m.skeleton.update();
     const pos=m.geometry.attributes.position,n=pos.count,col=new Float32Array(n*3),v=new THREE.Vector3(),ws={};Object.keys(REG).forEach(k=>ws[k]=[]);
@@ -196,7 +196,19 @@ function buildModel(obj,height,only){   // only: músculos a pintar en este ejer
   return{root,bones,rest,chain,L,colorSets,met,restL,bodyMats,morphMesh};
 }
 const BASE=[.25,.26,.28],RED=[.75,.015,.008];   /* v126: gris anatómico neutro (antes .40-.46 lineal = casi blanco y se quemaba con las luces) */
-const BODY_ROUGH=.74,BODY_ENV=.08,BODY_NRM=1.15;
+const BODY_ROUGH=.55,BODY_ENV=.14,BODY_NRM=1.0;
+/* v157 · ESTILO DEL PERSONAJE (stylized premium anatomical): satinado mate, metal 0, cavidad parcial y contorno fresnel sutil.
+   Solo el material del cuerpo: máquinas, piso y luces no cambian. Mismos valores para hombre y mujer.
+   BODY_CAV: cuánto oscurece el mapa de cavidad (0.4–0.6). BODY_RIM: fuerza del contorno; se apaga sobre el rojo para no deslavarlo. */
+const BODY_CAV=.5,BODY_RIM=.16,BODY_RIMP=3.0,BODY_RIMC=[.80,.86,1.0];
+function bodyStyle(mt){mt.metalness=0;mt.roughness=BODY_ROUGH;
+  mt.onBeforeCompile=sh=>{sh.uniforms.uCav={value:BODY_CAV};sh.uniforms.uRim={value:new THREE.Color(...BODY_RIMC).multiplyScalar(BODY_RIM)};
+    sh.fragmentShader='uniform float uCav;uniform vec3 uRim;\n'+sh.fragmentShader
+      .replace('#include <map_fragment>','#ifdef USE_MAP\nvec4 texelColor=mapTexelToLinear(texture2D(map,vUv));diffuseColor.rgb*=mix(vec3(1.0),texelColor.rgb,uCav);\n#endif')
+      .replace('#include <output_fragment>','{float fr=pow(1.0-clamp(dot(normal,normalize(vViewPosition)),0.0,1.0),'+BODY_RIMP.toFixed(1)+');'+
+        'float sat=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b))-min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b));'+
+        'outgoingLight+=uRim*fr*(1.0-clamp(sat*4.0,0.0,1.0));}\n#include <output_fragment>')};
+  mt.customProgramCacheKey=()=>'cuerpo-v157';mt.needsUpdate=true;return mt}
 /* ===== Rig v2 (dic 2026): huesos de apoyo en hombro y codo, torsión en brazo/antebrazo/muslo y correctivos por ángulo.
    Los huesos de apoyo giran la mitad que su hueso, los de torsión reparten el giro a lo largo del brazo o del muslo,
    y los correctivos (shape keys) se encienden según el ángulo de hombro, codo y cadera. Si el modelo no los trae, no hace nada. */
@@ -230,9 +242,9 @@ function rigFx(){if(!C||!C.restL)return;
     const v={['shoulder_up_'+k]:rSS(100,170,dg(ua,down)),['elbow_flex_'+k]:rSS(70,145,dg(ua,fa)),['hip_flex_'+k]:rSS(60,115,dg(th,down))};
     for(const n in v)if(n in dict)inf[dict[n]]=v[n]})}
 function loadNormalMap(){const TL=new THREE.TextureLoader(),af=Math.min(4,renderer.capabilities.getMaxAnisotropy());
-  TL.load('modelos/'+MOD+'_n.jpg?v=3',tx=>{if(!C)return;tx.flipY=true;tx.anisotropy=af;C.bodyMats.forEach(mt=>{mt.normalMap=tx;mt.normalScale.set(BODY_NRM,BODY_NRM);mt.needsUpdate=true})},undefined,()=>{});
+  TL.load('modelos/'+MOD+'_n.jpg?v=4',tx=>{if(!C)return;tx.flipY=true;tx.anisotropy=af;C.bodyMats.forEach(mt=>{mt.normalMap=tx;mt.normalScale.set(BODY_NRM,BODY_NRM);mt.needsUpdate=true})},undefined,()=>{});
   /* v126: mapa de cavidad (lineal): oscurece suave los surcos entre músculos; se multiplica con el gris y con el rojo del músculo activo. Si no existe, el cuerpo se ve igual que antes */
-  TL.load('modelos/'+MOD+'_ao.jpg?v=3',tx=>{if(!C)return;tx.flipY=true;tx.anisotropy=af;C.bodyMats.forEach(mt=>{mt.map=tx;mt.needsUpdate=true})},undefined,()=>{})}
+  TL.load('modelos/'+MOD+'_ao.jpg?v=4',tx=>{if(!C)return;tx.flipY=true;tx.anisotropy=af;C.bodyMats.forEach(mt=>{mt.map=tx;mt.needsUpdate=true})},undefined,()=>{})}
 const MUSC_NAME={pec:'Pectoral mayor',pecSup:'Pectoral mayor (porción clavicular)',deltAnt:'Deltoides anterior',deltLat:'Deltoides lateral',deltPost:'Deltoides posterior',trapSup:'Trapecio superior',espalda:'Trapecio medio y romboides',triceps:'Tríceps',dorsal:'Dorsal ancho',cuadriceps:'Cuádriceps',gluteo:'Glúteo mayor',isquios:'Isquiotibiales',aductores:'Aductores',gluteoMed:'Glúteo medio',gemelos:'Gemelos (gastrocnemio)',soleo:'Sóleo',biceps:'Bíceps',braquial:'Braquial',braquiorradial:'Braquiorradial',abdomen:'Recto abdominal',oblicuos:'Oblicuos'};
 /* v151 · CLASIFICACIÓN MUSCULAR (fuente única para la Biblioteca 3D, Reps y Reps Coach). Por id de ejercicio:
    p = principales (rojo intenso), s = secundarios (rojo tenue), e = estabilizadores (solo informativo, no se iluminan).
@@ -3683,7 +3695,7 @@ function loop(ts){requestAnimationFrame(loop);if(last===null)last=ts;if(document
   if(run)t=(t+dt*speed)%T;if(C){try{pose(progress(t))}catch(e){console.error(e)}try{rigFx()}catch(e){}if(C.bones.Hips){const h=C.bones.Hips.getWorldPosition(V());blob.position.x=h.x;blob.position.z=h.z}}if(CSD&&C){if(!CSAt)CSAt=ts+250;else if(ts>CSAt){CSD=0;CSAt=0;contactBake()}}placeCam();renderer.render(scene,cam);if(C&&!shown){shown=true;requestAnimationFrame(()=>document.documentElement.classList.add('ready'))}}
 applyMuscEJ();(window.__fbx||Promise.reject()).catch(()=>fetch('modelos/'+MOD+'.fbx').then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer()})).then(buf=>{
   const m=buildModel(new THREE.FBXLoader().parse(buf,''),HGT[MOD],[...new Set([exId,...(Q.get('vars')||'').split(',')].filter(k=>EX[k]).flatMap(k=>Object.keys(EX[k].musc||{pec:1})))]);   /* v128: músculos de todas las variantes, para cambiar sin recargar */C=m;G.add(m.root);try{loadNormalMap()}catch(e){}
-  try{const env=envQ();if(env)C.bodyMats.forEach(mt=>{mt.envMap=env;mt.envMapIntensity=BODY_ENV;mt.needsUpdate=true})}catch(e){}   /* v126: reflejo de ambiente casi nulo (con .22 el cuerpo parecía resina) */
+  try{const env=envQ();if(env)C.bodyMats.forEach(mt=>{mt.envMap=env;mt.envMapIntensity=BODY_ENV;mt.needsUpdate=true})}catch(e){}   /* v126: reflejo de ambiente casi nulo (con .22 el cuerpo parecía resina); v157: .14 para el satinado */
   placeBody();placeEquipStatic();setMuscles(ex.musc||{pec:1});setCam();statusEl.hidden=true;
 }).catch(e=>{console.error(e);fail('No se pudo cargar el personaje. Revisa tu conexión.')});
 requestAnimationFrame(loop);
