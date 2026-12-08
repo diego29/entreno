@@ -6,6 +6,8 @@ Qué hace `estilizar.py`:
 
 - **Caras reorientadas**: ~250 caras del MPFB (orejas, nariz, ojos) tenían el sentido invertido; eran las marcas oscuras de la oreja. Se reorientan (mismo orden de malla, solo el sentido de la cara).
 - **Volumen esculpido**: vuelve a aplicar los vientres musculares de `cuerpos_v2/sculpt.py` sobre la malla de la app (`BUMPK`), el relieve existente se refuerza (`GPOS`) y los surcos quedan más anchos y suaves (`GW`, `GA`, `GNEG`). Luego se quita el engrosamiento medio (`KEEP`): brazos, pecho y piernas no engordan, así las medidas que usa el visor para colocar el cuerpo en las máquinas casi no cambian.
+- **Zonas con ajuste propio** (`zona()`): abdomen (`ABK`, `ABG`) y trapecio/espalda alta (`TRK`, `TRG`) con más definición; el antebrazo conserva su geometría (`FAM=0`, `FAK`) para que su zona roja no se encoja.
+- **Detalle v3 recuperado**: en espalda alta/trapecio y antebrazo el mapa normal mezcla el de v3 (`fuente_v3/`, ligeramente desenfocado) para no perder definición (`ZTR`, `ZFA`, `ZAMP`, `ZBL`).
 - **Sin ruido**: sin microdetalle; pasa-banda suave sobre el cuerpo (`DENO`).
 - **Manos intactas** (máx. 0.2 mm), pies con dedos suavizados.
 - **Cabeza de maniquí**: huevo con mandíbula suave (`HCZ`, `JAWX`, `JAWY`), sin boca, nariz, ojos ni orejas; las caras encimadas de la oreja se juntan en un punto; normales de la cabeza = normales del huevo.

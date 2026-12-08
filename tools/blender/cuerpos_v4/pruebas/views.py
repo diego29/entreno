@@ -5,7 +5,7 @@ ROOT=sys.argv[1];OUT=sys.argv[2];MODS=(sys.argv[3] if len(sys.argv)>3 else 'homb
 EX=os.environ.get('EX','elevacion-lateral-mancuernas');PH=float(os.environ.get('PH','0'))
 N3='/home/claude/node3/node_modules/three'
 HOOK="window.__T={C:()=>C,set:v=>{t=v*T},stop:()=>{run=false},cam:(x,y,z,a,p,d)=>{target=V(x,y,z);yaw=yawGoal=a;pitch=p;dist=d},mus:o=>setMuscles(o||ex.musc||{pec:1})};"
-VIEWS=[('frente','0,1.0,0,0,0.08,3.6'),('lado','0,1.0,0,1.5708,0.08,3.6'),('espalda','0,1.0,0,3.1416,0.08,3.6'),('cara','0,1.58,0,0.45,0.05,0.95'),('torso','0,1.25,0,0.3,0.1,1.7'),('cabeza','0,1.6,0,1.3,0.05,0.8')]
+VIEWS=[('frente','0,1.0,0,0,0.08,3.6'),('lado','0,1.0,0,1.5708,0.08,3.6'),('espalda','0,1.0,0,3.1416,0.08,3.6'),('cara','0,1.58,0,0.45,0.05,0.95'),('torso','0,1.25,0,0.3,0.1,1.7'),('cabeza','0,1.6,0,1.3,0.05,0.8'),('trapecio','0,1.38,0,3.1416,0.3,1.3'),('abdomen','0,1.1,0,0.25,0.05,1.2'),('antebrazo','0.6,1.38,0,0.0,0.5,0.75')]
 async def main():
   os.makedirs(OUT,exist_ok=True)
   async with async_playwright() as p:

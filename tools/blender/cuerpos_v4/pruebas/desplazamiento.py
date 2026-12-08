@@ -10,7 +10,7 @@ for w in ['hombre','mujer']:
     for v in me.vertices:
         g=max(v.groups,key=lambda g:g.weight) if len(v.groups) else None;dom.append(gi[g.group] if g else '')
     dom=np.array(dom)
-    _,P1=load(f'/home/claude/work/final/{w}_v4.blend')
+    _,P1=load(f'/home/claude/work/final5/{w}_v4.blend')
     d=((P1-P0)*N0).sum(1)*1000
     reg={'manos':r'Hand|Thumb|Index|Middle|Ring|Pinky','antebrazo':r'ForeArm','brazo':r'^(Left|Right)Arm|ArmTwist|ShoulderHelper|ElbowHelper','hombro/clavícula':r'Shoulder$','pecho/espalda alta':r'Spine2','abdomen/espalda baja':r'^Spine1?$','cadera/glúteo':r'^Hips$','muslo':r'UpLeg','pierna':r'^(Left|Right)Leg$','pie':r'Foot|Toe','cuello':r'Neck','cabeza':r'^Head$'}
     print('==',w,'desplazamiento hacia afuera (mm): p50 / p95 / max  ·  hacia adentro p5')

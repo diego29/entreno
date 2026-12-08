@@ -68,11 +68,23 @@ for u,v in Ed:
     if ru!=rv: par[ru]=rv
 root=np.array([fr(i) for i in range(n)]);uu,cc=np.unique(root,return_counts=True);MAIN=root==uu[cc.argmax()]
 hb=(a.matrix_world@a.data.bones['mixamorig:Head'].head_local)
+# zonas con ajuste propio (coordenadas de la escultura del hombre; la mujer las mapea igual):
+# abdomen y trapecio con más definición, antebrazo con menos volumen (su zona roja es angosta)
+def zona(f):
+    t=f[0]
+    if t not in ('b','g','i'): return (1.0,1.0)
+    p=f[1][0] if t=='g' else f[1];d=np.array(f[2]) if t in ('b','g') else np.zeros(3)
+    x,y,z=abs(p[0]),p[1],p[2]
+    if x>0.45 and abs(z-1.381)<0.03: return (E('FAK','0.3'),E('FAG','2.0'))
+    if x<0.14 and 0.93<z<1.26 and t!='i' and d[1]<-0.3: return (E('ABK','1.5'),E('ABG','2.2'))
+    if z>1.36 and x<0.19 and t!='i' and (d[1]>0.2 or d[2]>0.5): return (E('TRK','1.8'),E('TRG','2.4'))
+    return (1.0,1.0)
+WFORE=wsum(lambda s:'ForeArm' in s)
 P=P0.copy()
 if STYLE:
     # ---------- 1) relieve muscular ----------
     keep=np.clip(1-sfield(np.clip(WHAND*1.6,0,1),3),0,1)          # manos: 0 = no se tocan
-    body=keep*np.clip(1-WH,0,1)
+    body=keep*np.clip(1-WH,0,1)*(1-(1-E('FAM','0.0'))*sfield(WFORE,2))   # antebrazo: la mitad del cambio
     B=taubin(P,int(E('BASEIT','60')),lam=.6,mu=-.62)                 # forma base (sin relieve, sin encoger)
     NB=vnormals(B)
     D=((P-B)*NB).sum(1)                                               # relieve actual (+ volumen, - surco)
@@ -89,10 +101,11 @@ if STYLE:
         def spec2():
             out=[]
             for f in base_spec():
+                k=zona(f)
                 if f[0]=='b':
-                    if f[6]>0: out.append(f[:6]+(f[6]*E('BUMPK','1.1'),f[7]))
-                elif f[0]=='g': out.append(('g',f[1],f[2],f[3]*E('GW','1.6'),f[4]*E('GA','0.6'))+tuple(f[5:]))
-                elif f[0]=='i': out.append(f[:4]+(f[4]*E('INFK','0.6'),))
+                    if f[6]>0: out.append(f[:6]+(f[6]*E('BUMPK','1.1')*k[0],f[7]))
+                elif f[0]=='g': out.append(('g',f[1],f[2],f[3]*E('GW','1.6'),f[4]*E('GA','0.6')*k[1])+tuple(f[5:]))
+                elif f[0]=='i': out.append(f[:4]+(f[4]*E('INFK','0.6')*k[0],))
             return out
         sculpt.spec=spec2
         tm=me.copy();tm.shape_keys and None;tmp=bpy.data.objects.new('tmp',tm);bpy.context.scene.collection.objects.link(tmp)
@@ -237,7 +250,7 @@ if STYLE:
     # la superficie se sombrea como un óvalo continuo.
     HEADN=wh.copy();HC=c.copy();HS=S.copy()
     P=P+(taubin(P,int(E('HSM','20')))-P)*hs[:,None]
-    P=P+(taubin(P,8)-P)*sfield(((WN>0.3)|(WH>0.2)).astype(float),3)[:,None]*0.6   # cuello/mandíbula sin escalón
+    P=P+(taubin(P,8)-P)*(sfield(((WN>0.3)|(WH>0.2)).astype(float),3)*np.clip((P[:,2]-(hb.z-0.05))/0.04,0,1))[:,None]*0.6   # cuello/mandíbula sin escalón (sin tocar el trapecio)
 # ---------- 3) aplicar a todos los shape keys ----------
 dP=P-P0
 for k in kb:
@@ -266,7 +279,7 @@ if STYLE and not os.environ.get('NOBAKE'):
     sys.path.insert(0,os.path.join(HERE,'..','cuerpos_v2'));import sculpt
     sculpt.FEM=(who=='mujer');bs=sculpt.spec.__wrapped__ if hasattr(sculpt.spec,'__wrapped__') else None
     import importlib;importlib.reload(sculpt);sculpt.FEM=(who=='mujer');orig=sculpt.spec
-    sculpt.spec=lambda:[('g',f[1],f[2],f[3]*E('GWH','1.7'),f[4]*E('GAH','0.95'))+tuple(f[5:]) for f in orig() if f[0]=='g']
+    sculpt.spec=lambda:[('g',f[1],f[2],f[3]*E('GWH','1.7'),f[4]*E('GAH','0.95')*zona(f)[1]*E('ZH','1.0'))+tuple(f[5:]) for f in orig() if f[0]=='g']
     # la cabeza y las manos no reciben surcos
     Dh=sculpt.displace(hi,E('DISP','1.0')*(0.85 if who=='mujer' else 1.0))
     for p_ in hm.polygons: p_.use_smooth=True
@@ -314,7 +327,21 @@ if STYLE and not os.environ.get('NOBAKE'):
             dr.polygon([(uvd[l].uv[0]*RES,(1-uvd[l].uv[1])*RES) for l in p_.loop_indices],fill=255)
     mk=np.asarray(mk.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(4)))[...,None]/255.0
     A=A*(1-mk)+np.array([128,128,255])*mk
-    Image.fromarray(A.astype(np.uint8)).save(os.path.join(OUT,who+'_n.jpg'),quality=95)
+    # espalda alta/trapecio y antebrazo: se recupera la definición del mapa v3 (sin el ruido fino: desenfocado)
+    src=os.path.join(HERE,'fuente_v3',who+'_n.jpg')
+    if os.path.exists(src) and E('ZTR','1.0')>0:
+        WB=wsum(lambda s_:s_ in ('Spine2','Spine1','LeftShoulder','RightShoulder','Neck'))
+        NR=vnormals(P);back=np.clip(NR[:,1]*3,0,1)                         # mira hacia atrás (+Y)
+        zw=np.maximum(np.clip(WB*1.3,0,1)*back*E('ZTR','1.0'),np.clip(sfield(WFORE,2)*1.3,0,1)*E('ZFA','1.0'))*(1-np.clip(WH*2,0,1))
+        mz=Image.new('L',(RES,RES),0);dz=ImageDraw.Draw(mz)
+        for p_ in me.polygons:
+            g_=float(np.mean([zw[v] for v in p_.vertices]))
+            if g_>0.02: dz.polygon([(uvd[l].uv[0]*RES,(1-uvd[l].uv[1])*RES) for l in p_.loop_indices],fill=int(g_*255))
+        mz=np.asarray(mz.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(6)))[...,None]/255.0
+        O=np.asarray(Image.open(src).convert('RGB').resize((RES,RES)).filter(ImageFilter.GaussianBlur(E('ZBL','0.6')*RES/2048))).astype(np.float32)
+        on=O/127.5-1;on[...,:2]*=E('ZAMP','1.35');on/=np.linalg.norm(on,axis=2,keepdims=True)+1e-6;O=(on+1)*127.5
+        A=A*(1-mz)+O*mz
+    Image.fromarray(np.clip(A,0,255).astype(np.uint8)).save(os.path.join(OUT,who+'_n.jpg'),quality=95)
     lo=E('AOLO','0.55');cv=lo+(1-lo)*np.clip(px,0,1)**0.8
     cv=np.asarray(Image.fromarray((cv*255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.2)))
     Image.fromarray(cv).save(os.path.join(OUT,who+'_ao.jpg'),quality=92)
