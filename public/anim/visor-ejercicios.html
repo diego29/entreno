@@ -76,7 +76,7 @@ const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(32,1,0.05,50);
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
 new ResizeObserver(resize).observe(stage);resize();
 scene.add(new THREE.HemisphereLight(0xf2f5ff,0x1c1f25,0.5));   /* v115: menos luz de relleno = más sombra y volumen */
-const key=new THREE.DirectionalLight(0xfff6ee,1.25);key.position.set(-2.5,4.5,3);key.castShadow=true;key.shadow.mapSize.set(1024,1024);
+const key=new THREE.DirectionalLight(0xfff6ee,1.25);key.position.set(-2.5,4.5,3);key.castShadow=true;key.shadow.mapSize.set(MOBILE?1024:2048,MOBILE?1024:2048);   /* v155: 2048 en PC */
 Object.assign(key.shadow.camera,{left:-2.2,right:2.2,top:2.6,bottom:-1.5,near:.5,far:14});key.shadow.bias=-0.0004;key.shadow.normalBias=0.02;scene.add(key);
 const rim=new THREE.DirectionalLight(0xdfe8ff,0.95);rim.position.set(2.5,3,-3);scene.add(rim);
 const rim2=new THREE.DirectionalLight(0xffe6dc,0.45);rim2.position.set(-3,2.2,-2.5);scene.add(rim2);   /* v114: segunda luz de contorno: separa la silueta del fondo oscuro */
@@ -1133,8 +1133,8 @@ const lf={pool:barPool(EQ.lfp,24),mv:barPool(EQ.lfp,10,MLV),foot:mk(B(.56,.6,.05
 loadGLB('lfp.glb',P=>{const sw=(m,part)=>{m.geometry=new THREE.BufferGeometry();m.add(part)};
   sw(lf.foot,P.foot);sw(lf.seat,P.seat);sw(lf.back,P.back);
   lf.side.forEach((m,i)=>sw(m,i?P.side.clone():P.side));lf.sl.forEach((m,i)=>sw(m,i?P.slide.clone():P.slide));lf.hd.forEach((m,i)=>sw(m,i?P.grip.clone():P.grip));
-  const env=envQ(),mm=(c,r,me,ei)=>{const m=new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:me});if(env){m.envMap=env;m.envMapIntensity=ei}return m};
-  const MTI=mm(0x666a70,.55,.25,.12),MTD=mm(0x34373c,.45,.5,.5),MCH=mm(0xe6e9ed,.14,1,1);
+  const env=envS(),mm=(c,r,me,ei)=>{const m=new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:me});if(env){m.envMap=env;m.envMapIntensity=ei}return m};
+  const MTI=mm(0x666a70,.55,.25,.12),MTD=mm(0x34373c,.45,.5,.5),MCH=mm(0xe6e9ed,.14,1,1);ACAB.fix(MTI,'pintado');ACAB.fix(MTD,'pintado');ACAB.fix(MCH,'cromo');
   EQ.lfp.traverse(o=>{if(!o.isMesh)return;if(o.material===MFR)o.material=MTI;else if(o.material===MLV)o.material=MTD;else if(o.material===M.bar)o.material=MCH});});
 function placeLF(){const P=lf.pool;P.reset();const F=LF.F,r=lfDir();
   lf.foot.position.set(0,LF.ay+.1,F+.025);   // v109: placa alta y angosta en marco gris (como Life Fitness / Hammer)
@@ -1215,7 +1215,7 @@ const le={pool:barPool(EQ.lext,22),mv:barPool(EQ.lext,6,MLV),seat:mk(B(.42,.08,.
 /* v110: extensión de cuádriceps Life Fitness Pro2 (lext.glb): cojines, rodillo, leva en gota y eje; marco champaña */
 loadGLB('lext.glb',P=>{const sw=(m,part)=>{m.geometry=new THREE.BufferGeometry();m.add(part)};
   sw(le.seat,P.seat);sw(le.back,P.back);sw(le.roll,P.roll);sw(le.cam,P.cam);sw(le.hub,P.hub);le.hd.forEach((m,i)=>sw(m,i?P.grip.clone():P.grip));
-  const env=envQ(),MCP=new THREE.MeshStandardMaterial({color:0xc4bba8,roughness:.5,metalness:.3});if(env){MCP.envMap=env;MCP.envMapIntensity=.15}
+  const MCP=ACAB.fix(new THREE.MeshStandardMaterial({color:0xc4bba8,roughness:.5,metalness:.3}),'pintado');
   EQ.lext.traverse(o=>{if(o.isMesh&&(o.material===MFR||o.material===MLV))o.material=MCP});le.tower.material=MCP});
 const leKnee=sd=>{const s=sd>0?'Left':'Right',J=jointW(s);return J.add(V(0,-.01,C.L.thigh*.99))};
 const leAng=p=>(-4+80*p)*D2R;                                                         // 0° = espinilla vertical; arriba casi extendida
@@ -1838,10 +1838,51 @@ const LPQ={};{const g=EQ.m45,u=V(0,Math.SQRT1_2,-Math.SQRT1_2),n=V(0,Math.SQRT1_
   LPQ.L=L}
 /* v105: máquinas detalladas hechas en Blender (.glb). Si el archivo no carga, se queda la versión de cajas. */
 let ENVQ=null;const envQ=()=>{if(ENVQ===null){ENVQ=false;try{if(THREE.RoomEnvironment){const pm=new THREE.PMREMGenerator(renderer);ENVQ=pm.fromScene(new THREE.RoomEnvironment(),.04).texture;pm.dispose()}}catch(e){}}return ENVQ||null};
+const ACAB_EXP=1.15;
 const MBLK=new THREE.MeshStandardMaterial({color:0x1d1f22,roughness:.42,metalness:.55});
-function loadGLB(file,cb){if(!THREE.GLTFLoader)return;new THREE.GLTFLoader().load('modelos/'+file,gl=>{const env=envQ(),part={};
-  gl.scene.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;if(env&&o.material){o.material.envMap=env;o.material.envMapIntensity=.8;o.material.needsUpdate=true}}});
-  if(env){MBLK.envMap=env;MBLK.envMapIntensity=.8;MBLK.needsUpdate=true}
+/* v155: ACABADOS PBR DE MÁQUINAS. Estudio propio (softbox arriba, dos tiras laterales, relleno al frente) generado con PMREM:
+   0 KB de descarga. Biblioteca única por nombre de material del .glb (una instancia compartida para todas las máquinas) y tono
+   ACES solo en el equipo: el cuerpo (sigue con envQ y BODY_ENV), el piso y los discos de colores de la app se ven igual que antes. */
+let ENVS=null;const envS=()=>{if(ENVS===null){ENVS=false;try{const pm=new THREE.PMREMGenerator(renderer),s=new THREE.Scene(),bm=c=>new THREE.MeshBasicMaterial({color:new THREE.Color(c,c,c),side:THREE.DoubleSide});
+  const room=new THREE.Mesh(new THREE.BoxGeometry(12,7,12),new THREE.MeshBasicMaterial({color:0x0b0c0e,side:THREE.BackSide}));room.position.y=2.5;s.add(room);
+  const fl=new THREE.Mesh(new THREE.PlaneGeometry(12,12),bm(.045));fl.rotation.x=-Math.PI/2;fl.position.y=-.95;s.add(fl);
+  const P=(w,h,k,p,t)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),bm(k));m.position.copy(p);m.lookAt(t);s.add(m)};
+  P(5,2.6,11,V(-.4,5.8,1),V(0,0,0));P(.7,4.5,9,V(-5.6,2.4,-1.2),V(0,1.2,0));P(.7,4.5,7,V(5.6,2.4,-2),V(0,1.2,0));P(3.4,1.3,2.2,V(.6,1.6,5.6),V(0,1,0));P(2,2,1.2,V(0,2.2,-5.6),V(0,1,0));
+  ENVS=pm.fromScene(s,.02).texture;pm.dispose();s.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}})}catch(e){}}return ENVS||null};
+const ACAB=(()=>{const EXP=ACAB_EXP;
+  const PARS='\nvec3 acabACES(vec3 c){c*='+EXP.toFixed(3)+'/0.6;const mat3 I=mat3(0.59719,0.07600,0.02840,0.35458,0.90834,0.13383,0.04823,0.01566,0.83777);'+
+    'const mat3 O=mat3(1.60475,-0.10208,-0.00327,-0.53108,1.10813,-0.07276,-0.07367,-0.00605,1.07602);c=I*c;vec3 a=c*(c+0.0245786)-0.000090537;'+
+    'vec3 b=c*(0.983729*c+0.4329510)+0.238081;return clamp(O*(a/b),0.,1.);}\n';
+  const tone=m=>{m.onBeforeCompile=sh=>{sh.fragmentShader=PARS+sh.fragmentShader.replace('#include <tonemapping_fragment>','gl_FragColor.rgb=acabACES(gl_FragColor.rgb);')};m.customProgramCacheKey=()=>'acab';m.needsUpdate=true;return m};
+  // [metal, rugosidad, reflejo del entorno]
+  const CLS={cromo:[1,.15,1],cepillado:[.85,.3,.95],aluminio:[.85,.28,.9],pintado:[.65,.38,.85],hierro:[.35,.55,.8],plastico:[0,.45,.8],goma:[0,.85,.5],tapiceria:[0,.75,.6]};
+  const MAP={},reg=(k,l)=>l.split(' ').forEach(n=>MAP[n]=k);
+  reg('cromo','cromo');reg('cepillado','acero_satinado placa_plata moleteado');reg('aluminio','plata_precor lamina_antiderrapante');
+  reg('pintado','marco_negro frame_negro frame_gris gris_marco gris_oscuro marco_titanio marco_plata champana gris_titanio azul_rack gris_azulado marco_blanco');
+  reg('hierro','placa gris_pila disco');
+  reg('plastico','negro cable tapa_negra rojo_app acento_rojo amarillo naranja_precor etiqueta etiqueta_naranja placa_clara placa_blanca uretano_negro acrilico_claro acrilico_ambar');
+  reg('goma','hule espuma soga negro_texturizado tapete');reg('tapiceria','vinil_negro vinil_azul vinil_gris base_cojin');
+  const lum=c=>c.r*.3+c.g*.59+c.b*.11,LIB={};
+  // metales: reflejos del estudio; piezas no metálicas: el relleno parejo de siempre (envQ) para que los negros no pierdan forma
+  const MET={cromo:1,cepillado:1,aluminio:1,pintado:1},env=(m,ei,k)=>{const e=MET[k]?envS():envQ();if(e){m.envMap=e;m.envMapIntensity=ei}};
+  // mismo acabado a un material hecho en código (se cambia en su lugar: las comparaciones material===X del visor siguen sirviendo)
+  function fix(m,k){if(!m||!CLS[k])return m;const [me,ro,ei]=CLS[k];m.metalness=me;m.roughness=ro;env(m,k==='pintado'?ei*(1-.6*Math.min(lum(m.color),1)):ei,k);return tone(m)}
+  // material del .glb: una sola instancia compartida por nombre
+  function lib(src){if(!src)return src;const n=(src.name||'').replace(/\.\d+$/,''),k=MAP[n];
+    if(!k){env(src,.8,'');return tone(src)}
+    if(LIB[n])return LIB[n];const [me,ro,ei]=CLS[k];
+    const m=k==='pintado'?new THREE.MeshPhysicalMaterial({clearcoat:.45,clearcoatRoughness:.28}):new THREE.MeshStandardMaterial();   // pintura con barniz
+    m.name=src.name;m.color.copy(src.color);m.metalness=me;m.roughness=ro;
+    if(n==='moleteado')m.roughness=.6;
+    if(n==='marco_blanco')m.metalness=.12;                                         // con .65 el blanco se vuelve gris acero
+    const lo=k==='pintado'&&n!=='marco_blanco'?.07:(k==='hierro'||k==='plastico')?.04:0;if(lum(m.color)<lo)m.color.multiplyScalar(lo/Math.max(lum(m.color),.001));   // negros: que se vea la forma y el brillo
+    if(src.transparent){m.transparent=true;m.opacity=src.opacity;m.depthWrite=src.depthWrite}
+    if(n.startsWith('acrilico'))m.roughness=.12;
+    m.side=src.side;env(m,k==='pintado'?ei*(1-.6*Math.min(lum(m.color),1)):ei,k);return LIB[n]=tone(m)}
+  return {fix,lib}})();
+function loadGLB(file,cb){if(!THREE.GLTFLoader)return;new THREE.GLTFLoader().load('modelos/'+file,gl=>{const part={};
+  gl.scene.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;if(o.material)o.material=Array.isArray(o.material)?o.material.map(ACAB.lib):ACAB.lib(o.material)}});   // v155: acabados compartidos
+  ACAB.fix(MBLK,'pintado');CSD=1;
   gl.scene.children.slice().forEach(c=>part[c.name]=c);try{cb(part)}catch(e){console.error(e)}},undefined,e=>console.warn('glb',file,e))}
 /* v106: discos según el peso de la serie (Reps manda los discos por lado). Tamaño y color como en la app: 45 azul, 35 amarillo, 25 verde, 10/5 gris, 2.5 plata */
 const PLT={45:[.225,.045,0x2F5FB3],35:[.19,.04,0xE0B12E],25:[.155,.032,0x2E8B57],10:[.125,.024,0x3A3F48],5:[.1,.018,0x6E7581],2.5:[.08,.014,0xC4C8CE]};
@@ -3598,6 +3639,32 @@ window.addEventListener('pointerup',()=>{drag=false;stage.style.cursor='grab'});
 window.addEventListener('pointermove',e=>{if(!drag)return;touchAt=performance.now();yawGoal-=(e.clientX-px)*.01;pitch=Math.max(-.05,Math.min(1.2,pitch+(e.clientY-py)*.005));px=e.clientX;py=e.clientY});
 document.getElementById('view').onclick=()=>{vi=(vi+1)%4;yawGoal=ex.cam.yaw+[0,.75,1.6,-.9][vi];pitch=[ex.cam.pitch,.25,.3,.9][vi]};
 
+/* v155: los materiales armados en código usan la misma biblioteca de acabados */
+[[M.metal,'cepillado'],[M.bar,'cepillado'],[M.plate,'hierro'],[HUBM,'hierro'],[M.pad,'tapiceria'],[MP,'tapiceria'],[MCRM,'tapiceria'],
+ [M.dark,'goma'],[MRUB,'goma'],[DHM,'goma'],[CUFFM,'goma'],[ROPE,'goma'],[M.red,'plastico'],[MYEL,'plastico'],[MORG,'plastico'],[MDEC,'plastico'],[MBGY,'plastico'],
+ [MF,'pintado'],[MD,'pintado'],[MG,'pintado'],[MFR,'pintado'],[MLV,'pintado'],[MDG,'pintado'],[MSV,'pintado'],[MBRZ,'pintado'],[MCH,'pintado'],[MHD,'pintado'],
+ [MBLKP,'pintado'],[MBLU,'pintado'],[MNAU,'pintado']].forEach(([m,k])=>{try{ACAB.fix(m,k)}catch(e){}});
+/* v155: SOMBRA DE CONTACTO de la máquina: silueta vista desde el piso, más oscura donde la pieza toca y que se desvanece a 35 cm.
+   Se calcula una vez al cambiar de ejercicio o al cargar un .glb (no cuesta nada por cuadro); lo que se mueve sigue con la sombra normal. */
+let CSD=1,CSAt=0;const CS=MOBILE?256:512,CSW=5,csA=new THREE.WebGLRenderTarget(CS,CS),csB=new THREE.WebGLRenderTarget(CS,CS);
+const csDepth=new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{uH:{value:.35}},
+  vertexShader:'varying float vH;void main(){vec4 w=modelMatrix*vec4(position,1.);vH=w.y;gl_Position=projectionMatrix*viewMatrix*w;}',
+  fragmentShader:'uniform float uH;varying float vH;void main(){float a=1.-clamp(vH/uH,0.,1.);gl_FragColor=vec4(0.,0.,0.,a*a);}'});
+const csBlur=new THREE.ShaderMaterial({uniforms:{t:{value:null},d:{value:new THREE.Vector2()}},
+  vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:'uniform sampler2D t;uniform vec2 d;varying vec2 u;void main(){vec4 s=texture2D(t,u)*.227;s+=texture2D(t,u+d*1.38)*.316;s+=texture2D(t,u-d*1.38)*.316;s+=texture2D(t,u+d*3.23)*.07;s+=texture2D(t,u-d*3.23)*.07;gl_FragColor=s;}'});
+const csQ=new THREE.Scene(),csQC=new THREE.OrthographicCamera(-1,1,1,-1,0,1);csQ.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),csBlur));
+const csCam=new THREE.OrthographicCamera(-CSW/2,CSW/2,CSW/2,-CSW/2,-.01,.4);csCam.rotation.x=Math.PI/2;csCam.updateMatrixWorld();
+const csPlane=new THREE.Mesh(new THREE.PlaneGeometry(CSW,CSW),new THREE.MeshBasicMaterial({map:csA.texture,transparent:true,depthWrite:false,opacity:.9,side:THREE.DoubleSide}));
+csPlane.rotation.x=Math.PI/2;csPlane.position.y=.002;csPlane.renderOrder=-1;csPlane.visible=false;scene.add(csPlane);
+function contactBake(){try{const hide=[floor,blob,csPlane,C&&C.root].filter(Boolean),was=hide.map(o=>o.visible);hide.forEach(o=>o.visible=false);
+  const pc=renderer.getClearColor(new THREE.Color()),pa=renderer.getClearAlpha();renderer.setClearColor(0,0);renderer.shadowMap.autoUpdate=false;
+  scene.overrideMaterial=csDepth;renderer.setRenderTarget(csA);renderer.clear();renderer.render(scene,csCam);scene.overrideMaterial=null;
+  for(let i=0;i<3;i++){csBlur.uniforms.t.value=csA.texture;csBlur.uniforms.d.value.set((1+i)/CS,0);renderer.setRenderTarget(csB);renderer.render(csQ,csQC);
+    csBlur.uniforms.t.value=csB.texture;csBlur.uniforms.d.value.set(0,(1+i)/CS);renderer.setRenderTarget(csA);renderer.render(csQ,csQC)}
+  renderer.setRenderTarget(null);renderer.setClearColor(pc,pa);renderer.shadowMap.autoUpdate=true;hide.forEach((o,i)=>o.visible=was[i]);csPlane.visible=true}catch(e){console.error(e)}}
+{const pes=placeEquipStatic;placeEquipStatic=function(){const r=pes.apply(this,arguments);CSD=1;return r}}
+
 /* ---------- visor ---------- */
 const Q=new URLSearchParams(location.search),COMPACT=Q.get('compact')==='1';
 if(COMPACT){document.documentElement.classList.add('compact');resize()}
@@ -3613,7 +3680,7 @@ playBtn.addEventListener('pointerdown',e=>e.stopPropagation());playBtn.onclick=(
 document.getElementById('speed').onchange=e=>{speed=parseFloat(e.target.value)||1};
 let visible=true,shown=false;new IntersectionObserver(es=>{visible=es[0].isIntersecting}).observe(stage);   // no dibuja si no se ve (ahorra batería)
 function loop(ts){requestAnimationFrame(loop);if(last===null)last=ts;if(document.hidden||!visible){last=ts;return}if(MOBILE&&ts-last<30)return;const dt=ts-last;last=ts;   /* v91: en cel ~30 cuadros por segundo (la mitad de trabajo, se ve igual de fluido) */
-  if(run)t=(t+dt*speed)%T;if(C){try{pose(progress(t))}catch(e){console.error(e)}try{rigFx()}catch(e){}if(C.bones.Hips){const h=C.bones.Hips.getWorldPosition(V());blob.position.x=h.x;blob.position.z=h.z}}placeCam();renderer.render(scene,cam);if(C&&!shown){shown=true;requestAnimationFrame(()=>document.documentElement.classList.add('ready'))}}
+  if(run)t=(t+dt*speed)%T;if(C){try{pose(progress(t))}catch(e){console.error(e)}try{rigFx()}catch(e){}if(C.bones.Hips){const h=C.bones.Hips.getWorldPosition(V());blob.position.x=h.x;blob.position.z=h.z}}if(CSD&&C){if(!CSAt)CSAt=ts+250;else if(ts>CSAt){CSD=0;CSAt=0;contactBake()}}placeCam();renderer.render(scene,cam);if(C&&!shown){shown=true;requestAnimationFrame(()=>document.documentElement.classList.add('ready'))}}
 applyMuscEJ();(window.__fbx||Promise.reject()).catch(()=>fetch('modelos/'+MOD+'.fbx').then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer()})).then(buf=>{
   const m=buildModel(new THREE.FBXLoader().parse(buf,''),HGT[MOD],[...new Set([exId,...(Q.get('vars')||'').split(',')].filter(k=>EX[k]).flatMap(k=>Object.keys(EX[k].musc||{pec:1})))]);   /* v128: músculos de todas las variantes, para cambiar sin recargar */C=m;G.add(m.root);try{loadNormalMap()}catch(e){}
   try{const env=envQ();if(env)C.bodyMats.forEach(mt=>{mt.envMap=env;mt.envMapIntensity=BODY_ENV;mt.needsUpdate=true})}catch(e){}   /* v126: reflejo de ambiente casi nulo (con .22 el cuerpo parecía resina) */
