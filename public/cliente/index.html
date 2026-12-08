@@ -533,6 +533,67 @@ html.bigtext .line,html.bigtext .card,html.bigtext .ex,html.bigtext .day,html.bi
 .wopt.main .wi{background:rgba(255,255,255,.2);color:#fff}
 .wopt.main small,.wopt.main .mch{color:inherit;opacity:.85}
 .wback{align-self:flex-start;display:inline-flex;align-items:center;gap:4px;margin:-4px 0 2px -6px}
+/* ===== v156: cuestionario inicial (perfil) — una pregunta por pantalla; avanza solo con "Aceptar" ===== */
+.qz{min-height:calc(100vh - 40px);display:flex;flex-direction:column;gap:14px;padding:14px 0 18px;max-width:560px;margin:0 auto}
+.qz-top{display:flex;align-items:center;gap:10px}
+.qz-back{display:inline-flex;align-items:center;gap:2px;height:44px;padding:0 14px 0 8px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:700 15px var(--body);flex:none;transition:transform .12s,opacity .2s}
+.qz-back:active{transform:scale(.95)}.qz-back[disabled]{opacity:0;pointer-events:none}
+.qz-back svg{width:20px;height:20px}
+.qz-bar{flex:1;height:6px;border-radius:999px;background:var(--line);overflow:hidden}
+.qz-bar i{display:block;height:100%;border-radius:999px;background:var(--accent);transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.qz-n{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;min-width:44px;text-align:right}
+.qz-body{display:flex;flex-direction:column;gap:10px}
+.qz-in-r .qz-body{animation:qzR .38s cubic-bezier(.2,.8,.2,1) both}.qz-in-l .qz-body{animation:qzL .38s cubic-bezier(.2,.8,.2,1) both}
+@keyframes qzR{from{opacity:0;transform:translateX(34px)}to{opacity:1;transform:none}}
+@keyframes qzL{from{opacity:0;transform:translateX(-34px)}to{opacity:1;transform:none}}
+.qz-sec{font-size:13px;font-weight:700;color:var(--accent);margin:4px 0 0}
+.qz h1{font-family:var(--display);font-weight:800;font-size:clamp(30px,8.5vw,40px);line-height:1;text-transform:uppercase;margin:0;text-wrap:balance}
+.qz-help{color:var(--muted);margin:0;font-size:15px}
+.qz-opts{display:grid;gap:10px;margin-top:6px}.qz-opts.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.qo{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;text-align:left;padding:13px 15px;border-radius:16px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;cursor:pointer;
+  transition:transform .14s,border-color .18s,background .18s,box-shadow .18s;animation:qzUp .42s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--k,0)*45ms + 60ms)}
+@keyframes qzUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.qo:active{transform:scale(.97)}
+.qo b{display:block;font-size:16px;font-weight:700;line-height:1.2}.qo small{display:block;color:var(--muted);font-size:13px;line-height:1.3;margin-top:2px}
+.qo .qck{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);flex:none;display:grid;place-items:center;transition:background .18s,border-color .18s}
+.qo.m .qck{border-radius:7px}
+.qo .qck svg{width:14px;height:14px;opacity:0;transform:scale(.3)}
+.qo[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 8px 20px -14px var(--accent)}
+.qo[aria-pressed="true"] .qck{background:var(--accent);border-color:var(--accent)}
+.qo[aria-pressed="true"] .qck svg{animation:qzPop .3s cubic-bezier(.3,1.6,.5,1) forwards}
+@keyframes qzPop{to{opacity:1;transform:scale(1)}}
+.qz-zone{margin-top:8px}.qz-zone h3{margin:0 0 8px;font-size:15px;font-weight:700}
+.qz .inp{font-size:18px}
+.qz-foot{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding-top:12px;position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 22%);padding-bottom:4px}
+.qz-foot .row2{display:flex;gap:10px}.qz-foot .row2>*{flex:1}
+.qz .go{transition:opacity .2s,transform .15s}.qz .go:active{transform:scale(.97)}
+.qz .go:disabled{opacity:.35}
+.qz .go.ready{animation:qzReady .45s cubic-bezier(.3,1.4,.5,1)}
+@keyframes qzReady{40%{transform:scale(1.035)}}
+.qz-ghost{display:flex;align-items:center;justify-content:center;width:100%;border-radius:14px;padding:14px;background:var(--surface);border:1.5px solid var(--line);color:var(--ink);font-family:var(--display);font-weight:800;font-size:20px;text-transform:uppercase;letter-spacing:.06em}
+.qz-skip{align-self:center;background:none;border:0;color:var(--muted);font:600 14px var(--body);padding:10px}
+.qz-card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:16px;animation:qzUp .45s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--k,0)*80ms)}
+.qz-card h3{margin:0 0 8px;font-size:13px;font-weight:700;color:var(--muted)}
+.qz-hero{background:var(--accent);color:#fff;border-radius:24px;padding:20px;animation:qzUp .45s cubic-bezier(.2,.8,.2,1) both;box-shadow:0 14px 30px -14px color-mix(in srgb,var(--accent) 70%,transparent)}
+.qz-hero small{font-size:13px;opacity:.85}.qz-hero h2{font-family:var(--display);font-weight:800;font-size:32px;line-height:1;text-transform:uppercase;margin:4px 0 10px}
+.qz-hero p{margin:0;font-size:15px;line-height:1.5}
+.qz-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.qz-chips span{background:rgba(255,255,255,.2);padding:5px 11px;border-radius:999px;font-size:13px;font-weight:700;white-space:nowrap}
+.qz-row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line);font-size:15px}.qz-row:first-of-type{border-top:0}
+.qz-row span:first-child{color:var(--muted)}.qz-row span:last-child{font-weight:700;text-align:right}
+.qz-inj{padding:9px 0;border-top:1px solid var(--line)}.qz-inj:first-of-type{border-top:0}
+.qz-inj b{display:flex;justify-content:space-between;gap:8px;font-size:15px}.qz-inj em{font-style:normal;font-size:12px;color:var(--accent);white-space:nowrap}
+.qz-inj p{margin:3px 0 0;font-size:14px;color:var(--muted)}
+.qz-alert{border-radius:16px;padding:14px;background:color-mix(in srgb,var(--warn) 16%,var(--surface));color:var(--ink);font-size:14px;animation:qzUp .45s both}
+.qz-alert b{display:block;color:var(--warn);margin-bottom:2px}
+.qz-note{font-size:13px;color:var(--muted);text-align:center;margin:0}
+.qz-edit .qo{animation-delay:calc(var(--k,0)*30ms)}
+.qz-body:has(.qz-done){flex:1}.qz-done{flex:1;min-height:60vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px}
+.qz-done .ring{width:96px;height:96px;border-radius:50%;background:var(--accent);display:grid;place-items:center;animation:qzPop2 .5s cubic-bezier(.3,1.5,.5,1) both;box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 50%,transparent);animation:qzPop2 .5s cubic-bezier(.3,1.5,.5,1) both,qzPulse 1.4s .5s ease-out}
+.qz-done .ring path{stroke-dasharray:30;stroke-dashoffset:30;animation:qzDraw .45s .35s ease-out forwards}
+@keyframes qzPop2{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+@keyframes qzDraw{to{stroke-dashoffset:0}}
+@keyframes qzPulse{to{box-shadow:0 0 0 26px transparent}}
+@media (prefers-reduced-motion:reduce){.qz *,.qz{animation:none!important;transition:none!important}.qo[aria-pressed="true"] .qck svg{opacity:1;transform:none}.qz-done .ring path{stroke-dashoffset:0}}
 </style>
 <link rel="stylesheet" href="../shared/liquid.css?v=93">
 
@@ -546,6 +607,7 @@ html.bigtext .line,html.bigtext .card,html.bigtext .ex,html.bigtext .day,html.bi
 <script src="../shared/liquid.js" defer></script>
 <div id="player" class="player" hidden></div>
 <div id="layer"></div>
+<script src="../shared/perfil.js?v=156"></script>
 
 <script>
 /* v55: nunca abrir el teclado solo; marca el campo y lo muestra */
@@ -626,6 +688,7 @@ function swapFor(dk,date){const m=iso(monday);if(date<m||date>addISO(m,6))return
   return DAYS.map(x=>x[0]).find(k=>WEEK[k]&&!done.has(k))||dk}
 function doneWhen(k){const m=iso(monday);return SESSIONS.find(s=>s.day===k&&s.date>=m)||null}
 function render(){
+  if(QF.open)return;   // v156: el cuestionario ocupa la pantalla
   if(window.__waitClient&&!CLIENT)return;   // v101: nunca pintar una sesión vacía mientras llegan tus datos
   const navTab=COACH&&(S.tab==="semana"||S.tab==="progreso")?"mas":S.tab;
   document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("on",t.dataset.tab===navTab));
@@ -1775,7 +1838,8 @@ function checkPing(){const pg=CLIENT?.ping;if(!pg?.id||pg.id===pingSeen()||$("#p
 function apply(){if(!CLIENT)return;if(window.__waitClient){window.__waitClient=false;clearTimeout(window.__waitT);document.querySelector(".tabs").hidden=false}setTimeout(checkPing,300);
   ME.full=CLIENT.name||"";ME.name=(CLIENT.name||"").split(" ")[0];ME.goal=CLIENT.goal||"";ME.note=CLIENT.note||"";
   WEEK=mapRoutine(effRoutineC(CLIENT));rebuildUnits();syncP();if(!pOpen())render();warm3D();
-  if(REOPEN){REOPEN=false;setTimeout(()=>{if(P&&!P.paused&&!pOpen()){unlockAudio();reopen()}},60)}}
+  if(REOPEN){REOPEN=false;setTimeout(()=>{if(P&&!P.paused&&!pOpen()){unlockAudio();reopen()}},60)}
+  setTimeout(maybeQuiz,400)}   // v156: cuestionario inicial la primera vez
 /* ===== v94: el entrenador también entra a Reps (Mi entreno) y desde aquí abre su panel (pestaña Coach).
    En la app de Android, Google no deja iniciar sesión dentro de la app: se abre Chrome en /entrar/ y regresa con el token. */
 const COACH_BTN=`<button class="btn ghost" id="coach-go" style="align-self:center;color:var(--muted)">Soy entrenador</button>`;
@@ -1970,64 +2034,202 @@ async function notTrainer(u){const intent=getIntent();
   try{await FB.auth.out()}catch(e){}
   gate(`${WBACK}<div class="eyebrow">Reps</div><h1>No encontré tu cuenta</h1><p class="muted" style="margin:0">Esa cuenta de Google todavía no está en Reps.</p>
     <button class="go" id="w-new">Soy nuevo</button><button class="btn ghost" id="w-code" style="align-self:center">Tengo un código</button>`)}
-/* Cuestionario corto → semana armada con la biblioteca */
-let QZ={};
-const QSTEPS=[
-  ["dias","¿Cuántos días a la semana?","",[["2","2 días"],["3","3 días"],["4","4 días"],["5","5 días"]]],
-  ["meta","¿Qué buscas?","",[["musculo","Ganar músculo"],["grasa","Bajar grasa"],["salud","Fuerza y salud"]]],
-  ["nivel","¿Cómo vas?","",[["nuevo","Empezando","Nunca o casi nunca he entrenado"],["base","Ya entreno","Conozco las máquinas"]]],
-  ["edad","¿Qué edad tienes?","Ajusta cómo sube tu peso.",[["30","Menos de 40"],["45","40 a 49"],["55","50 o más"]]],
-  ["anim","Tu animación","Quién hace los ejercicios en pantalla.",[["hombre","Hombre"],["mujer","Mujer"]]]];
-function quiz(u){QZ={uid:u.uid,name:(u.displayName||"").trim(),step:-1};quizStep()}
-function quizStep(){const i=QZ.step,dots=`<div style="display:flex;gap:5px">${[-1,...QSTEPS.keys()].map(k=>`<i style="height:4px;flex:1;border-radius:2px;background:${k<=i?"var(--accent)":"var(--line)"}"></i>`).join("")}</div>`;
-  const back=`<button class="btn ghost wback" id="qz-back"><span style="font-size:20px;line-height:1">‹</span> Atrás</button>`;
-  if(i<0)return gate(`${dots}<div class="eyebrow">Tu rutina</div><h1>¿Cómo te llamas?</h1>
-    <input class="inp" id="qz-name" autocomplete="name" autocapitalize="words" value="${esc(QZ.name)}" placeholder="Tu nombre"><button class="go" id="qz-next">Siguiente</button>`);
-  const [k,t,sub,ops]=QSTEPS[i];
-  gate(`${back}${dots}<h1>${t}</h1>${sub?`<p class="muted" style="margin:0">${sub}</p>`:""}
-    ${ops.map(([v,l,d])=>`<button class="wopt${QZ[k]===v?" main":""}" data-qz="${k}" data-v="${v}"><span><b>${l}</b>${d?`<small>${d}</small>`:""}</span></button>`).join("")}`)}
+/* ===== v156: cuestionario inicial completo (shared/perfil.js). Una pregunta por pantalla; se avanza con "Aceptar"
+   y se puede regresar con "Atrás". Al final: resumen + descripción del usuario con Aceptar / Rechazar.
+   - mode "solo": alta de quien entrena solo (o solo que ya existe) → al aceptar arma su semana.
+   - mode "cliente": cliente de un coach, la primera vez que entra → guarda su perfil en perfiles/{id} para el coach. */
+var QF={open:false,a:{},i:0,dir:1,stage:"q",mode:"solo",u:null,name:"",fromEdit:false};
+let PERF={loaded:false,doc:null};
+const QCHK=`<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+const QBACK=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>`;
+function qVis(){return PERFIL.Q.filter(q=>(!q.solo||QF.mode==="solo")&&(!q.when||q.when(QF.a)))}
+function qDone(q){const a=QF.a;if(q.levels)return PERFIL.zonas(a).every(z=>(a.nivel||{})[z]);if(q.multi)return (a[q.id]||[]).length>0;return !!a[q.id]}
+function qzOpen(mode,o={}){
+  const old=CLIENT?.perfil?.a||PERF.doc?.a||{};
+  const ageOld=+(CLIENT?.age||0),edad=ageOld?(ageOld<30?"18":ageOld<40?"30":ageOld<50?"40":ageOld<60?"50":"60"):"";
+  QF={open:true,a:{...(edad?{edad}:{}),...(CLIENT?.anim?{pers:CLIENT.anim==="mujer"?"mujer":"hombre"}:{}),...structuredClone(old)},i:0,dir:1,stage:mode==="solo"&&!o.existing?"name":"q",mode,u:o.u||null,existing:!!o.existing,
+    name:o.name||CLIENT?.name||"",fromEdit:false};
+  document.querySelector(".tabs").hidden=true;qzDraw();scrollTo(0,0)}
+function qzClose(){QF.open=false;document.querySelector(".tabs").hidden=false;render()}
+function qzOpt(v,b,s,on,multi,k,extra=""){return `<button class="qo${multi?" m":""}" aria-pressed="${on}" data-qv="${esc(v)}" style="--k:${k}" ${extra}><span class="qck">${QCHK}</span><span><b>${b}</b>${s?`<small>${s}</small>`:""}</span></button>`}
+function qzShell(body,foot,o={}){
+  const L=qVis(),n=L.length+(QF.mode==="solo"&&!QF.existing?1:0);
+  const pos=QF.stage==="name"?0:QF.stage==="q"?QF.i+(QF.mode==="solo"&&!QF.existing?1:0):n;
+  const canBack=!(QF.stage==="q"&&QF.i===0&&QF.mode==="cliente")&&QF.stage!=="done";
+  $("#app").innerHTML=`<div class="qz qz-in-${QF.dir>0?"r":"l"}">
+    <div class="qz-top"><button class="qz-back" id="qz-b" ${canBack?"":"disabled"} aria-label="Regresar">${QBACK}Atrás</button>
+      <div class="qz-bar"><i style="width:${Math.round(pos/n*100)}%"></i></div><span class="qz-n">${o.count||`${Math.min(pos+1,n)} de ${n}`}</span></div>
+    <div class="qz-body">${body}</div><div class="qz-foot">${foot}</div></div>`}
+function qzDraw(){
+  if(QF.stage==="name")return qzShell(`<p class="qz-sec">Tu rutina</p><h1>¿Cómo te llamas?</h1><p class="qz-help">Así te vamos a saludar en la app.</p>
+      <input class="inp" id="qz-name" autocomplete="name" autocapitalize="words" value="${esc(QF.name)}" placeholder="Tu nombre">`,
+    `<button class="go" id="qz-ok" ${QF.name.trim()?"":"disabled"}>Aceptar</button>`);
+  if(QF.stage==="s")return qzSum();
+  if(QF.stage==="e")return qzEdit();
+  const L=qVis();QF.i=Math.max(0,Math.min(QF.i,L.length-1));const q=L[QF.i],a=QF.a;
+  let h=`<p class="qz-sec">${q.sec}</p><h1>${q.t}</h1>${q.h?`<p class="qz-help">${q.h}</p>`:""}`;
+  if(q.levels)h+=PERFIL.zonas(a).map(z=>`<div class="qz-zone"><h3>${PERFIL.ZN[z]}</h3><div class="qz-opts">${PERFIL.LVL.map((l,k)=>qzOpt(l[0],l[1],l[2],(a.nivel||{})[z]===l[0],0,k,`data-qz="${z}"`)).join("")}</div></div>`).join("");
+  else h+=`<div class="qz-opts${q.g?" g2":""}">${q.o.map((o,k)=>qzOpt(o[0],o[1],o[2],q.multi?(a[q.id]||[]).includes(o[0]):a[q.id]===o[0],q.multi,k)).join("")}</div>`;
+  const last=QF.i===L.length-1;
+  qzShell(h,`<button class="go" id="qz-ok" ${qDone(q)?"":"disabled"}>${last?"Aceptar y ver resumen":"Aceptar"}</button>${QF.mode==="cliente"&&QF.i===0&&!QF.fromEdit?`<button class="qz-skip" id="qz-later">Ahora no</button>`:""}`)}
+function qzPick(btn){
+  const q=qVis()[QF.i],v=btn.dataset.qv,a=QF.a;if(!q)return;
+  if(q.levels)a.nivel={...(a.nivel||{}),[btn.dataset.qz]:v};
+  else if(q.multi){let s=new Set(a[q.id]||[]);if(v===q.none)s=new Set(s.has(v)?[]:[v]);else{s.delete(q.none);s.has(v)?s.delete(v):s.add(v)}a[q.id]=[...s];
+    if(q.id==="zonas"&&a.nivel)for(const z in a.nivel)if(!a.zonas.includes(z))delete a.nivel[z]}
+  else a[q.id]=v;
+  /* sin pasar sola a la siguiente: solo se marca la opción y se activa "Aceptar" */
+  const box=btn.closest(".qz-opts");
+  if(q.multi)btn.setAttribute("aria-pressed",String(a[q.id].includes(v))),box.querySelectorAll(".qo").forEach(b=>b.setAttribute("aria-pressed",String(a[q.id].includes(b.dataset.qv))));
+  else box.querySelectorAll(".qo").forEach(b=>b.setAttribute("aria-pressed",String(b===btn)));
+  const ok=$("#qz-ok");if(ok){const was=ok.disabled;ok.disabled=!qDone(q);if(was&&!ok.disabled){ok.classList.remove("ready");void ok.offsetWidth;ok.classList.add("ready")}}}
+function qzNext(){
+  if(QF.stage==="name"){const n=($("#qz-name")?.value||"").trim();if(!n)return;QF.name=n;QF.stage="q";QF.i=0;QF.dir=1;return qzDraw()}
+  const L=qVis(),q=L[QF.i];if(!q||!qDone(q))return;QF.dir=1;
+  if(QF.fromEdit){const k=L.findIndex((x,j)=>j>QF.i&&!qDone(x));if(k<0){QF.fromEdit=false;QF.stage="s";return qzDraw()}QF.i=k;return qzDraw()}
+  if(QF.i<L.length-1){QF.i++;return qzDraw()}
+  QF.stage="s";qzDraw()}
+function qzBack(){QF.dir=-1;
+  if(QF.stage==="e"){QF.stage="s";return qzDraw()}
+  if(QF.stage==="s"){QF.stage="q";QF.i=qVis().length-1;return qzDraw()}
+  if(QF.stage==="name"){QF.open=false;return newUser()}
+  if(QF.fromEdit){QF.fromEdit=false;QF.stage="e";return qzDraw()}
+  if(QF.i>0){QF.i--;return qzDraw()}
+  if(QF.mode==="solo"&&!QF.existing){QF.stage="name";return qzDraw()}
+  if(QF.mode==="solo"&&QF.existing)return qzClose()}
+function qzPlan(a){
+  const d=+a.dias,casa=a.lugar==="casa",eq=a.equipo||[],soloCuerpo=a.lugar!=="gym"&&(!eq.length||eq.includes("nada"));
+  const split=d<=3?"Cuerpo completo":d===4?"Torso / pierna":"Empuje / jalón / pierna";
+  let equipo=a.lugar==="gym"?"Máquinas, poleas y peso libre":soloCuerpo?"Peso corporal":eq.map(x=>PERFIL.lab("equipo",x).toLowerCase()).join(", ");
+  if(a.lugar==="ambos")equipo="Gym y en casa: "+equipo;
+  const ej=a.dur==="20"?"4":a.dur==="45"?"5":"6";
+  return{split,equipo,ej,series:PERFIL.riesgo(a).length?"2":a.dur==="20"?"2–3":"3–4",reps:PERFIL.reps(a),lugar:a.lugar==="gym"?"Gym":casa?"Casa":"Gym y casa"}}
+function qzSum(){
+  const a=QF.a,p=qzPlan(a),risk=PERFIL.riesgo(a),cu=PERFIL.cuidados(a),solo=QF.mode==="solo";
+  let h=`<div class="qz-hero"><small>${solo?"Tu perfil":"Tu perfil para "+esc(ME.trainer||"tu entrenador")}</small><h2>${esc(PERFIL.lab("obj",a.obj))}</h2><p>${esc(PERFIL.desc(a,QF.name.split(" ")[0]))}</p>
+    <div class="qz-chips"><span>${a.dias} días</span><span>${esc(PERFIL.lab("dur",a.dur).split(" · ")[0])}</span><span>${p.lugar}</span>${a.abs!=="no"?"<span>Abdomen</span>":""}</div></div>`;
+  if(risk.length)h+=`<div class="qz-alert"><b>Antes de empezar, consulta a tu médico</b>Marcaste: ${esc(risk.map(r=>PERFIL.lab("parq",r).toLowerCase()).join(", "))}. ${solo?"Tu rutina arranca suave (2 series, 12–15 reps) hasta que un médico te dé el visto bueno.":"Tu entrenador lo va a ver antes de subirte la intensidad."}</div>`;
+  let k=1;
+  if(solo)h+=`<div class="qz-card" style="--k:${k++}"><h3>Tu plan</h3>
+    <div class="qz-row"><span>División</span><span>${p.split}</span></div>
+    <div class="qz-row"><span>Equipo</span><span>${esc(p.equipo)}</span></div>
+    <div class="qz-row"><span>Ejercicios por día</span><span>${p.ej}${a.dur==="20"?" en biseries":""}</span></div>
+    <div class="qz-row"><span>Series</span><span>${p.series}</span></div>
+    <div class="qz-row"><span>Repeticiones al inicio</span><span>${p.reps}</span></div>
+    <div class="qz-row"><span>Personaje 3D</span><span>${a.pers==="mujer"?"Mujer":"Hombre"}</span></div></div>`;
+  if(cu.length)h+=`<div class="qz-card" style="--k:${k++}"><h3>Cuidados por lesión</h3>${cu.map(c=>`<div class="qz-inj"><b>${esc(c.zona)}<em>${esc(c.nivel)}</em></b><p>${esc(c.txt)}</p></div>`).join("")}</div>`;
+  h+=`<p class="qz-note">${solo?(QF.existing&&Object.keys(CLIENT?.routine||{}).length?"Al aceptar se arma tu rutina de nuevo con estas respuestas (reemplaza la actual).":"Al aceptar se arma tu rutina con estas respuestas."):`${esc(ME.trainer||"Tu entrenador")} verá este resumen para ajustar tu rutina.`}</p>`;
+  qzShell(h,`<div class="row2"><button class="qz-ghost" id="qz-no">Rechazar</button><button class="go" id="qz-yes">Aceptar</button></div>`,{count:"Resumen"})}
+function qzEdit(){
+  const L=qVis(),a=QF.a;
+  const val=q=>q.levels?PERFIL.zonas(a).map(z=>PERFIL.ZN[z]+": "+((PERFIL.LVL.find(l=>l[0]===(a.nivel||{})[z])||[])[1]||"").toLowerCase()).join(" · "):q.multi?(a[q.id]||[]).map(x=>PERFIL.lab(q.id,x)).join(", "):PERFIL.lab(q.id,a[q.id]);
+  const nm=QF.mode==="solo"&&!QF.existing?`<button class="qo" data-qe="name" style="--k:0"><span><b>¿Cómo te llamas?</b><small>${esc(QF.name)}</small></span></button>`:"";
+  qzShell(`<p class="qz-sec">Rechazaste el resumen</p><h1>¿Qué quieres cambiar?</h1><p class="qz-help">Toca una respuesta para corregirla.</p>
+    <div class="qz-opts qz-edit">${nm}${L.map((q,k)=>`<button class="qo" data-qe="${k}" style="--k:${k+1}"><span><b>${q.t}</b><small>${esc(val(q))}</small></span></button>`).join("")}</div>`,
+    `<button class="go" id="qz-sum">Ver resumen otra vez</button>`,{count:"Cambiar"})}
+function qzThanks(t,sub){QF.stage="done";
+  qzShell(`<div class="qz-done"><div class="ring"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h1>${t}</h1><p class="qz-help">${sub}</p></div>`,"",{count:"Listo"})}
+function perfilData(){const a=QF.a;return{v:PERFIL.V,a:structuredClone(a),desc:PERFIL.desc(a),name:QF.name||CLIENT?.name||"",mode:QF.mode,at:Date.now()}}
+async function savePerfil(id,data){
+  try{await Promise.race([FB.db.doc("perfiles/"+id).set(data,{confirm:true}),new Promise((_,r)=>setTimeout(()=>r({code:"timeout"}),6000))]);try{localStorage.removeItem("reps-perfil-"+id)}catch(e){}return true}
+  catch(e){try{localStorage.setItem("reps-perfil-"+id,JSON.stringify(data))}catch(x){}console.warn("perfil pendiente:",e?.code||e);return false}}
+async function qzAccept(){
+  const b=$("#qz-yes");if(b){b.disabled=true;b.textContent="Guardando…"}
+  if(QF.mode==="cliente"){const data=perfilData();PERF.doc=data;await savePerfil(CID,data);
+    qzThanks("¡Gracias!",`${esc(ME.trainer||"Tu entrenador")} ya tiene tu perfil.`);setTimeout(qzClose,1600);return}
+  return buildSolo()}
+function maybeQuiz(){
+  if(QF.open||!CLIENT||!PERF.loaded||selfMode()||COACH)return;
+  if((PERF.doc?.v||0)>=PERFIL.V||(CLIENT.perfil?.v||0)>=PERFIL.V)return;
+  try{if(localStorage.getItem("reps-perfil-"+CID)||sessionStorage.getItem("reps-perfil-later"))return}catch(e){}
+  if(P||pOpen()||REOPEN)return;
+  qzOpen(CLIENT.solo?"solo":"cliente",{existing:true})}
 document.addEventListener("click",e=>{
-  if(e.target.closest("#n-solo"))return signupGoogle("solo");
-  if(e.target.closest("#n-coach"))return signupGoogle("coach");
-  if(e.target.closest("#w-new2"))return newUser();
-  if(e.target.closest("#qz-next")){const n=($("#qz-name")?.value||"").trim();if(!n){$("#qz-name").classList.add("need");return}QZ.name=n;QZ.step=0;return quizStep()}
-  if(e.target.closest("#qz-back")){QZ.step--;return quizStep()}
-  const q=e.target.closest("[data-qz]");if(q){QZ[q.dataset.qz]=q.dataset.v;q.classList.add("main");
-    setTimeout(()=>{QZ.step++;QZ.step>=QSTEPS.length?buildSolo():quizStep()},140)}});
-document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="qz-name")$("#qz-next")?.click()});
-/* Plantillas por número de días: cada día es una lista de patrones de movimiento (los mismos de la biblioteca) */
+  if(!QF.open)return;
+  const o=e.target.closest(".qo[data-qv]");if(o)return qzPick(o);
+  const ed=e.target.closest("[data-qe]");if(ed){QF.dir=1;if(ed.dataset.qe==="name"){QF.stage="name";return qzDraw()}QF.stage="q";QF.i=+ed.dataset.qe;QF.fromEdit=true;return qzDraw()}
+  if(e.target.closest("#qz-ok"))return qzNext();
+  if(e.target.closest("#qz-b"))return qzBack();
+  if(e.target.closest("#qz-no")){QF.dir=1;QF.stage="e";return qzDraw()}
+  if(e.target.closest("#qz-sum")){QF.dir=-1;QF.stage="s";return qzDraw()}
+  if(e.target.closest("#qz-yes"))return qzAccept();
+  if(e.target.closest("#qz-later")){try{sessionStorage.setItem("reps-perfil-later","1")}catch(x){}return qzClose()}});
+document.addEventListener("input",e=>{if(e.target.id==="qz-name"){QF.name=e.target.value;const ok=$("#qz-ok");if(ok)ok.disabled=!e.target.value.trim()}});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="qz-name")qzNext()});
+function quiz(u){qzOpen("solo",{u,name:(u.displayName||"").trim()})}
+/* Plantillas por número de días: cada día es una lista de patrones de movimiento (los mismos de la biblioteca).
+   v156: el abdomen ya no va en la plantilla; se agrega según la respuesta de abdomen. */
 const SPLITS={
-  2:[["Cuerpo completo A",["sentadilla","empuje_h","remo","bisagra","hombro_lat","core_estab"]],["Cuerpo completo B",["prensa|sentadilla","jalon_v","empuje_v","curl_fem","flex_codo","core_flex"]]],
-  3:[["Cuerpo completo A",["sentadilla","empuje_h","remo","curl_fem","hombro_lat","core_estab"]],["Cuerpo completo B",["bisagra","jalon_v","empuje_v","zancada","ext_codo","core_flex"]],["Cuerpo completo C",["sentadilla","empuje_h","jalon_v","ext_cadera","flex_codo","pantorrilla"]]],
-  4:[["Superior A",["empuje_h","remo","empuje_v","jalon_v","hombro_lat","ext_codo"]],["Inferior A",["sentadilla","curl_fem","zancada","ext_rodilla","pantorrilla","core_estab"]],["Superior B",["jalon_v","empuje_h","remo","hombro_post","flex_codo","apertura|hombro_lat"]],["Inferior B",["bisagra","sentadilla","ext_cadera","abd_cadera","pantorrilla","core_flex"]]],
-  5:[["Empuje",["empuje_h","empuje_v","apertura|empuje_h","hombro_lat","ext_codo","core_estab"]],["Jalón",["jalon_v","remo","remo","hombro_post","flex_codo","core_flex"]],["Pierna A",["sentadilla","sentadilla","zancada","ext_rodilla","pantorrilla","core_estab"]],["Superior",["empuje_h","jalon_v","empuje_v","remo","hombro_lat","flex_codo"]],["Pierna B",["bisagra","ext_cadera","curl_fem","abd_cadera","zancada","pantorrilla"]]]};
-const SDAYS={2:["lun","jue"],3:["lun","mie","vie"],4:["lun","mar","jue","vie"],5:["lun","mar","mie","jue","vie"]};
-const SDOSE={musculo:{reps:"8-12",rest:"90"},grasa:{reps:"12-15",rest:"60"},salud:{reps:"10-12",rest:"75"}};
-const ISOL=/hombro_lat|hombro_post|ext_codo|flex_codo|pantorrilla|core|apertura|abd_cadera|ext_rodilla|curl_fem/;
+  2:[["Cuerpo completo A",["sentadilla","empuje_h","remo","bisagra","hombro_lat","ext_codo"]],["Cuerpo completo B",["prensa|sentadilla","jalon_v","empuje_v","curl_fem","flex_codo","ext_cadera"]]],
+  3:[["Cuerpo completo A",["sentadilla","empuje_h","remo","curl_fem","hombro_lat","flex_codo"]],["Cuerpo completo B",["bisagra","jalon_v","empuje_v","zancada","ext_codo","hombro_post"]],["Cuerpo completo C",["sentadilla","empuje_h","jalon_v","ext_cadera","flex_codo","pantorrilla"]]],
+  4:[["Superior A",["empuje_h","remo","empuje_v","jalon_v","hombro_lat","ext_codo"]],["Inferior A",["sentadilla","curl_fem","zancada","ext_rodilla","pantorrilla","ext_cadera"]],["Superior B",["jalon_v","empuje_h","remo","hombro_post","flex_codo","apertura|hombro_lat"]],["Inferior B",["bisagra","sentadilla","ext_cadera","abd_cadera","pantorrilla","curl_fem"]]],
+  5:[["Empuje",["empuje_h","empuje_v","apertura|empuje_h","hombro_lat","ext_codo","hombro_ant|ext_codo"]],["Jalón",["jalon_v","remo","remo","hombro_post","flex_codo","flex_codo"]],["Pierna A",["sentadilla","sentadilla","zancada","ext_rodilla","pantorrilla","abd_cadera"]],["Superior",["empuje_h","jalon_v","empuje_v","remo","hombro_lat","flex_codo"]],["Pierna B",["bisagra","ext_cadera","curl_fem","abd_cadera","zancada","pantorrilla"]]]};
+SPLITS[6]=[SPLITS[5][0],SPLITS[5][1],SPLITS[5][2],["Empuje B",SPLITS[5][0][1]],["Jalón B",SPLITS[5][1][1]],SPLITS[5][4]];
+const SDAYS={2:["lun","jue"],3:["lun","mie","vie"],4:["lun","mar","jue","vie"],5:["lun","mar","mie","jue","vie"],6:["lun","mar","mie","jue","vie","sab"]};
+const ISOL=/hombro_lat|hombro_post|hombro_ant|ext_codo|flex_codo|pantorrilla|core|apertura|abd_cadera|ext_rodilla|curl_fem/;
+/* En casa: qué se puede hacer con lo que hay */
+const GYMW=/m[aá]quina|polea|prensa|smith|hack|jal[oó]n|nautilus|hammer|pec deck|paralelas|silla de capit|coaster|declinado|scott|predicador|grillete|tko|barra z|con barra|barra larga|barra fija|remo t\b|sentadilla libre/i;
+const BODYW=/plancha|elevaci[oó]n de piernas (estiradas )?acostado|^sentadilla b[uú]lgara$|flexiones|peso corporal|^puente|^crunch/i;
+function homeOK(L,eq){const n=L.name||"";if(/dominadas|colgado de barra/i.test(n))return eq.has("barra");if(GYMW.test(n))return false;if(/banda|liga/i.test(n))return eq.has("ligas");if(BODYW.test(n))return true;
+  return /mancuerna/i.test(n)&&eq.has("manc")}   // en casa solo lo que dice claramente que es con mancuerna o sin equipo
+/* Ejercicios de casa sin animación todavía, para cuando la biblioteca no tiene uno que se pueda hacer */
+const HOMEFB={sentadilla:"Sentadilla con peso corporal",zancada:"Zancadas alternas sin peso",bisagra:"Peso muerto a una pierna sin peso",ext_cadera:"Puente de glúteo",curl_fem:"Curl femoral deslizando los pies (toalla)",
+  pantorrilla:"Elevación de talones en escalón",empuje_h:"Flexiones (lagartijas)",empuje_v:"Flexiones pica",remo:"Superman con jalón de brazos",jalon_v:"Superman en Y",ext_codo:"Flexiones diamante",
+  abd_cadera:"Abducción de cadera acostado de lado",hombro_post:"Superman en T",core_estab:"Plancha",core_flex:"Crunch abdominal"};
+/* Lesiones: patrones o nombres que no se programan según la zona y qué tan fuerte es */
+const INJX={hombro:{dolor:[["empuje_v","hombro_lat","hombro_ant","fondos","apertura"],/fondos|tras nuca/i],diag:[["empuje_v","hombro_lat","hombro_ant","fondos","apertura","empuje_h","empuje_inc"],/fondos/i]},
+  codo:{dolor:[[],/fondos|barra z|barra recta|con barra/i],diag:[["ext_codo","flex_codo"],/fondos/i]},
+  cuello:{dolor:[["empuje_v"],/encogimiento/i],diag:[["empuje_v"],/encogimiento/i]},
+  espalda:{dolor:[["bisagra"],/peso muerto|sentadilla libre|goblet|sentadilla con mancuernas|remo inclinado|smith|b[uú]lgara|hip thrust con barra/i],diag:[["bisagra","zancada"],/peso muerto|sentadilla libre|goblet|sentadilla con mancuernas|remo inclinado|smith|b[uú]lgara|hip thrust/i]},
+  cadera:{dolor:[["zancada","abd_cadera"],/sentadilla libre|b[uú]lgara/i],diag:[["zancada","abd_cadera","sentadilla","bisagra","ext_cadera"],null]},
+  rodilla:{dolor:[["sentadilla","zancada"],null],diag:[["sentadilla","zancada","ext_rodilla","curl_fem"],null]},
+  tobillo:{dolor:[["zancada"],/pantorrilla de pie|talones en step|sentadilla libre/i],diag:[["zancada","pantorrilla"],/pantorrilla de pie|talones|sentadilla libre/i]}};
+const INJP={hombro:/empuje|hombro|apertura/,codo:/codo/,cuello:/empuje_v|core_flex/,espalda:/bisagra|sentadilla|remo/,cadera:/sentadilla|zancada|bisagra|abd_cadera/,rodilla:/sentadilla|zancada|ext_rodilla|curl_fem/,tobillo:/zancada|pantorrilla|sentadilla/};
 function libOnce(){return new Promise(r=>{let un=null,done=false;const fin=v=>{if(done)return;done=true;try{un&&un()}catch(e){}r(v)};
   un=FB.db.collection("library").onSnapshot(sn=>{const o={};sn.docs.forEach(d=>o[d.id]={id:d.id,...d.data()});if(Object.keys(o).length)fin(o)},()=>fin({}));setTimeout(()=>fin({}),12000)})}
-function makeWeek(lib,qz){const all=Object.values(lib),nuevo=qz.nivel==="nuevo",dose=SDOSE[qz.meta]||SDOSE.salud,used=new Set(),week={};
+function makeWeek(lib,a){
+  const all=Object.values(lib),exp=+a.exp||0,nuevo=exp<=1,risk=PERFIL.riesgo(a).length>0,eq=new Set(a.equipo||[]),zs=PERFIL.zonas(a),used=new Set(),week={};
+  const reps=PERFIL.reps(a),rest=a.obj==="grasa"?"60":a.obj==="fuerza"&&!nuevo?"120":"90";
+  const nEx=a.dur==="20"?4:a.dur==="45"?5:6;
   const machine=x=>/m[aá]quina|polea|prensa|smith|hack|jal[oó]n/i.test(x.name||"");
-  const pick=pats=>{for(const pat of pats.split("|")){const o=all.filter(x=>x.pattern===pat);if(!o.length)continue;
-    o.sort((a,b)=>(used.has(a.id)-used.has(b.id))||(nuevo?(machine(b)-machine(a)):0)||(a.name||"").localeCompare(b.name||""));return o[0]}return null};
-  const n=+qz.dias||3;(SPLITS[n]||SPLITS[3]).forEach(([title,pats],di)=>{const ex=[];
-    pats.slice(0,nuevo?5:6).forEach(pt=>{const L=pick(pt);if(!L)return;used.add(L.id);const iso=ISOL.test(L.pattern||"");
-      ex.push({name:L.name,pattern:L.pattern||"",libId:L.id,sets:nuevo?(iso?"2":"3"):(iso?"3":"4"),reps:/core_estab/.test(L.pattern)?(L.reps||"30"):dose.reps,rest:iso?String(Math.min(+dose.rest,60)):dose.rest,
-        weight:"",unit:"lb",media:L.media||"",notes:L.notes||"",...(L.img?{img:L.img}:{}),load:L.load||"",bar:L.bar??"",equip:L.equip||"",uni:!!L.uni,barType:L.barType||"",ss:false})});
-    if(ex.length)week[SDAYS[n][di]]={title,exercises:ex}});
+  const banned=L=>zs.some(z=>{const lv=(a.nivel||{})[z],r=INJX[z]?.[lv];if(!r)return false;return r[0].includes(L.pattern)||(r[1]&&r[1].test(L.name||""))});
+  const bannedPat=pat=>zs.some(z=>{const r=INJX[z]?.[(a.nivel||{})[z]];return r&&r[0].includes(pat)});
+  const note=pat=>zs.filter(z=>(a.nivel||{})[z]!=="diag"&&INJP[z].test(pat)).map(z=>`Cuida tu ${PERFIL.ZN[z].toLowerCase()}: rango cómodo, sin dolor.`).join(" ");
+  const pick=(pats,home)=>{for(const pat of pats.split("|")){if(bannedPat(pat))continue;
+      const o=all.filter(x=>x.pattern===pat&&!banned(x)&&(!home||homeOK(x,eq)));
+      if(o.length){o.sort((p,q)=>(used.has(p.id)-used.has(q.id))||(nuevo&&!home?(machine(q)-machine(p)):0)||(p.name||"").localeCompare(q.name||""));return o[0]}
+      if(home&&HOMEFB[pat]){let nm=HOMEFB[pat];if(pat==="ext_codo"&&eq.has("banco"))nm="Fondos en banco o silla";if(pat==="empuje_h"&&exp===0)nm="Flexiones con rodillas apoyadas";if(pat==="jalon_v"&&eq.has("barra"))continue;
+        return{id:"fb_"+pat+(used.has("fb_"+pat)?"2":""),name:nm,pattern:pat,bw:true}}}return null};
+  const n=Math.min(6,Math.max(2,+a.dias||3));
+  SPLITS[n].forEach(([title,pats],di)=>{
+    const home=a.lugar==="casa"||(a.lugar==="ambos"&&di%2===1);const ex=[];
+    for(const pt of pats){if(ex.length>=Math.min(nEx,nuevo?5:6))break;const L=pick(pt,home);if(!L)continue;used.add(L.id);ex.push(mk(L,false))}
+    const abs=a.abs==="si"||(a.abs==="alg"&&di%2===0);
+    if(abs){const L=pick(di%2?"core_flex|core_estab":"core_estab|core_flex",home);if(L){used.add(L.id);ex.push(mk(L,true))}}
+    if(a.dur==="20"){for(let k=0;k+1<ex.length;k+=2)if(!/core/.test(ex[k].pattern)&&!/core/.test(ex[k+1].pattern))ex[k].ss=true}
+    if(ex.length)week[SDAYS[n][di]]={title:title+(a.lugar==="ambos"?(home?" · casa":" · gym"):""),exercises:ex}});
+  function mk(L,core){const iso=ISOL.test(L.pattern||"");const sets=risk?"2":a.dur==="20"?(iso?"2":"3"):nuevo?(iso?"2":"3"):(iso?"3":"4");
+    const nt=[L.notes||"",note(L.pattern||"")].filter(Boolean).join(" ");
+    return{name:L.name,pattern:L.pattern||"",...(L.bw?{}:{libId:L.id}),sets,reps:/core_estab/.test(L.pattern)?(L.reps||"30"):core?"15":L.bw&&!risk?"12-15":reps,rest:iso||core?String(Math.min(+rest,60)):rest,
+      weight:"",unit:"lb",media:L.media||"",notes:nt,...(L.img?{img:L.img}:{}),load:L.load||"",bar:L.bar??"",equip:L.equip||"",uni:!!L.uni,barType:L.barType||"",ss:false}}
   return week}
-async function buildSolo(){gate(`<div class="eyebrow">Tu rutina</div><h1>Armando tu semana…</h1><p class="muted" style="margin:0">Un momento.</p>`);
-  const u=FB.auth.user;if(!u||u.isAnonymous)return newUser();const id="s_"+u.uid,code=newCodeC();
-  const goal={musculo:"Ganar músculo",grasa:"Bajar grasa",salud:"Fuerza y salud"}[QZ.meta]||"";
-  try{await FB.db.doc("clients/"+id).set({name:QZ.name,goal,note:"",anim:QZ.anim||"hombre",age:QZ.edad||"",code,routine:{},createdAt:Date.now(),self:u.uid,solo:true,
-      quiz:{dias:QZ.dias,meta:QZ.meta,nivel:QZ.nivel,edad:QZ.edad},email:u.email||""},{confirm:true});
-    await FB.db.doc("links/"+u.uid).set({clientId:id,code,at:Date.now()},{confirm:true});
-    const week=makeWeek(await libOnce(),QZ);
-    await FB.db.doc("clients/"+id).update({routine:week},{confirm:true});
+async function buildSolo(){
+  const a=QF.a,existing=QF.existing;qzThanks("Armando tu semana…","Un momento.");
+  const u=FB.auth.user;if(!u||u.isAnonymous){QF.open=false;return newUser()}
+  const id="s_"+u.uid,goal={musculo:"Ganar músculo",grasa:"Bajar grasa",fuerza:"Ganar fuerza",salud:"Salud y condición",volver:"Volver a entrenar"}[a.obj]||"";
+  const perfil=perfilData();
+  try{
+    if(!existing){const code=newCodeC();
+      await FB.db.doc("clients/"+id).set({name:QF.name,goal,note:"",anim:a.pers||"hombre",age:PERFIL.edadNum(a),code,routine:{},createdAt:Date.now(),self:u.uid,solo:true,quiz:a,perfil,email:u.email||""},{confirm:true});
+      await FB.db.doc("links/"+u.uid).set({clientId:id,code,at:Date.now()},{confirm:true})}
+    const week=makeWeek(await libOnce(),a);
+    await FB.db.doc("clients/"+id).update({routine:week,goal,anim:a.pers||"hombre",age:PERFIL.edadNum(a),quiz:a,perfil},{confirm:true});
+    savePerfil(id,perfil);
     setIntent("");try{localStorage.setItem("mi-entreno",JSON.stringify({clientId:id}))}catch(e){}
+    if(existing){PERF.doc=perfil;qzThanks("Tu rutina está lista",`${Object.keys(week).length} días por semana. Empieza desde Hoy.`);setTimeout(qzClose,1600);return}
     location.replace(location.pathname+"?id="+encodeURIComponent(id))}
-  catch(e){gate(`<h1>No se pudo crear</h1><p class="muted" style="margin:0">Revisa tu internet e intenta otra vez.<br><small>${esc(e?.code||e?.message||"")}</small></p><button class="go" id="qz-retry">Reintentar</button>`)}}
-document.addEventListener("click",e=>{if(e.target.closest("#qz-retry"))buildSolo();if(e.target.closest("#solo-quiz")){const u=FB?.auth?.user;if(u){window.__waitClient=false;quiz(u);QZ.name=CLIENT?.name||QZ.name;quizStep()}}});
+  catch(e){QF.stage="s";qzShell(`<p class="qz-sec">Tu rutina</p><h1>No se pudo crear</h1><p class="qz-help">Revisa tu internet e intenta otra vez.<br><small>${esc(e?.code||e?.message||"")}</small></p>`,`<button class="go" id="qz-yes">Reintentar</button>`,{count:"Error"})}}
+document.addEventListener("click",e=>{if(e.target.closest("#solo-quiz")){const u=FB?.auth?.user;if(u){window.__waitClient=false;qzOpen("solo",{existing:true,u})}}});
 /* Coach nuevo: por ahora lista de espera (la base todavía es de un solo entrenador) */
 function waitForm(u){gate(`<div class="eyebrow">Coach nuevo</div><h1>Te apartamos un lugar</h1><p class="muted" style="margin:0">Estamos abriendo Reps para más coaches. Déjanos tus datos y te escribimos.</p>
     <input class="inp" id="wl-name" autocomplete="name" value="${esc(u.displayName||"")}" placeholder="Tu nombre">
@@ -2116,6 +2318,9 @@ function startData(){if(started)return;started=true;try{setupCoach()}catch(e){}s
   FB.db.query("sessions","clientId",CID).onSnapshot(snap=>{SESSIONS=snap.docs.map(d=>{const x=d.data();return{...x,volume:x.volume??x.volumeKg??0,minutes:x.minutes||0,sets:x.sets||0}});sessSeen=true;setTimeout(autoCloseC,1500);if(!pOpen())render()},lost);
   FB.db.doc("live/"+CID).onSnapshot(onLive,e=>{if(e?.code==="permission_denied")console.warn("live: faltan reglas")});
   FB.db.doc("meta/profile").onSnapshot(p=>{ME.trainer=p?.name||"Tu entrenador";ME.trainerPhone=p?.phone||"";if(!pOpen())render()},()=>{});
+  /* v156: perfil del cuestionario inicial; si quedó guardado en el cel sin subir, se vuelve a intentar */
+  try{const pend=localStorage.getItem("reps-perfil-"+CID);if(pend)setTimeout(()=>savePerfil(CID,JSON.parse(pend)),5000)}catch(e){}
+  FB.db.doc("perfiles/"+CID).onSnapshot(p=>{PERF.loaded=true;PERF.doc=p||null;maybeQuiz()},()=>{PERF.loaded=true;maybeQuiz()});
 }
 boot();
 </script>

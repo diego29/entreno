@@ -36,6 +36,11 @@ service cloud.firestore {
         && request.resource.data.self == request.auth.uid && request.resource.data.solo == true);
       allow delete: if isTrainer();
     }
+    // v156: perfil del cuestionario inicial. Lo escribe el propio cliente (o quien entrena solo) y lo lee su entrenador.
+    match /perfiles/{id} {
+      allow read: if isTrainer() || (linked() && myClient() == id);
+      allow write: if isTrainer() || (linked() && myClient() == id);
+    }
     // v99: coaches nuevos que quieren usar Reps (lista de espera)
     match /waitlist/{uid} {
       allow read, delete: if isTrainer();

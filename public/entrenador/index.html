@@ -143,6 +143,7 @@ h3{font-size:19px;font-weight:700}
 .row{display:flex;align-items:center;gap:10px}
 .grow{flex:1;min-width:0}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.pfcard{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}.pfhead{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;padding:0;text-align:left;color:inherit;font:inherit;cursor:pointer}.pfhead b{display:block;font-size:15px}.pfch{width:30px;height:30px;border-radius:50%;background:var(--surface2,rgba(127,127,127,.12));display:grid;place-items:center;font-weight:700;flex:none}.pfdesc{margin:0;font-size:14px;line-height:1.5}.pfrisk{font-size:13px;padding:10px;border-radius:12px;background:color-mix(in srgb,var(--warn) 14%,transparent)}.pfinj{display:flex;flex-direction:column;gap:2px;font-size:13px;border-top:1px solid var(--line);padding-top:8px}.pfinj em{font-style:normal;color:var(--accent);font-size:12px}.pfinj span{color:var(--muted)}
 .list-item{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px}
 .avatar{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font-family:var(--display);font-weight:800;font-size:20px;flex:none}
 .name{font-weight:700;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -708,6 +709,7 @@ body.dragmode{user-select:none;-webkit-user-select:none}
   <button class="tab" data-tab="progreso" id="tab-progreso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 20h18M5 16l4-5 4 3 6-8"/></svg>Progreso</button>
 </div></nav>
 <script src="../shared/liquid.js" defer></script>
+<script src="../shared/perfil.js?v=156"></script>
 <div id="player" class="player" hidden></div>
 <div id="layer"></div>
 
@@ -855,6 +857,8 @@ function startData(){setTimeout(()=>FB?.push?.refresh?.("trainer"),4000);
   if(started)return;started=true;document.querySelector(".tabs").hidden=false;
   const db=FB.db;S.db=db;ASSETS=FB.assets||null;render();
   const sub=(name,key)=>db.collection(name).onSnapshot(snap=>{S[key]={};snap.docs.forEach(d=>{const v=d.data()||{};if(name==="clients"&&v.solo)return;S[key][d.id]={id:d.id,...structuredClone(v)}});if(name==="clients"){S.ready=true;migrateKg();syncActiveSessions();syncCodes()}S.loaded[name]=true;render();if(name==="library")setTimeout(autoLib147,0);if(name==="clients")setTimeout(autoResume,300);if(name==="sessions"||name==="clients")setTimeout(autoClose,1500);if(name==="sessions")setTimeout(dropFinished,0)},err=>toast("Error al leer "+name+": "+err.code));
+  /* v156: perfiles del cuestionario inicial (sin aviso si las reglas todavía no lo permiten) */
+  db.collection("perfiles").onSnapshot(snap=>{S.perfiles={};snap.docs.forEach(d=>S.perfiles[d.id]=d.data()||{});render()},()=>{});
   sub("media","media");sub("clients","clients");sub("library","library");sub("templates","templates");sub("sessions","sessions");sub("logs","logs");sub("privnotes","priv");
   db.doc("meta/profile").onSnapshot(p=>{S.profile=p||{};render()});
   setTimeout(()=>FB.push?.refresh("trainer"),3000);
@@ -1068,6 +1072,7 @@ function viewClient(c){
     <div class="grow"><div class="eyebrow">${esc(c.goal||"Cliente")}${c.example?" · ejemplo":""}</div><h1 style="font-size:30px">${esc(c.name)}</h1></div>
     <button class="icon-btn" data-ping="${esc(c.id)}" aria-label="Mandar nota en vivo">${CHAT_SVG}</button><button class="icon-btn" id="edit-client" aria-label="Editar cliente">${ICON.edit}</button></div>`;
   h+=progCardHTML(c.id);
+  h+=perfilCardHTML(c.id);
   if(!S.week){const ds=dlOf(c);
     if(ds.on)h+=`<div class="dlbar"><span class="grow">↻ <b>Semana de recuperación</b> · ${ds.src==="auto"?esc(ds.why):"programada por ti"}. Mismas series con 20% menos peso.</span><button class="btn" data-dl="${ds.src==="auto"?"skip":"off"}" data-cid="${esc(c.id)}">Cancelar</button></div>`;
     else{const dc=declining(c.id);
@@ -2144,6 +2149,12 @@ function progItems(cid){const out=[],lim=isoD(new Date(Date.now()-21*864e5));
     x.prog.forEach(g=>{const k=exKey(g.ex);(by[k]??=[]).push(g)});
     Object.entries(by).forEach(([k,gs])=>{if(x.progDone?.[k])return;const fin=gs[gs.length-1];out.push({sid:x.id,k,cid:x.clientId,date:x.date,ex:fin.ex,gs,fin,first:gs[0]})})});
   return out.sort((a,b)=>(b.date||"").localeCompare(a.date||""))}
+/* v156: perfil que contestó el cliente en Reps (cuestionario inicial) */
+function perfilCardHTML(cid){const pf=S.perfiles?.[cid];if(!pf?.a||!window.PERFIL)return"";const a=pf.a,cu=PERFIL.cuidados(a),risk=PERFIL.riesgo(a),open=S.pfOpen===cid;
+  return `<div class="card pfcard"><button class="pfhead" data-pf="${esc(cid)}" aria-expanded="${open}"><span class="grow"><span class="eyebrow">Perfil del cuestionario${risk.length?' · <b style="color:var(--warn)">revisar salud</b>':""}${cu.length?` · ${cu.length} lesión${cu.length===1?"":"es"}`:""}</span><b>${esc(PERFIL.lab("obj",a.obj))} · ${esc(a.dias)} días · ${esc(PERFIL.lab("dur",a.dur).split(" · ")[0])}</b></span><span class="pfch">${open?"−":"+"}</span></button>
+    ${open?`<p class="pfdesc">${esc(PERFIL.desc(a))}</p>${risk.length?`<div class="pfrisk"><b>Marcó en seguridad:</b> ${esc(risk.map(r=>PERFIL.lab("parq",r).toLowerCase()).join(", "))}. Pídele valoración médica antes de subir la intensidad.</div>`:""}
+    ${cu.map(x=>`<div class="pfinj"><b>${esc(x.zona)} <em>${esc(x.nivel)}</em></b><span>${esc(x.txt)}</span></div>`).join("")}<small class="muted">Contestado el ${esc(new Date(pf.at||Date.now()).toLocaleDateString("es-MX",{day:"numeric",month:"short",year:"numeric"}))}</small>`:""}</div>`}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-pf]");if(!b)return;S.pfOpen=S.pfOpen===b.dataset.pf?null:b.dataset.pf;render()});
 function progCardHTML(cid){const it=progItems(cid);if(!it.length)return"";
   const askOf=x=>x.fin.when==="sesion"&&x.fin.to>x.fin.from&&S.clients[x.cid]?.progMode==="aprobar";const nAsk=it.filter(askOf).length;
   return `<div class="progcard"><div class="pc-h"><span class="pc-ic">${UPSVG}</span><b class="grow">${nAsk?`Progresiones por aprobar`:`Progreso automático · cambios de peso`}</b><span class="tag">${nAsk||it.length}</span></div>
