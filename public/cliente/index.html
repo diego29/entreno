@@ -2374,6 +2374,10 @@ document.addEventListener("click",e=>{
   if(e.target.closest("#w-new"))return newUser();
   if(e.target.closest("#w-coach"))return coachLogin();
   if(e.target.closest("#w-back"))return welcome();
+  /* v159.1: "Soy nuevo" — estos tres se perdieron en la v156 al cambiar el cuestionario */
+  if(e.target.closest("#n-solo"))return signupGoogle("solo");
+  if(e.target.closest("#n-coach"))return signupGoogle("coach");
+  if(e.target.closest("#w-new2"))return newUser();
   if(e.target.closest("#code1-go"))return tryCodeOnly()});
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="code1-in")tryCodeOnly()});
 function askLink(err){
