@@ -709,7 +709,7 @@ body.dragmode{user-select:none;-webkit-user-select:none}
   <button class="tab" data-tab="progreso" id="tab-progreso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 20h18M5 16l4-5 4 3 6-8"/></svg>Progreso</button>
 </div></nav>
 <script src="../shared/liquid.js" defer></script>
-<script src="../shared/perfil.js?v=156"></script>
+<script src="../shared/perfil.js?v=158"></script>
 <div id="player" class="player" hidden></div>
 <div id="layer"></div>
 
@@ -1461,6 +1461,7 @@ function viewProgress(){
       <div class="row" style="justify-content:space-between"><b>${esc(fDate(x.date,{weekday:"short",day:"numeric",month:"short"}))} · ${esc(x.title||"")}</b><span class="muted" style="font-size:12px">${x.minutes||"–"} min · ${x.sets||0} series</span></div>
       <div class="sessrow"><span>Energía</span><b>${energyDot(x.energyStart)} → ${energyDot(x.energyEnd)}</b></div>
       ${x.cardio?.machine||x.cardio?.min?`<div class="sessrow"><span>Cardio</span><b>${esc(x.cardio.machine||"Cardio")}${x.cardio.min?` · ${esc(x.cardio.min)} min`:""}${x.cardio.km?` · ${esc(x.cardio.km)} km`:""}${x.cardioPlan?.min?` <span class="muted" style="font-weight:500">(indicado ${esc(x.cardioPlan.min)} min)</span>`:""}</b></div>`:x.cardioPlan?`<div class="sessrow"><span>Cardio</span><b style="color:var(--accent)">No lo hizo (indicado ${esc(x.cardioPlan.min||"")} min)</b></div>`:""}
+      ${x.hurt?.length?`<div class="sessrow"><span>Molestia</span><b style="color:var(--warn)">${esc(hurtTxt(x.hurt))}</b></div>`:""}
       ${x.notes?`<div class="note" style="margin-top:6px">${esc(x.notes)}</div>`:""}<div class="sessmore">Ver resumen completo ›</div></button>`).join("")}</div>`}
   const withData=list.filter(x=>x.ss.length).length;
   h+=`<div class="eyebrow" style="margin-bottom:8px">${withData} de ${list.length} ejercicios con registros · toca uno para ver su gráfica</div><div class="stack">`;
@@ -1504,6 +1505,7 @@ function sessionView(id){
     <div class="card stack" style="margin-top:12px"><div class="eyebrow">Cardio</div>
       ${cp?`<div class="sessrow"><span>Indicado</span><b>${esc(cp.machine||"Cualquier aparato")}${cp.min?` · ${esc(cp.min)} min`:""}</b></div>`:""}
       ${did?`<div class="sessrow"><span>Hizo</span><b>${esc(cd.machine||"Cardio")}${cd.min?` · ${esc(cd.min)} min`:""}${cd.km?` · ${esc(cd.km)} km`:""}${cdMet===true?' <span class="delta up">✓ completo</span>':cdMet===false?' <span class="delta down">incompleto</span>':""}</b></div>`:`<div class="sub">${cp?"No registró cardio":"Sin cardio"}</div>`}</div>
+    ${x.hurt?.length?`<div class="card stack" style="margin-top:12px;border-color:var(--warn)"><div class="eyebrow" style="color:var(--warn)">Marcó molestia</div>${x.hurt.map(h=>`<div class="sessrow"><span>${esc(window.PERFIL?.ZN[h.zona]||h.zona)}</span><b>${esc(h.ex)}${h.serie?` · serie ${h.serie}`:""}</b></div>`).join("")}</div>`:""}
     ${x.dl?`<div class="dlbar" style="margin-top:12px">↻ Sesión de semana de recuperación (no cuenta para su progreso)</div>`:""}
     ${nextHTML(x.next,x.deloadNext)}
     ${x.notes?`<div class="card stack" style="margin-top:12px"><div class="eyebrow">Notas de ${x.by==="cliente"?esc(c.name):"la sesión"}</div><div style="white-space:pre-wrap">${esc(x.notes)}</div></div>`:""}
@@ -2149,6 +2151,8 @@ function progItems(cid){const out=[],lim=isoD(new Date(Date.now()-21*864e5));
     x.prog.forEach(g=>{const k=exKey(g.ex);(by[k]??=[]).push(g)});
     Object.entries(by).forEach(([k,gs])=>{if(x.progDone?.[k])return;const fin=gs[gs.length-1];out.push({sid:x.id,k,cid:x.clientId,date:x.date,ex:fin.ex,gs,fin,first:gs[0]})})});
   return out.sort((a,b)=>(b.date||"").localeCompare(a.date||""))}
+/* v158: molestias que marcó el cliente con "Me molesta" durante la rutina */
+function hurtTxt(h){return (h||[]).map(x=>(window.PERFIL?.ZN[x.zona]||x.zona)+" en "+x.ex).join(" · ")}
 /* v156: perfil que contestó el cliente en Reps (cuestionario inicial) */
 function perfilCardHTML(cid){const pf=S.perfiles?.[cid];if(!pf?.a||!window.PERFIL)return"";const a=pf.a,cu=PERFIL.cuidados(a),risk=PERFIL.riesgo(a),open=S.pfOpen===cid;
   return `<div class="card pfcard"><button class="pfhead" data-pf="${esc(cid)}" aria-expanded="${open}"><span class="grow"><span class="eyebrow">Perfil del cuestionario${risk.length?' · <b style="color:var(--warn)">revisar salud</b>':""}${cu.length?` · ${cu.length} lesión${cu.length===1?"":"es"}`:""}</span><b>${esc(PERFIL.lab("obj",a.obj))} · ${esc(a.dias)} días · ${esc(PERFIL.lab("dur",a.dur).split(" · ")[0])}</b></span><span class="pfch">${open?"−":"+"}</span></button>
