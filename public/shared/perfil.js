@@ -5,7 +5,9 @@
    rutina y el botón "Me molesta".
    v159: formato por tiempo de sesión (express / 45 / 60+), seguridad que manda sobre todo (riesgo alto pide visto bueno
    médico, embarazo con su lista propia, sin biseries con cualquier marca), espalda con dolor solo abdomen de
-   estabilidad, principiantes hasta 4 días. */
+   estabilidad, principiantes hasta 4 días.
+   v160: edad exacta (edadN) con rueda; zonas y músculos se eligen tocando un cuerpo (las zonas guardan el lado, así que
+   ya no se pregunta "¿de qué lado?" cuando vienen del cuerpo: a.mapa). */
 (function(){
   var ZN={hombro:"Hombro",codo:"Codo o muñeca",cuello:"Cuello",espalda:"Espalda baja",cadera:"Cadera",rodilla:"Rodilla",tobillo:"Tobillo"};
   var SIDED={hombro:1,codo:1,cadera:1,rodilla:1,tobillo:1};
@@ -69,16 +71,16 @@
     {id:"dias",sec:"Tu tiempo",t:"¿Cuántos días a la semana?",g:1,hf:function(a){return +a.exp<=1?"Para empezar, hasta 4 días: así te recuperas bien entre sesiones.":""},
       ofilter:function(a,o){return +a.exp>1||+o[0]<=4},o:[["2","2 días"],["3","3 días"],["4","4 días"],["5","5 días"],["6","6 días"]]},
     {id:"dur",sec:"Tu tiempo",t:"¿Cuánto tiempo tienes por sesión?",o:[["20","Express · 20–30 min","4 ejercicios básicos"],["45","Normal · 45–60 min","6 ejercicios en biseries"],["60","Completa · 60 min o más","6 ejercicios, más pesado y con calma"]]},
-    {id:"prio",sec:"Tu rutina",t:"¿Qué quieres trabajar más?",h:"Hasta 2. Les damos más series.",multi:1,max:2,none:"ning",g:1,o:[["gluteo","Glúteo"],["pierna","Pierna"],["pecho","Pecho"],["espalda","Espalda"],["hombro","Hombro"],["brazos","Brazos"],["abdomen","Abdomen"],["ning","Todo parejo"]]},
+    {id:"prio",sec:"Tu rutina",t:"¿Qué quieres trabajar más?",h:"Toca hasta 2 músculos. Les damos más series.",multi:1,max:2,none:"ning",g:1,o:[["gluteo","Glúteo"],["pierna","Pierna"],["pecho","Pecho"],["espalda","Espalda"],["hombro","Hombro"],["brazos","Brazos"],["abdomen","Abdomen"],["ning","Todo parejo"]]},
     {id:"abs",sec:"Tu rutina",t:"¿Quieres abdomen al final?",when:function(a){return (a.prio||[]).indexOf("abdomen")<0},o:[["si","Sí, todos los días"],["alg","Algunos días","2 o 3 veces por semana"],["no","No"]]},
     {id:"cardio",sec:"Tu rutina",t:"¿Quieres cardio al terminar?",o:[["no","No"],["poco","Un poco","10–15 minutos"],["medio","Sí","20–30 minutos"]]},
     {id:"cmaq",sec:"Tu rutina",t:"¿En qué haces cardio?",when:function(a){return a.cardio&&a.cardio!=="no"},
       ofilter:function(a,o){return a.lugar==="casa"?(o[0]==="Bicicleta fija"||o[0]==="Caminar afuera"):true},
       o:[["Caminadora","Caminadora"],["Elíptica","Elíptica"],["Bicicleta fija","Bicicleta fija"],["Escaladora","Escaladora"],["Caminar afuera","Caminar afuera","Calle, parque"]]},
     {id:"parq",sec:"Seguridad",t:"¿Te pasa algo de esto?",h:"Solo para cuidarte. Elige todas las que apliquen.",multi:1,none:"ning",o:[["pecho","Dolor en el pecho al hacer esfuerzo"],["mareo","Mareos o desmayos"],["corazon","Problema del corazón o presión alta"],["embarazo","Embarazo o parto reciente"],["cirugia","Cirugía en los últimos 6 meses"],["ning","Ninguna"]]},
-    {id:"zonas",sec:"Lesiones",t:"¿Tienes alguna molestia o lesión?",h:"Elige todas las zonas que te molesten.",multi:1,none:"ning",g:1,o:[["hombro","Hombro"],["codo","Codo o muñeca"],["cuello","Cuello"],["espalda","Espalda baja"],["cadera","Cadera"],["rodilla","Rodilla"],["tobillo","Tobillo"],["ning","Ninguna"]]},
+    {id:"zonas",sec:"Lesiones",t:"¿Tienes alguna molestia o lesión?",h:"Toca en el cuerpo dónde te molesta. Puedes elegir varias.",multi:1,none:"ning",g:1,o:[["hombro","Hombro"],["codo","Codo o muñeca"],["cuello","Cuello"],["espalda","Espalda baja"],["cadera","Cadera"],["rodilla","Rodilla"],["tobillo","Tobillo"],["ning","Ninguna"]]},
     {id:"nivel",sec:"Lesiones",t:"¿Qué tan fuerte es?",h:"Una respuesta por zona.",levels:1,when:function(a){return zonas(a).length>0}},
-    {id:"lado",sec:"Lesiones",t:"¿De qué lado?",perZone:1,zf:function(a){return zonas(a).filter(function(z){return SIDED[z]})},
+    {id:"lado",sec:"Lesiones",t:"¿De qué lado?",perZone:1,when:function(a){return !a.mapa},zf:function(a){return zonas(a).filter(function(z){return SIDED[z]})},
       zo:function(){return [["izq","Izquierdo"],["der","Derecho"],["ambos","Los dos"]]},g:1},
     {id:"mov",sec:"Lesiones",t:"¿Qué movimiento te duele?",h:"Solo quitamos de tu rutina lo que duele.",perZone:1,multi:1,none:"todo",
       zf:function(a){return zonas(a).filter(function(z){return (a.nivel||{})[z]&&(a.nivel||{})[z]!=="diag"})},
@@ -160,8 +162,8 @@
       note:function(p){return notes.filter(function(n){return n[0].test(p)}).map(function(n){return n[1]}).join(" ")},
       wantsUni:function(p){for(var k in uni)if(uni[k].test(p))return true;return false}}}
   /* Repeticiones al inicio: 50+ → 12-15; principiante → 10-12; fuerza con experiencia y menos de 40 → 6-8; resto 8-10 */
-  function reps(a){if(riesgo(a).length||a.edad==="50"||a.edad==="60")return"12-15";if(+a.exp<=1||a.obj==="volver"||a.obj==="salud")return"10-12";if(a.obj==="fuerza"&&+a.exp>=2&&(a.edad==="18"||a.edad==="30"))return"6-8";return"8-10"}
-  function edadNum(a){return {18:25,30:35,40:45,50:55,60:62}[a.edad]||""}
+  function reps(a){if(riesgo(a).length||a.edad==="50"||a.edad==="60")return"12-15";if(+a.exp<=1||a.obj==="volver"||a.obj==="salud"||(+a.edadN&&+a.edadN<18))return"10-12";if(a.obj==="fuerza"&&+a.exp>=2&&(a.edad==="18"||a.edad==="30"))return"6-8";return"8-10"}
+  function edadNum(a){return +a.edadN||{18:25,30:35,40:45,50:55,60:62}[a.edad]||""}
   function cardioPlan(a){if(!a.cardio||a.cardio==="no")return null;var m=a.cmaq||"";
     var z=a.nivel||{},imp=["rodilla","tobillo"].some(function(k){return zonas(a).indexOf(k)>=0&&z[k]&&z[k]!=="leve"});
     if(imp&&(m==="Caminadora"||m==="Escaladora"||m==="Caminar afuera"))m="Bicicleta fija";
@@ -174,7 +176,7 @@
     var ob={grasa:"bajar grasa sin perder músculo",musculo:"ganar músculo",fuerza:"ganar fuerza",salud:"mejorar su salud y condición",volver:"retomar el entrenamiento poco a poco"}[a.obj]||"entrenar";
     var dur={20:"sesiones express de 20 a 30 minutos",45:"sesiones de 45 a 60 minutos",60:"sesiones completas de una hora"}[a.dur]||"";
     var lug=a.lugar==="gym"?"en el gym":a.lugar==="casa"?"en casa":"entre el gym y su casa";
-    var s=(name?name+": ":"")+(a.pers==="mujer"?"mujer ":a.pers==="hombre"?"hombre ":"persona ")+ed+" años "+ex+". Quiere "+ob+". Entrena "+diasOk(a)+" días a la semana "+lug+(dur?", con "+dur:"")+".";
+    var s=(name?name+": ":"")+(a.pers==="mujer"?"mujer ":a.pers==="hombre"?"hombre ":"persona ")+(a.edadN?"de "+a.edadN:ed)+" años "+ex+". Quiere "+ob+". Entrena "+diasOk(a)+" días a la semana "+lug+(dur?", con "+dur:"")+".";
     if(a.act)s+={sentado:" Pasa casi todo el día sentado.",pie:" Pasa buena parte del día de pie o caminando.",fisico:" Tiene un trabajo físico pesado."}[a.act]||"";
     if(a.lugar!=="gym"){var eq=a.equipo||[];s+=eq.indexOf("nada")>=0||!eq.length?" En casa solo usa su peso corporal.":" En casa tiene "+eq.map(function(x){return lab("equipo",x).toLowerCase()}).join(", ")+"."}
     var pr=(a.prio||[]).filter(function(p){return p!=="ning"});if(pr.length)s+=" Quiere trabajar más "+pr.map(function(p){return lab("prio",p).toLowerCase()}).join(" y ")+".";
