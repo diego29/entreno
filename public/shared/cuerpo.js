@@ -1,66 +1,69 @@
-/* v160: cuerpo humano estilizado (frente y espalda, hombre o mujer) para el cuestionario de Reps.
-   CUERPO.svg(sexo, vista, modo, on) devuelve el SVG.
-   - modo "zonas": articulaciones tocables (data-bz="rodilla:izq", "cuello", "espalda") que se ponen rojas.
+/* v161: mapa muscular (frente y espalda, hombre o mujer) para el cuestionario de Reps, estilo lámina anatómica:
+   silueta gris con cada músculo separado por líneas.
+   CUERPO.svg(sexo, vista, modo, on)
+   - modo "zonas": zonas tocables (data-bz="rodilla:izq", "cuello", "espalda") que se ponen rojas.
    - modo "musculos": músculos tocables (data-bm="pecho", …) que se ponen verdes.
-   - modo "ver": solo la silueta (sin nada tocable).
-   on(clave) dice si una zona o músculo está marcado. Frente: la izquierda de la pantalla es el lado derecho de la persona. */
+   - modo "ver": solo la figura.
+   Se dibuja la mitad izquierda de la pantalla y se refleja. De frente, la izquierda de la pantalla es el lado derecho
+   de la persona; de espalda, el izquierdo. La figura de mujer sale de la misma, ajustando el ancho por altura
+   (hombros y cintura más angostos, cadera más ancha). */
 (function(){
-  var P={hombre:{tt:40,sh:42,w:27,h:31,arm:55,leg:15,tw:28},mujer:{tt:35,sh:37,w:23,h:34,arm:49,leg:17,tw:30}};
-  var C=100;
-  function E(tag,at){var s="<"+tag;for(var k in at)if(at[k]!=null)s+=" "+k+'="'+at[k]+'"';return s+"/>"}
+  /* [forma, clave en modo músculos, clave en modo zonas ("*" = lleva lado), 1 = va al centro (no se refleja), líneas] */
+  var FRENTE=[
+    ["M100,8 C114,8 122,19 121,33 C120,46 112,56 100,57 C88,56 80,46 79,33 C78,19 86,8 100,8Z",0,0,1],
+    ["M91,52 C93,58 93,64 88,70 L112,70 C107,64 107,58 109,52Z",0,"cuello",1],
+    ["M88,68 L100,72 L100,80 L70,80 C76,76 82,72 88,68Z","espalda"],
+    ["M100,80 L70,80 C69,88 68,94 66,100 C65,110 70,118 80,121 C89,123 96,121 100,118Z","pecho"],
+    ["M66,100 C65,112 70,120 80,121 C74,128 70,138 70,152 C68,136 66,118 66,100Z","abdomen"],
+    ["M80,121 L87,121 L86,186 C82,192 77,198 73,203 C71,186 70,168 70,152 C70,138 74,127 80,121Z","abdomen"],
+    ["M87,121 C91,123 96,123 100,122 L100,194 C95,195 90,192 86,186Z","abdomen",0,0,"M88,138 H100 M88,154 H100 M88,170 H100"],
+    ["M73,203 C82,211 92,216 100,218 L100,236 C92,230 80,222 70,214Z",0],
+    ["M70,79 C58,78 49,86 47,100 C46,108 47,115 49,121 C53,112 58,104 66,99 C68,93 69,86 70,79Z","hombro","hombro*"],
+    ["M49,121 C45,136 42,152 40,170 L56,173 C59,154 62,136 66,100 C58,104 53,112 49,121Z","brazos"],
+    ["M40,170 C36,190 33,214 33,236 L43,238 C46,216 52,196 56,173Z","brazos",0,0,"M47,176 C43,196 40,214 38,234"],
+    ["M33,236 C28,244 26,256 29,266 C33,271 40,269 42,262 C45,252 45,244 43,238Z",0],
+    ["M70,214 C64,240 64,282 71,314 C79,320 90,320 96,313 C98,284 99,256 100,236 C92,230 80,222 70,214Z","pierna",0,0,"M78,226 C76,260 78,290 84,312 M92,236 C88,262 88,290 90,314"],
+    ["M71,314 C79,320 90,320 96,313 L95,330 C88,335 79,335 74,330Z",0,"rodilla*"],
+    ["M74,330 C70,356 72,382 77,404 L90,404 C94,382 96,356 95,330Z","pierna",0,0,"M86,336 C84,360 84,384 85,402"],
+    ["M77,404 C73,410 71,418 74,425 L92,425 C94,417 92,409 90,404Z",0]];
+  var ESPALDA=[
+    ["M100,8 C114,8 122,19 121,33 C120,46 112,56 100,57 C88,56 80,46 79,33 C78,19 86,8 100,8Z",0,0,1],
+    ["M91,52 C93,58 93,64 88,70 L112,70 C107,64 107,58 109,52Z",0,"cuello",1],
+    ["M70,79 C69,92 68,106 70,118 C80,122 90,132 98,150 L100,150 C92,108 82,86 70,79Z","espalda"],
+    ["M70,118 C80,122 90,132 98,150 L92,198 C86,199 80,201 73,203 C71,186 70,168 70,152 C69,140 69,128 70,118Z","espalda"],
+    ["M88,66 L100,60 L100,150 C92,108 82,86 70,79Z","espalda"],
+    ["M92,150 L100,150 L100,201 C96,201 93,200 90,198Z","espalda","espalda"],
+    ["M100,200 C92,202 82,202 73,203 C66,214 65,234 72,247 C82,256 95,254 100,246Z","gluteo"],
+    ["M70,79 C58,78 49,86 47,100 C46,108 47,115 49,121 C53,112 58,104 66,99 C68,93 69,86 70,79Z","hombro","hombro*"],
+    ["M49,121 C45,136 42,152 40,170 L56,173 C59,154 62,136 66,100 C58,104 53,112 49,121Z","brazos",0,0,"M55,112 C50,130 48,150 49,168"],
+    ["M40,170 C36,190 33,214 33,236 L43,238 C46,216 52,196 56,173Z","brazos"],
+    ["M33,236 C28,244 26,256 29,266 C33,271 40,269 42,262 C45,252 45,244 43,238Z",0],
+    ["M72,247 C66,270 68,296 71,314 C79,320 90,320 96,313 C98,290 99,268 100,250 C94,256 82,256 72,247Z","pierna",0,0,"M86,256 C84,280 84,300 86,316"],
+    ["M71,314 C79,320 90,320 96,313 L95,330 C88,335 79,335 74,330Z",0,"rodilla*"],
+    ["M74,330 C68,346 69,366 76,382 C82,388 90,388 94,380 C97,364 97,346 95,330Z","pierna",0,0,"M85,334 C84,350 84,366 85,384"],
+    ["M76,382 C82,388 90,388 94,380 L90,404 L77,404Z","pierna"],
+    ["M77,404 C74,410 74,418 78,422 L90,422 C93,416 92,408 90,404Z",0]];
+  var BUSTO="M99,98 C99,112 92,121 82,121 C73,121 68,114 69,105 C76,100 88,98 99,98Z";
+  /* articulaciones sin forma propia: [x, y, radio, zona] */
+  var JOINT=[[48,172,7.5,"codo"],[38,237,6.5,"codo"],[76,212,9,"cadera"],[83,405,7,"tobillo"]];
+  var KY=[0,60,78,110,150,190,214,250,320,400,440],KF=[.94,.94,.87,.86,.83,.84,1.07,1.06,1,.95,.95];
+  function kf(y){for(var i=1;i<KY.length;i++)if(y<=KY[i]){var t=(y-KY[i-1])/(KY[i]-KY[i-1]);return KF[i-1]+t*(KF[i]-KF[i-1])}return KF[KF.length-1]}
+  function hline(d){var y=0;return d.replace(/M(-?[\d.]+),(-?[\d.]+)|H(-?[\d.]+)/g,function(m,x,yy,hx){if(x!=null){y=+yy;return m}return "L"+hx+","+y})}
+  function warp(d,fem,mir){return d.replace(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g,function(_,x,y){x=+x;y=+y;
+    if(fem)x=100+(x-100)*kf(y);if(mir)x=200-x;return x.toFixed(1)+","+y})}
   function svg(sexo,vista,modo,on){
-    var p=P[sexo==="mujer"?"mujer":"hombre"],back=vista==="espalda",fem=sexo==="mujer";on=on||function(){return false};
-    var o=[],tt=p.tt,w=p.w,h=p.h;
-    /* lado de la persona según de qué lado de la pantalla está */
-    function side(sx){return (sx<0)===back?"izq":"der"}   // sx<0 = mitad izquierda de la pantalla
-    function cls(base,key,kind){var c=base;if(key&&modo===kind){c+=" z";if(on(key))c+=" on"}return c}
-    function part(tag,at,key,kind){var a={};for(var k in at)a[k]=at[k];a["class"]=cls(at["class"]||"p",key,kind);
-      if(key&&modo===kind)a[kind==="zonas"?"data-bz":"data-bm"]=key;return E(tag,a)}
-    /* cabeza y cuello */
-    if(fem)o.push(E("ellipse",{cx:C,cy:back?20:15,rx:back?14:10,ry:back?12:7,"class":"p hair"}));
-    o.push(E("ellipse",{cx:C,cy:34,rx:17,ry:21,"class":"p"}));
-    if(fem&&back)o.push(E("path",{d:"M"+(C-6)+",48 Q"+C+",72 "+(C+6)+",48 Z","class":"p hair"}));
-    /* torso */
-    var torso="M"+(C-tt+6)+",66 Q"+C+",60 "+(C+tt-6)+",66 L"+(C+tt)+",78 Q"+(C+tt-1)+",128 "+(C+w)+",178 L"+(C+h)+",212 L"+(C+h-3)+",240 L"+C+",246 L"+(C-h+3)+",240 L"+(C-h)+",212 L"+(C-w)+",178 Q"+(C-tt+1)+",128 "+(C-tt)+",78 Z";
-    o.push(E("path",{d:torso,"class":"p"}));
-    o.push(part("rect",{x:C-8,y:50,width:16,height:18,rx:5},"cuello","zonas"));
-    if(!back){
-      /* pecho y abdomen */
-      [-1,1].forEach(function(s){var x1=C+s*2,x2=C+s*(tt-10);
-        o.push(part("path",{d:"M"+x1+",80 L"+x1+",112 Q"+(C+s*16)+",120 "+x2+",106 Q"+(C+s*(tt-6))+",88 "+(C+s*(tt-12))+",80 Z"},"pecho","musculos"));
-        if(fem)o.push(part("ellipse",{cx:C+s*13,cy:106,rx:12,ry:10},"pecho","musculos"))});
-      o.push(part("rect",{x:C-15,y:120,width:30,height:56,rx:9},"abdomen","musculos"));
-      if(modo==="musculos")o.push('<path class="ln" d="M'+C+',124 V172 M'+(C-12)+',138 H'+(C+12)+' M'+(C-12)+',156 H'+(C+12)+'"/>');
-    }else{
-      /* espalda alta (dorsales y trapecio) y espalda baja */
-      [-1,1].forEach(function(s){o.push(part("path",{d:"M"+(C+s*2)+",70 L"+(C+s*(tt-8))+",74 Q"+(C+s*(tt-2))+",120 "+(C+s*(w+1))+",160 L"+(C+s*2)+",166 Z"},"espalda","musculos"))});
-      o.push(part("rect",{x:C-w+5,y:170,width:(w-5)*2,height:28,rx:10},modo==="zonas"?"espalda":"espalda",modo==="zonas"?"zonas":"musculos"));
-    }
-    [-1,1].forEach(function(s){var sd=side(s);
-      /* brazo */
-      var ax=C+s*p.arm,rot=-s*6,er=rot*Math.PI/180,ex=ax-64*Math.sin(er),ey=94+64*Math.cos(er);
-      o.push(part("rect",{x:ax-9,y:94,width:18,height:64,rx:9,transform:"rotate("+rot+" "+ax+" 94)"},"brazos","musculos"));
-      o.push(part("rect",{x:ex-8,y:ey,width:16,height:58,rx:8,transform:"rotate("+(-s*4)+" "+ex.toFixed(1)+" "+ey.toFixed(1)+")"},"brazos","musculos"));
-      var wx=ex+s*4,wy=ey+58;
-      o.push(E("ellipse",{cx:(wx+s*1).toFixed(1),cy:(wy+10).toFixed(1),rx:7,ry:10,"class":"p"}));
-      o.push(part("ellipse",{cx:C+s*p.sh,cy:82,rx:13,ry:15},modo==="zonas"?"hombro:"+sd:"hombro",modo==="zonas"?"zonas":"musculos"));
-      /* pierna */
-      var lx=C+s*p.leg;
-      o.push(part("rect",{x:lx-p.tw/2,y:214,width:p.tw,height:96,rx:14},"pierna","musculos"));
-      o.push(part("rect",{x:lx-10,y:322,width:20,height:74,rx:10},"pierna","musculos"));
-      o.push(E("ellipse",{cx:lx+s*3,cy:408,rx:11,ry:6,"class":"p"}));
-      if(modo==="zonas"){
-        o.push(part("circle",{cx:ex.toFixed(1),cy:ey.toFixed(1),r:9},"codo:"+sd,"zonas"));
-        o.push(part("circle",{cx:wx.toFixed(1),cy:wy.toFixed(1),r:7},"codo:"+sd,"zonas"));
-        o.push(part("circle",{cx:C+s*(h-8),cy:216,r:11},"cadera:"+sd,"zonas"));
-        o.push(part("circle",{cx:lx,cy:316,r:12},"rodilla:"+sd,"zonas"));
-        o.push(part("circle",{cx:lx,cy:398,r:8},"tobillo:"+sd,"zonas"));
-      }else{
-        o.push(E("circle",{cx:lx,cy:316,r:10,"class":"p"}));
-      }
-    });
-    /* glúteos encima de las piernas para que se vean completos */
-    if(back)[-1,1].forEach(function(s){o.push(part("path",{d:"M"+(C+s*1)+",206 Q"+(C+s*(h+2))+",200 "+(C+s*(h-1))+",232 Q"+(C+s*(h-6))+",250 "+(C+s*1)+",244 Z"},"gluteo","musculos"))});
-    return '<svg class="bd" viewBox="12 -4 176 424" role="img" aria-label="Cuerpo '+(back?"de espalda":"de frente")+'">'+o.join("")+"</svg>"}
+    var fem=sexo==="mujer",back=vista==="espalda",L=back?ESPALDA:FRENTE,o=[],deco=[];on=on||function(){return false};
+    function side(mir){return mir===back?"izq":"der"}
+    function el(d,mk,zk,mir){var cls="p",at="";
+      if(modo==="musculos"&&mk){cls+=" z"+(on(mk)?" on":"");at=' data-bm="'+mk+'"'}
+      if(modo==="zonas"&&zk){var k=zk.slice(-1)==="*"?zk.slice(0,-1)+":"+side(mir):zk;cls+=" z"+(on(k)?" on":"");at=' data-bz="'+k+'"'}
+      return '<path class="'+cls+'"'+at+' d="'+warp(d,fem,mir)+'"/>'}
+    L.forEach(function(s){o.push(el(s[0],s[1],s[2],false));if(!s[3])o.push(el(s[0],s[1],s[2],true));
+      if(s[4]){var h=hline(s[4]);deco.push(warp(h,fem,false));deco.push(warp(h,fem,true))}});
+    if(fem&&!back)[false,true].forEach(function(m){o.push(el(BUSTO,"pecho",0,m))});
+    if(modo==="zonas")JOINT.forEach(function(j){[false,true].forEach(function(m){var x=fem?100+(j[0]-100)*kf(j[1]):j[0];if(m)x=200-x;
+      var k=j[3]+":"+side(m);o.push('<circle class="p z j'+(on(k)?" on":"")+'" data-bz="'+k+'" cx="'+x.toFixed(1)+'" cy="'+j[1]+'" r="'+j[2]+'"/>')})});
+    return '<svg class="bd" viewBox="20 2 160 428" role="img" aria-label="Cuerpo '+(back?"de espalda":"de frente")+'">'+o.join("")+
+      '<path class="ln" d="'+deco.join(" ")+'"/></svg>'}
   window.CUERPO={svg:svg};
 })();
