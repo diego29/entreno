@@ -363,6 +363,18 @@ h1{font-size:34px;font-weight:800}h2{font-size:24px;font-weight:700}h3{font-size
 .mobl{display:flex;flex-direction:column;gap:8px}.mobl button{display:flex;align-items:center;gap:12px;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 12px;color:inherit;font:inherit}
 .mobl .ck{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);flex:none;display:grid;place-items:center;font-size:13px;font-weight:800}
 .mobl button.on .ck{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}.mobl button.on b{opacity:.55}
+.mob-top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:6px}.mob-total{font:800 22px var(--display);color:var(--muted);font-variant-numeric:tabular-nums}
+.mob-media{position:relative;border-radius:16px;overflow:hidden}.mob-media iframe.anim3d{height:max(260px,42vh)!important}
+.mob-joint{position:absolute;left:10px;top:10px;display:flex;align-items:center;gap:7px;background:rgba(10,12,16,.72);color:#E9FBEF;border:1px solid rgba(46,204,113,.45);border-radius:999px;padding:5px 11px 5px 9px;font-size:13px;font-weight:700;pointer-events:none}
+.mob-joint i{width:9px;height:9px;border-radius:50%;background:#2ECC71;box-shadow:0 0 0 3px rgba(46,204,113,.25)}
+.mob-clock{position:absolute;right:10px;bottom:10px;width:56px;height:56px;border:0;padding:0;background:rgba(10,12,16,.72);border-radius:50%;color:#fff;display:grid;place-items:center}
+.mob-clock svg{position:absolute;inset:4px;width:48px;height:48px}.mob-clock circle{fill:none;stroke:rgba(255,255,255,.18);stroke-width:3.5}.mob-clock circle.v{stroke:#2ECC71;stroke-linecap:round;transition:stroke-dasharray .25s linear}
+.mob-clock b{font:800 19px var(--display);font-variant-numeric:tabular-nums;position:relative}
+.mob-hint{margin:0;font-size:14px;line-height:1.4}
+.mob-steps{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -2px;padding:2px}.mob-steps::-webkit-scrollbar{display:none}
+.mob-steps button{flex:none;display:flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px 6px 6px;color:inherit;font:600 13px var(--body)}
+.mob-steps .ck{width:22px;height:22px;border-radius:50%;background:var(--line);display:grid;place-items:center;font-size:11.5px;font-weight:800}
+.mob-steps button.on .ck{background:#2ECC71;color:#0B2614}.mob-steps button.cur{border-color:var(--ink)}.mob-steps button.on:not(.cur){opacity:.6}
 .mobl b{display:block;font-weight:700}.mobl small{display:block;color:var(--muted);font-size:12.5px;line-height:1.3}.mobl em{font-style:normal;color:var(--accent);font-weight:700;white-space:nowrap;margin-left:auto}
 .dlbar{background:color-mix(in srgb,var(--warn) 16%,var(--surface));border:1.5px solid var(--warn);border-radius:12px;padding:9px 12px;font-size:14px;font-weight:600}
 .nextbox{display:flex;flex-direction:column;gap:8px}.nx{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.35}
@@ -1169,34 +1181,57 @@ function warmSets(ei,w){const e=P.ex[ei],r=warmReg(e),W=num(w);if(!r||W<25||(P.w
   const a=Math.max(lo,roundStep(W*.5,e)),b=Math.max(lo,roundStep(W*.75,e));
   const out=[[10,a],[5,b]].filter(([,x])=>x>0&&x<W);if(out.length===2&&out[0][1]===out[1][1])out.shift();
   return out.length?out:null}
-/* v166: calentamiento con movilidad. Entre la energía y la primera serie: 5 o 6 movimientos (unos 5 min) elegidos por las zonas
-   que se entrenan hoy. Se pueden palomear o saltar. No cuenta como serie ni se guarda en la sesión. */
-const MOB={
-  gato:["Gato-vaca","En cuatro puntos, arquea y redondea la espalda despacio","8"],
-  brazos:["Círculos de brazos","Brazos estirados, círculos chicos a grandes, adelante y atrás","10 por lado"],
-  cadera:["Círculos de cadera","De pie, manos en la cintura, círculos amplios con la cadera","8 por lado"],
-  balanceo:["Balanceo de pierna","Agárrate de algo y balancea la pierna adelante y atrás, sin forzar","10 por pierna"],
-  tobillo:["Rodilla a la pared","Pie a un palmo de la pared, lleva la rodilla a tocarla sin despegar el talón","8 por lado"],
-  sentprof:["Sentadilla profunda con pausa","Sin peso, baja lo más que puedas con la espalda recta y aguanta 2 segundos","6"],
-  puente:["Puente de glúteo","Acostado boca arriba, sube la cadera apretando glúteos y baja lento","10"],
-  toracica:["Rotación de espalda en cuatro puntos","Mano en la nuca, gira el codo hacia el techo siguiendo con la mirada","6 por lado"],
-  escap:["Lagartija escapular","En plancha con brazos estirados, junta y separa los omóplatos sin doblar codos","10"],
-  angeles:["Ángeles en la pared","Espalda y brazos pegados a la pared, sube y baja los brazos despacio","10"],
-  munecas:["Círculos de muñecas","Entrelaza los dedos y gira las muñecas en ambos sentidos","10 por lado"]};
+/* v166: calentamiento con movilidad. Entre la energía y la primera serie. No cuenta como serie ni se guarda en la sesión.
+   v169: dura 3 minutos como máximo (5 o 6 movimientos, el tiempo se reparte entre ellos) y cada movimiento tiene su animación 3D
+   sin peso, con la articulación que se calienta en verde. Avanza solo; se puede pausar, adelantar o saltar.
+   [nombre, indicación, animación del visor, articulación] */
+const MOB_SEG=180,
+MOB={
+  gato:["Gato-vaca","En cuatro puntos, arquea y redondea la espalda despacio","mov-gato","Columna"],
+  brazos:["Círculos de brazos","Brazos estirados, círculos chicos a grandes, adelante y atrás","mov-brazos","Hombros"],
+  cadera:["Círculos de cadera","Pies a la anchura de los hombros, manos en la cintura, círculos amplios en los dos sentidos","mov-cadera","Cadera"],
+  balanceo:["Balanceo de pierna","Manos en la cintura o agárrate de algo; la pierna va adelante y atrás sin forzar, luego la otra","mov-balanceo","Cadera"],
+  tobillo:["Rodilla a la pared","Pie a un palmo de la pared, lleva la rodilla a tocarla sin despegar el talón; luego cambia de pierna","mov-tobillo","Tobillo"],
+  sentprof:["Sentadilla profunda con pausa","Sin peso y con los brazos al frente, baja lo más que puedas con la espalda recta y aguanta 2 segundos","mov-sentprof","Cadera, rodilla y tobillo"],
+  puente:["Puente de glúteo","Acostado boca arriba, sube la cadera apretando glúteos y baja lento","mov-puente","Cadera"],
+  toracica:["Rotación de espalda en cuatro puntos","Mano en la nuca, gira el codo hacia el techo siguiendo con la mirada; luego el otro lado","mov-toracica","Espalda alta"],
+  escap:["Lagartija escapular","En plancha con brazos estirados, junta y separa los omóplatos sin doblar codos","mov-escap","Hombros (omóplatos)"],
+  angeles:["Ángeles en la pared","Espalda y brazos pegados a la pared, sube y baja los brazos despacio","mov-angeles","Hombros"],
+  munecas:["Círculos de muñecas","Codos doblados y brazos al frente, gira las muñecas en un sentido y luego en el otro","mov-munecas","Muñecas"]};
+const MOB_ANIMS=Object.values(MOB).map(m=>m[2]).join(",");
 function mobZones(){const z=new Set();P.ex.forEach((e,i)=>{if(P.skip?.[i])return;const r=warmReg({...e,band:0,tWork:0}),p=e.pattern||"",n=e.name||"";
   if(r)z.add(r);if(/abd_cadera|pantorrilla|femoral|cuadriceps/.test(p)||/pierna|femoral|cu[aá]driceps|gl[uú]teo|pantorrilla|abducci|aducci/i.test(n))z.add("pierna");
   if(/hombro_lat|triceps/.test(p)||!p&&!r&&/hombro|pecho|tr[ií]ceps|fondos|lateral/i.test(n))z.add("empuje");if(/hombro_post|biceps/.test(p)||/b[ií]ceps|face pull|posterior/i.test(n))z.add("jalon")});return z}
-function mobList(){const z=mobZones(),L=["gato"];
-  if(z.has("pierna"))L.push("cadera","balanceo","tobillo","sentprof",z.size===1?"puente":"");
-  if(z.has("empuje")||z.has("jalon"))L.push("brazos","toracica","escap",z.has("jalon")?"angeles":"",z.has("empuje")&&!z.has("pierna")?"munecas":"");
-  if(!z.size)L.push("brazos","cadera","toracica","sentprof","balanceo");
-  return [...new Set(L.filter(Boolean))].slice(0,7)}
-function drawMob(el){const L=P.mobL||(P.mobL=mobList()),dn=P.mobDone||{},n=L.filter(k=>dn[k]).length;
-  el.innerHTML=`<div class="in">${head("Calentamiento")}<div style="margin-top:6px"><div class="p-set">Movilidad · unos 5 min</div><div class="p-name">Prepara las articulaciones</div></div>
-    <p class="muted" style="margin:0">Movimientos suaves, sin dolor. Toca cada uno al terminarlo.</p>
-    <div class="mobl">${L.map(k=>{const [t,h,d]=MOB[k];return `<button data-mob="${k}" class="${dn[k]?"on":""}"><span class="ck">${dn[k]?"✓":""}</span><span><b>${t}</b><small>${h}</small></span><em>${d}</em></button>`}).join("")}</div>
-    <div class="spacer"></div><button class="btn primary block" id="mob-go">${n===L.length?"Empezar entreno":"Listo, a entrenar"}</button>
-    <button class="btn ghost" id="mob-skip" style="align-self:center">Saltar calentamiento</button></div>`}
+/* 6 movimientos como máximo (3 min): pierna, torso o los dos */
+function mobList(){const z=mobZones(),lo=z.has("pierna"),em=z.has("empuje"),ja=z.has("jalon"),up=em||ja;let L;
+  if(lo&&up)L=["gato","cadera","sentprof","brazos","toracica",ja?"angeles":"escap"];
+  else if(lo)L=["gato","cadera","balanceo","tobillo","sentprof","puente"];
+  else if(up)L=["gato","brazos","toracica","escap",ja?"angeles":"",em?"munecas":""];
+  else L=["gato","brazos","cadera","toracica","sentprof","balanceo"];
+  return [...new Set(L.filter(Boolean))].slice(0,6)}
+const mobMM=x=>Math.floor(x/60)+":"+String(x%60).padStart(2,"0");
+const mobSeg=L=>Math.floor(MOB_SEG/L.length);
+/* reloj del calentamiento: P.mobI movimiento actual, P.mobAt cuándo empezó (ms), P.mobPa segundos ya corridos si está en pausa */
+function mobLeft(L){const sg=mobSeg(L),run=P.mobPa!=null?P.mobPa:(Date.now()-(P.mobAt||Date.now()))/1000;return Math.max(0,sg-run)}
+function mobGo(i){const L=P.mobL;P.mobI=Math.max(0,Math.min(L.length,i));P.mobAt=Date.now();if(P.mobPa!=null)P.mobPa=0;
+  const f=$("#mob3d");if(f&&L[P.mobI])try{f.contentWindow.postMessage({t:"ej",id:MOB[L[P.mobI]][2]},"*")}catch(e){}}
+function mobNext(){const L=P.mobL;(P.mobDone??={})[L[P.mobI]]=true;try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}mobGo(P.mobI+1);draw()}
+function drawMob(el){const L=P.mobL||(P.mobL=mobList()),dn=P.mobDone||{},sg=mobSeg(L);if(P.mobI==null){P.mobI=0;P.mobAt=Date.now()}
+  const i=P.mobI,fin=i>=L.length,k=L[Math.min(i,L.length-1)],[t,h,an,jt]=MOB[k],mo=CLIENT&&CLIENT.anim==="mujer"?"mujer":"hombre",
+    total=L.reduce((a,x,j)=>a+(j<i?0:j===i?mobLeft(L):sg),0);
+  paint(el,`<div class="in">${head("Calentamiento")}
+    <div class="mob-top"><div><div class="p-set">Movilidad · ${fin?"listo":`${i+1} de ${L.length}`}</div><div class="p-name">${fin?"Articulaciones listas":esc(t)}</div></div>
+      <span class="mob-total" id="mob-total">${fin?"✓":mobMM(Math.ceil(total))}</span></div>
+    <div class="pmedia mob-media"><iframe class="anim3d" id="mob3d" style="background:#15181E" src="${animSrc(MOB[L[0]][2])}&modelo=${mo}&compact=1&vars=${MOB_ANIMS}" onload="mobSync(this)" title="Movilidad en 3D"></iframe>
+      ${fin?"":`<span class="mob-joint"><i></i>${esc(jt)}</span><button class="mob-clock" id="mob-pause" aria-label="${P.mobPa!=null?"Seguir":"Pausar"}"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="19"/><circle class="v" id="mob-ring" cx="22" cy="22" r="19" stroke-dasharray="${(mobLeft(L)/sg*119.4).toFixed(1)} 119.4" transform="rotate(-90 22 22)"/></svg><b id="mob-sec">${P.mobPa!=null?"❚❚":Math.ceil(mobLeft(L))}</b></button>`}</div>
+    ${fin?`<p class="muted" style="margin:0">Terminaste la movilidad. Ahora sí, a tu primera serie.</p>`:`<p class="muted mob-hint">${esc(h)}</p>`}
+    <div class="mob-steps">${L.map((x,j)=>`<button data-mobi="${j}" class="${dn[x]?"on":""} ${j===i?"cur":""}" aria-label="${esc(MOB[x][0])}"><span class="ck">${dn[x]?"✓":j+1}</span><span>${esc(MOB[x][0])}</span></button>`).join("")}</div>
+    <div class="spacer"></div>${fin?`<button class="btn primary block" id="mob-go">Empezar entreno</button>`:`<div class="row" style="gap:10px"><button class="btn ghost block" id="mob-skip">Saltar</button><button class="btn primary block" id="mob-next">${i===L.length-1?"Terminar":"Siguiente"}</button></div>`}</div>`);
+  if(fin)return;
+  tick=setInterval(()=>{if(!P||P.phase!=="mob")return clearInterval(tick);const left=mobLeft(L);if(left<=0&&P.mobPa==null)return mobNext();
+    const s=$("#mob-sec"),r=$("#mob-ring"),tt=$("#mob-total");if(s&&P.mobPa==null)s.textContent=Math.ceil(left);if(r)r.setAttribute("stroke-dasharray",(left/sg*119.4).toFixed(1)+" 119.4");
+    if(tt)tt.textContent=mobMM(Math.ceil(left+sg*(L.length-1-P.mobI)))},250)}
+function mobSync(f){try{const k=P&&P.mobL&&P.mobL[Math.min(P.mobI||0,P.mobL.length-1)];if(k)f.contentWindow.postMessage({t:"ej",id:MOB[k][2]},"*")}catch(e){}}
 /* v168: estiramientos al final. En la pantalla de entreno completado: 4 a 6 estiramientos de 30 segundos según las zonas
    que se trabajaron. Se palomean, no se guardan en la sesión ni cambian la progresión. */
 const STR={
@@ -1720,7 +1755,7 @@ function adopt(d){
   const sameStep=prev&&prev.i===n.i;
   const keepAlarm=sameStep&&prev.phase==="alarm"&&n.phase==="set";
   if(prev?.phase==="cardio"&&n.phase==="done"){n.phase="cardio";n.cardioStart=prev.cardioStart;n.cardioEnd=prev.cardioEnd}
-  if(prev?.phase==="mob"&&n.phase==="energy"){n.phase="mob";n.mobL=prev.mobL;n.mobDone=prev.mobDone}
+  if(prev?.phase==="mob"&&n.phase==="energy"){n.phase="mob";n.mobL=prev.mobL;n.mobDone=prev.mobDone;n.mobI=prev.mobI;n.mobAt=prev.mobAt;n.mobPa=prev.mobPa}
   const restOver=sameStep&&prev.phase==="rest"&&n.phase==="set"&&d.restEnd&&Date.now()>=d.restEnd-3000;
   if(keepAlarm){n.phase="alarm";n.alarmAt=prev.alarmAt}
   P=n;lastSig=liveSig(toLiveC(P));
@@ -1888,7 +1923,9 @@ $("#player").addEventListener("click",e=>{
   if(t.dataset.en){if(bursting)return;const k=t.dataset.en;return burstWith(t,ENERGY[k].c,"Energía "+ENERGY[k].t.toLowerCase(),"¡A darle!",()=>{P.energyStart=k;afterEnergy();draw()})}
   if(t.id==="en-skip"){afterEnergy();return draw()}
   if(t.dataset.str){const k=t.dataset.str,on=!(P.strDone??={})[k];P.strDone[k]=on;t.classList.toggle("on",on);t.querySelector(".ck").textContent=on?"✓":"";saveP();return}
-  if(t.dataset.mob){const k=t.dataset.mob;(P.mobDone??={})[k]=!P.mobDone[k];return draw()}
+  if(t.dataset.mobi!=null){mobGo(+t.dataset.mobi);return draw()}
+  if(t.id==="mob-next")return mobNext();
+  if(t.id==="mob-pause"){if(P.mobPa!=null){P.mobAt=Date.now()-P.mobPa*1000;P.mobPa=null}else P.mobPa=(Date.now()-(P.mobAt||Date.now()))/1000;return draw()}
   if(t.id==="mob-go"||t.id==="mob-skip"){P.mobSkip=t.id==="mob-skip";P.phase="set";return draw()}
   if(t.dataset.st){const inp=$(t.dataset.st==="r"?"#in-r":"#in-w");inp.value=String(Math.max(0,Math.round((num(inp.value)+ +t.dataset.d)*10)/10));if(t.dataset.st==="w"){const be=P.ex[stepNow().ei];if(be&&be.band){const v=Math.max(1,Math.min(5,num(inp.value)||1));inp.value=String(v);const lv=$("#ligav"),n=ligaN(be,v);if(lv)lv.innerHTML=`<i style="background:${LIGAC[n]}"></i><b>${n}</b><small>${v} de 5</small>`;document.querySelectorAll("iframe.anim3d").forEach(f=>{try{f.contentWindow.postMessage({t:"liga",v:n},"*")}catch(e){}});setDraft();return}}if(t.dataset.st==="w"){const ex=P.ex[stepNow().ei];refreshEq(ex,uOf(ex))}setDraft();
     if(t.dataset.st==="w"){const ex=P.ex[stepNow().ei],MX=num(ex.maxW);if(MX>0&&!ex.load&&!!$("#xp-on")!==(num(inp.value)>=MX))redrawKeep()}return}
