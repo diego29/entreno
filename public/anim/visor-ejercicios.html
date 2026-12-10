@@ -2961,6 +2961,28 @@ TSP(Object.keys(EX).filter(k=>/^remo-polea-|^remo-abierto-polea/.test(k)),{torso
     const keep=new Set([...cb.ropes,...cb.ends,cb.sleeve,cb.clip,cb.cab]);EQ.cable.children.forEach(c=>{if(!keep.has(c))c.visible=false});mtLift(.3*p)},
   cam:{t:V(0,1.0,.8),yaw:-1.95,pitch:.18,dist:4.8}}}
 
+/* v162: FACE PULL corregido con el video de Diego (de pie y sentado):
+   - polea ARRIBA de la cabeza: el cable baja en diagonal hacia la cara;
+   - arranque con los brazos estirados apuntando a la polea, manos juntas en la soga;
+   - se jala a la altura de los OJOS (no al pecho): codos abiertos y en línea con los hombros, antebrazos hacia arriba y adentro,
+     puños a los lados de la cara (sienes), la soga se abre en "V" alrededor de la cara. */
+const FPK={y:.45,ys:.30};   // altura de la polea sobre el hombro: de pie / sentado
+function fpHand(s,sd,p){const S=C.rest[s+'Arm'].p,r=.93*(C.L.arm+C.L.fore),m=V(0,S.y,S.z);
+  let d=V(0,Math.sin(24*D2R),Math.cos(24*D2R));
+  if(CB&&CB.P&&!CB.cx0){const pl=toLocalP(CB.P);d=V(0,pl.y-m.y,pl.z-m.z);if(d.z<.2)d=V(0,.4,1)}
+  d.normalize();
+  const x0=sd*.055,dx=x0-S.x,L=Math.sqrt(Math.max(.01,r*r-dx*dx));                     // manos juntas en la soga, brazos estirados hacia la polea
+  const b0=V(x0,S.y+d.y*L,S.z+d.z*L),t=V(sd*FPK.tx,S.y+FPK.ty,S.z+FPK.tz);           // final: puños a la altura de los ojos, al lado de la cara
+  const q=p*p*(3-2*p),o=Math.pow(p,1.5);
+  return V(b0.x+(t.x-b0.x)*o,b0.y+(t.y-b0.y)*q,b0.z+(t.z-b0.z)*q)}
+Object.assign(FPK,{tx:.21,ty:.13,tz:.10});
+const FP_ARM={...EX['face-pull-polea'].arm,pole:sd=>V(sd,-.1,-.3)};                  // codos afuera, a la altura del hombro y un poco atrás
+Object.assign(EX['face-pull-polea'],{hand:fpHand,arm:FP_ARM,cable:{dist:1.1,y:Sw=>Sw.y+FPK.y}});
+{const FPS=EX['face-pull-sentado'];
+ Object.assign(FPS,{hand:fpHand,arm:FP_ARM,body:{rx:-8,seat:.46},
+  place:()=>{placeCable();[...cb.ups,cb.top,cb.base,cb.rail,cb.car,cb.wheel,...cb.stack].forEach(m=>m.visible=false);CB=null;mtPlace('r');
+    if(MTG){const Sw=G.localToWorld(C.rest.RightArm.p.clone());mtCarro(Math.min(MTB.PT-.08,Sw.y+FPK.ys))}CB={P:mtExit()}}})}
+
 /* ===================== v134 · REMO T en Blender (tbr.glb) =====================
    Misma estructura que ya estaba aprobada, ahora con tubos de verdad (cuadrados con esquinas redondeadas, tapas, soleras,
    zapatas). Los discos los sigue poniendo el visor. Más rango: abajo los brazos cuelgan completos y arriba las manos llegan
