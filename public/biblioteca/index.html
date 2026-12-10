@@ -188,10 +188,12 @@ async function saveNotes(){if(S.db&&S.trainer){try{await S.db.doc("privnotes/_an
 
 /* ---------- rejilla ---------- */
 function filtered(){const q=S.q.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
-  return S.cat.filter(e=>(S.g==="Todos"||e.grupo===S.g)&&(!q||(e.nombre+" "+e.id+" "+e.musc.map(m=>m.m).join(" ")).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").includes(q))
+  return S.cat.filter(e=>(S.g==="Todos"||(S.g==="En casa"?isCasa(e):e.grupo===S.g))&&(!q||(e.nombre+" "+e.id+" "+(e.var||"")+" "+e.musc.map(m=>m.m).join(" ")).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").includes(q))
     &&(!S.st||(S.st==="lib"&&libOf(e.id))||(S.st==="falta"&&!libOf(e.id))||(S.st==="corr"&&pend(e.id).length)))}
-function drawGroups(){const c={};patList(S.cat).forEach(p=>c[p.grupo]=(c[p.grupo]||0)+1);
-  $("#groups").innerHTML=["Todos",...GROUPS.filter(g=>c[g])].map(g=>`<button type="button" class="chip" data-g="${g}" aria-pressed="${S.g===g}">${g} ${g==="Todos"?patList(S.cat).length:c[g]}</button>`).join("")}
+/* v167: chip "En casa": junta las variantes de casa (mancuernas, mochila, sillón, ligas). Buscar "liga" o "casa" también las encuentra. */
+const isCasa=e=>/^Casa/.test(e.var||"");
+function drawGroups(){const c={};patList(S.cat).forEach(p=>c[p.grupo]=(c[p.grupo]||0)+1);c["En casa"]=S.cat.filter(isCasa).length;
+  $("#groups").innerHTML=["Todos","En casa",...GROUPS.filter(g=>c[g])].filter(g=>g!=="En casa"||c[g]).map(g=>`<button type="button" class="chip" data-g="${g}" aria-pressed="${S.g===g}">${g} ${g==="Todos"?patList(S.cat).length:c[g]}</button>`).join("")}
 function drawGrid(){const list=patList(filtered());const haveLib=!!S.trainer;
   $("#grid").innerHTML=list.length?list.map(pt=>{const e=leadOf(pt),n=pt.v.length,inL=pt.v.filter(x=>libOf(x.id)).length,L=inL===n,p=pt.v.reduce((a,x)=>a+pend(x.id).length,0);
     return `<button type="button" class="card" data-ex="${e.id}"><div class="ph"><img src="${imgOf(e.id)}" alt="" loading="lazy" decoding="async">
