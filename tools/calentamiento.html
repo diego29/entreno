@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calentamiento de 3 minutos</title>
+<meta name="claude:search" content="Vista previa del calentamiento de movilidad de Reps: ocho movimientos sin peso que suman tres minutos, cada uno animado en 3D con la articulación que se calienta marcada en verde. Se toca un movimiento para verlo o se corre la secuencia completa con cuenta regresiva, como en una app de entrenamiento.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: el entrenador al lado, claro y breve, como en Reps.
+   IDEA: la pantalla de calentamiento de la app: un cronómetro sobre el cuerpo y la lista de la sesión.
+   PICTURE: el visor 3D grande, con la articulación en verde, el movimiento y el tiempo encima.
+   COLOUR and TYPE: tinta #15181E de Reps, escenario oscuro, verde de articulación como único acento; Barlow Condensed para cifras y títulos, Figtree para texto.
+   LAYOUT: visor a la izquierda y lista de la sesión a la derecha; en cel el visor arriba y la lista abajo. */
+:root{color-scheme:light dark;--bg:light-dark(#EEF0F3,#0F1115);--card:light-dark(#FFFFFF,#191C22);--ink:light-dark(#15181E,#ECEEF2);--muted:light-dark(#5E6573,#9AA1AE);--line:light-dark(#D9DDE3,#2B3038);
+  --stage:#15181E;--go:light-dark(#1E8A4C,#34C473);--goSoft:light-dark(#E3F3E9,#16301F);--hd:'Barlow Condensed',system-ui,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(16px,3vw,36px) max(4vw,14px) 40px}
+h1{font:700 clamp(32px,4.4vw,48px)/1.05 var(--hd);margin:0;text-wrap:balance;letter-spacing:.2px}
+.sub{color:var(--muted);margin:6px 0 0;max-width:62ch}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(14px,2.4vw,28px);margin-top:clamp(16px,2.5vw,26px);align-items:start}
+.stage{position:sticky;top:14px;background:var(--stage);border-radius:18px;overflow:hidden;height:min(78vh,720px);min-height:420px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+.hud{position:absolute;left:0;right:0;top:0;padding:14px 16px;display:flex;justify-content:space-between;gap:12px;pointer-events:none;
+  background:linear-gradient(#15181Ee6,#15181E00);color:#ECEEF2}
+.hud .nm{font:700 clamp(22px,2.6vw,30px)/1.05 var(--hd)}
+.hud .jt{display:inline-flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;font-weight:600;color:#7FE3A6}
+.hud .jt i{width:10px;height:10px;border-radius:50%;background:#34C473;box-shadow:0 0 0 4px #34C47333}
+.clock{font:700 clamp(40px,5vw,60px)/.9 var(--hd);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.clock small{display:block;font:500 12px/1.3 Figtree,sans-serif;color:#9AA1AE;margin-top:4px}
+.cue{position:absolute;left:12px;right:12px;bottom:12px;background:#15181Ed9;color:#ECEEF2;border-radius:12px;padding:10px 14px;font-size:15px;pointer-events:none}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:#9AA1AE;font-size:14px}
+.ctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+button{font:600 16px Figtree,sans-serif;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:46px;padding:0 18px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.bar{flex:1 1 160px;height:8px;border-radius:8px;background:var(--line);overflow:hidden}.bar b{display:block;height:100%;width:0;background:var(--go);transition:width .3s linear}
+.tot{font:600 15px Figtree,sans-serif;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+ol{list-style:none;margin:14px 0 0;padding:0;border-top:1px solid var(--line)}
+li button{width:100%;display:grid;grid-template-columns:3.2em minmax(0,1fr) auto;gap:4px 12px;align-items:start;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:12px 10px;min-height:0;font-weight:400}
+li button:hover{background:color-mix(in srgb,var(--card) 70%,transparent)}
+li.on button{background:var(--goSoft);border-radius:12px}
+.at{font:700 20px/1.2 var(--hd);color:var(--muted);font-variant-numeric:tabular-nums}
+.t{font:700 21px/1.15 var(--hd)}
+.d{grid-column:2/4;color:var(--muted);font-size:15px}
+.j{color:var(--go);font-size:13px;font-weight:600;margin-left:6px;font-family:Figtree,sans-serif;white-space:nowrap}
+.s{font:700 20px/1.2 var(--hd);font-variant-numeric:tabular-nums;white-space:nowrap}
+.note{margin-top:14px;color:var(--muted);font-size:14px}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}.stage{position:relative;top:0;height:62vh;min-height:360px}}
+@media (prefers-reduced-motion:reduce){.bar b{transition:none}}
+</style></head><body>
+<div class="wrap">
+  <h1>Calentamiento de 3 minutos</h1>
+  <p class="sub">Ocho movimientos sin peso, solo giro y movimiento de cada articulación. La que se está calentando se ve en verde. Toca uno para verlo o corre los 3 minutos completos.</p>
+  <div class="grid">
+    <div class="stage" id="stage">
+      <div class="load" id="load">Cargando el personaje 3D…</div>
+      <iframe id="vis" title="Animación 3D del calentamiento"></iframe>
+      <div class="hud"><div><div class="nm" id="nm"></div><div class="jt"><i></i><span id="jt"></span></div></div><div class="clock" id="clock"></div></div>
+      <div class="cue" id="cue"></div>
+    </div>
+    <div>
+      <div class="ctl"><button class="primary" id="go" type="button">Empezar los 3 min</button><div class="bar" aria-hidden="true"><b id="prog"></b></div><span class="tot" id="tot">3:00</span></div>
+      <ol id="list"></ol>
+      <p class="note">Vista previa para revisar: todavía no está en Reps. Puedes girar el personaje arrastrando sobre él.</p>
+    </div>
+  </div>
+</div>
+<script>
+{
+const M=[
+  {id:'mov-cuello',n:'Rotación de cuello',j:'Cuello',s:20,c:'Voltea despacio a un lado y al otro, sin forzar ni hacer círculos completos.'},
+  {id:'mov-hombros',n:'Círculos de hombros',j:'Hombros',s:20,c:'Sube los hombros, llévalos atrás y bájalos, con los brazos sueltos.'},
+  {id:'mov-brazos',n:'Círculos de brazos',j:'Hombros',s:30,c:'Brazos en cruz: 15 s hacia adelante y 15 s hacia atrás.'},
+  {id:'mov-munecas',n:'Círculos de muñecas',j:'Muñecas',s:20,c:'Codos pegados y puño suelto: 10 s hacia cada lado.'},
+  {id:'mov-tronco',n:'Rotación de tronco',j:'Columna',s:20,c:'Manos en la cintura; gira el pecho y deja la cadera mirando al frente.'},
+  {id:'mov-cadera',n:'Círculos de cadera',j:'Cadera',s:30,c:'Pies fijos y rodillas suaves: 15 s hacia cada lado.'},
+  {id:'mov-rodillas',n:'Talón al glúteo',j:'Rodillas',s:20,c:'Alterna piernas; el muslo se queda vertical y el talón sube atrás.'},
+  {id:'mov-tobillos',n:'Círculos de tobillo',j:'Tobillos',s:20,c:'Punta del pie apenas levantada dibujando círculos: 10 s por pie.'}];
+const TOTAL=M.reduce((a,m)=>a+m.s,0),$=id=>document.getElementById(id),mmss=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+let at=0;const starts=M.map(m=>{const s=at;at+=m.s;return s});
+$('list').innerHTML=M.map((m,i)=>`<li id="r${i}"><button type="button" data-i="${i}"><span class="at">${mmss(starts[i])}</span><span class="t">${m.n}<span class="j">● ${m.j}</span></span><span class="s">${m.s} s</span><span class="d">${m.c}</span></button></li>`).join('');
+const vis=$('vis');let cur=0,ready=false,run=false,el=0,last=0;
+vis.src='visor.html?ej='+M[0].id+'&modelo=hombre&compact=1&vars='+M.slice(1).map(m=>m.id).join(',');
+vis.addEventListener('load',()=>{const w=()=>{try{if(vis.contentDocument.documentElement.classList.contains('ready')){ready=true;$('load').style.display='none';show(cur,true);return}}catch(e){ready=true;$('load').style.display='none';return}setTimeout(w,200)};w()});
+function show(i,force){if(i!==cur||force){cur=i;if(ready)vis.contentWindow.postMessage({t:'ej',id:M[i].id},'*')}
+  const m=M[i];$('nm').textContent=m.n;$('jt').textContent=m.j;$('cue').textContent=m.c;
+  M.forEach((_,k)=>$('r'+k).classList.toggle('on',k===i));paint()}
+function paint(){const m=M[cur],left=run||el>0?Math.max(0,starts[cur]+m.s-el):m.s;$('clock').innerHTML=mmss(Math.ceil(left))+'<small>'+(run||el>0?'de este movimiento':m.s+' segundos')+'</small>';
+  $('prog').style.width=(100*el/TOTAL).toFixed(2)+'%';$('tot').textContent=run||el>0?mmss(Math.ceil(TOTAL-el))+' restantes':mmss(TOTAL)}
+function tick(ts){if(!run)return;const dt=Math.min(.5,(ts-last)/1000);last=ts;el+=dt;
+  if(el>=TOTAL){run=false;el=0;$('go').textContent='Repetir los 3 min';show(0);$('clock').innerHTML='Listo<small>calentamiento completo</small>';return}
+  let i=0;while(i<M.length-1&&el>=starts[i+1])i++;if(i!==cur)show(i);else paint();requestAnimationFrame(tick)}
+$('go').onclick=()=>{run=!run;$('go').textContent=run?'Pausar':(el>0?'Seguir':'Empezar los 3 min');if(run){if(el===0)show(0);last=performance.now();requestAnimationFrame(tick)}};
+$('list').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b)return;const i=+b.dataset.i;if(run||el>0)el=starts[i];show(i)});
+show(0,true);
+}
+</script>
+</body></html>

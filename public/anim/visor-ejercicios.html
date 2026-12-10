@@ -137,7 +137,7 @@ function buildModel(obj,height,only){   // only: músculos a pintar en este ejer
   const len=(a,b)=>rest[a].p.distanceTo(rest[b].p);
   const L={arm:len('RightArm','RightForeArm'),fore:len('RightForeArm','RightHand'),thigh:len('RightUpLeg','RightLeg'),shin:len('RightLeg','RightFoot')};
   /* zonas de músculo (en pose T, marco del cuerpo) */
-  const REG={pecSup:[],trapSup:[],braquial:[],pec:[],deltAnt:[],deltLat:[],deltPost:[],espalda:[],triceps:[],dorsal:[],cuadriceps:[],gluteo:[],isquios:[],aductores:[],gluteoMed:[],gemelos:[],soleo:[],biceps:[],braquiorradial:[],abdomen:[],oblicuos:[]};
+  const REG={pecSup:[],trapSup:[],braquial:[],pec:[],deltAnt:[],deltLat:[],deltPost:[],espalda:[],triceps:[],dorsal:[],cuadriceps:[],gluteo:[],isquios:[],aductores:[],gluteoMed:[],gemelos:[],soleo:[],biceps:[],braquiorradial:[],abdomen:[],oblicuos:[],jCuello:[],jHombro:[],jMuneca:[],jColumna:[],jCadera:[],jRodilla:[],jTobillo:[]};   // v169: j* = articulaciones del calentamiento (verde)
   const secZ=(y0,x0,sd)=>{let a=9,b=-9;const v=new THREE.Vector3();meshes.forEach(m=>{if(/joint/i.test(m.name)||!m.isSkinnedMesh)return;m.skeleton.update();const p=m.geometry.attributes.position;for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);m.boneTransform(i,v);v.applyMatrix4(m.matrixWorld);if(Math.abs(v.y-y0)<.02&&v.x*sd>0&&Math.abs(v.x-x0)<.15){a=Math.min(a,v.z);b=Math.max(b,v.z)}}});return a<b?(a+b)/2:null};   // centro (eje z) de la sección del cuerpo a esa altura
   const KEYS=Object.keys(REG).filter(k=>!only||only.includes(k));   // solo se calcula lo que se va a pintar (la parte más lenta de la carga)
   SIDES.forEach(([s,sd])=>{const J=rest[s+'Arm'].p;
@@ -166,6 +166,11 @@ function buildModel(obj,height,only){   // only: músculos a pintar en este ejer
      REG.oblicuos.push({c:V(sd*.12,Hp0.y+(Sy0-Hp0.y)*.33,Hp0.z+.02),r:V(.06,(Sy0-Hp0.y)*.27,.1)})}                 // oblicuos
     REG.espalda.push({c:V(J.x*.45,J.y-.1,J.z-.08),r:V(Math.abs(J.x)*.65,.16,.09),back:J.z-.02});          // trapecio medio y romboides
   });
+  {const sph=(c,r)=>({c,r:V(r,r,r)});   // v169: articulaciones (esferas en reposo) para el calentamiento
+   SIDES.forEach(([s,sd])=>{REG.jHombro.push(sph(rest[s+'Arm'].p.clone().add(V(sd*.012,0,0)),.085));REG.jMuneca.push(sph(rest[s+'Hand'].p,.05));
+     REG.jCadera.push({c:rest[s+'UpLeg'].p.clone().add(V(sd*.04,0,0)),r:V(.09,.1,.1)});REG.jRodilla.push(sph(rest[s+'Leg'].p,.075));REG.jTobillo.push(sph(rest[s+'Foot'].p,.06))});
+   if(rest.Neck){const nk=rest.Neck.p,hd=rest.Head?rest.Head.p:nk.clone().add(V(0,.1,0));REG.jCuello.push({c:nk.clone().lerp(hd,.5),r:V(.07,nk.distanceTo(hd)*.5+.03,.075)})}
+   {const Hp=rest.Hips.p,Sy=rest.RightArm.p.y;REG.jColumna.push({c:V(0,(Hp.y+Sy)/2,Hp.z-.05),r:V(.05,(Sy-Hp.y)/2+.04,.16),back:Hp.z-.03})}}
   const colorSets=[],bodyMats=[];let morphMesh=null;
   const Sy=rest.RightArm.p.y,Hp=rest.Hips.p,met={chestZ:-9,backZ:9,seatY:9,torsoW:0,thighZ:-9,bellyZ:-9,headTop:0};
   meshes.forEach(m=>{const joints=/joint/i.test(m.name);
@@ -195,7 +200,7 @@ function buildModel(obj,height,only){   // only: músculos a pintar en este ejer
   if(met.seatY>Hp.y)met.seatY=Hp.y-.1;if(met.chestZ<-1)met.chestZ=rest.RightArm.p.z+.12;if(met.backZ>1)met.backZ=Hp.z-.11;if(!met.torsoW)met.torsoW=.16;if(met.thighZ<-1)met.thighZ=Hp.z+.09;if(met.bellyZ<-1)met.bellyZ=Hp.z+.1;
   return{root,bones,rest,chain,L,colorSets,met,restL,bodyMats,morphMesh};
 }
-const BASE=[.25,.26,.28],RED=[.75,.015,.008];   /* v126: gris anatómico neutro (antes .40-.46 lineal = casi blanco y se quemaba con las luces) */
+const BASE=[.25,.26,.28],RED=[.75,.015,.008];const GREEN=[.03,.62,.2];   // v169: articulación del calentamiento   /* v126: gris anatómico neutro (antes .40-.46 lineal = casi blanco y se quemaba con las luces) */
 const BODY_ROUGH=.55,BODY_ENV=.14,BODY_NRM=1.0;
 /* v157 · ESTILO DEL PERSONAJE (stylized premium anatomical): satinado mate, metal 0, cavidad parcial y contorno fresnel sutil.
    Solo el material del cuerpo: máquinas, piso y luces no cambian. Mismos valores para hombre y mujer.
@@ -261,8 +266,8 @@ function setMuscles(mu){C.colorSets.forEach(cs=>{const a=cs.attr.array,mp=new Ma
   for(let i=0;i<a.length;i+=3){a[i]=BASE[0];a[i+1]=BASE[1];a[i+2]=BASE[2]}
   Object.entries(mu).forEach(([k,f])=>{const w=cs.ws[k]||[],M=f>=1?mp:ms;for(let j=0;j<w.length;j+=2){const v=w[j+1];if(v>(M.get(w[j])||0))M.set(w[j],v)}});
   cs.active=[];const idx=new Set([...mp.keys(),...ms.keys()]);idx.forEach(i=>cs.active.push(i,mp.get(i)||0,ms.get(i)||0));cs.attr.needsUpdate=true})}
-function paint(k){const ks=SEC_K*(.85+.15*k);C.colorSets.forEach(({attr,active:ws})=>{const a=attr.array;for(let j=0;j<ws.length;j+=3){const i=ws[j],wp=Math.min(1,ws[j+1]*k),wsec=Math.min(1,ws[j+2])*ks;
-  for(let c=0;c<3;c++){const b=BASE[c]+(SEC[c]-BASE[c])*wsec;a[i*3+c]=b+(RED[c]-b)*wp}}attr.needsUpdate=true})}
+function paint(k){const ks=SEC_K*(.85+.15*k),HI=ex&&ex.verde?GREEN:RED;C.colorSets.forEach(({attr,active:ws})=>{const a=attr.array;for(let j=0;j<ws.length;j+=3){const i=ws[j],wp=Math.min(1,ws[j+1]*k),wsec=Math.min(1,ws[j+2])*ks;
+  for(let c=0;c<3;c++){const b=BASE[c]+(SEC[c]-BASE[c])*wsec;a[i*3+c]=b+(HI[c]-b)*wp}}attr.needsUpdate=true})}
 
 
 /* ===================== LÍMITES DEL CUERPO Y REGLAS ARTICULARES =====================
@@ -4483,6 +4488,62 @@ Object.assign(MUSC_EJ,{
   'almeja-liga':{p:['gluteoMed'],s:['gluteo'],e:['Rotadores de la cadera','Oblicuos (no girar la cadera)']},
 });
 /*CASA3-FIN*/
+/* v169 · CALENTAMIENTO DE MOVILIDAD (máx. 3 min, sin peso): solo giro y movimiento articular, la articulación que se calienta en verde.
+   Cada movimiento sigue el reloj del visor (vuelta de 4 s o de 2 s), no la fase de subida y bajada de las series. */
+const MOVT=()=>t/T,MOV2=()=>(t%(T/2))/(T/2),TAU=2*Math.PI;
+const MOVARM={pole:sd=>V(sd*.3,0,-1),ext:0,curl:[18,24,16],axis:sd=>V(0,0,1),palm:sd=>V(-sd,0,0)};          // brazos sueltos, mano relajada
+const movHang=(s,sd)=>hangHand(s,sd,-.1,.035);
+const boneDir=n=>{const b=C.bones[n],qc=curWorldQ(b,new THREE.Quaternion());return C.chain[n].clone().applyQuaternion(qc.multiply(C.rest[n].q.clone().invert())).normalize()};
+function boneTilt(n,dir){const b=C.bones[n];if(!b||!C.chain[n])return;const qc=curWorldQ(b,new THREE.Quaternion()),dc=boneDir(n);
+  const q=new THREE.Quaternion().setFromUnitVectors(dc,dir.clone().normalize()).multiply(qc);curWorldQ(b.parent,tq);b.quaternion.copy(tq.invert().multiply(q))}
+// pierna levantada: muslo a 'a' grados al frente, rodilla doblada 'k' grados, el pie sigue a la espinilla (más 'pf' de punta)
+function movLeg(s,sd,a,k,pf){const J=jointW(s),L1=C.L.thigh,L2=C.L.shin,ar=a*D2R,b=(k-a)*D2R,g=b+(pf||0)*D2R,
+  K=J.clone().add(V(0,-L1*Math.cos(ar),L1*Math.sin(ar))),A=K.clone().add(V(0,-L2*Math.cos(b),-L2*Math.sin(b)));A.x=C.rest[s+'Foot'].p.x;
+  return{ankle:A,floor:'abs',pole:V(0,-.15,1),fwd:V(sd*.05,-Math.sin(g),Math.cos(g)),up:V(0,Math.cos(g),Math.sin(g))}}
+// cuello y cabeza desde el reposo en cada cuadro (giran con el pecho; en el de cuello además voltean). Así no se acumula ni queda girado al cambiar.
+function movNeck(a){[['Neck',.45],['Head',1]].forEach(([n,f])=>{const bn=C.bones[n];if(!bn)return;
+  const q=new THREE.Quaternion().setFromAxisAngle(UPB,a*f).multiply(TORSO.Rtop).multiply(C.rest[n].q);curWorldQ(bn.parent,tq);bn.quaternion.copy(tq.invert().multiply(q))})}
+const MOVLIST=['mov-cuello','mov-hombros','mov-brazos','mov-munecas','mov-tronco','mov-cadera','mov-rodillas','mov-tobillos'];
+Object.assign(EX,{
+  // 1 · CUELLO: voltea a un lado y al otro, despacio (no círculos completos)
+  'mov-cuello':{nombre:'Rotación de cuello',grupo:'Calentamiento',equip:'casa',show:[],verde:true,noHF:true,musc:{jCuello:1},mov:{seg:20,art:'Cuello'},
+    body:{stand:true},leg:standLegs,arm:MOVARM,clear:.04,hand:movHang,
+    neckYaw:()=>60*D2R*Math.sin(TAU*MOVT()),cam:{t:V(0,1.5,0),yaw:.45,pitch:.1,dist:1.8}},
+  // 2 · HOMBROS: círculos hacia atrás (sube, atrás, baja, adelante); los brazos cuelgan del hombro que se mueve
+  'mov-hombros':{nombre:'Círculos de hombros',grupo:'Calentamiento',equip:'casa',show:[],verde:true,noHF:true,musc:{jHombro:1},mov:{seg:20,art:'Hombros'},
+    body:{stand:true},leg:standLegs,arm:MOVARM,clear:.04,hand:movHang,torsoHands:true,
+    scap:(sd,p)=>{const th=TAU*MOV2();return{x:0,y:.022+.024*Math.sin(th),z:.028*Math.cos(th)}},cam:{t:V(0,1.35,0),yaw:1.2,pitch:.1,dist:2.3}},
+  // 3 · BRAZOS: en cruz, círculos hacia adelante con el brazo casi recto
+  'mov-brazos':{nombre:'Círculos de brazos',grupo:'Calentamiento',equip:'casa',show:[],verde:true,noHF:true,musc:{jHombro:1},mov:{seg:30,art:'Hombros'},
+    body:{stand:true},leg:standLegs,arm:{pole:sd=>V(0,.4,-1),ext:5,curl:[10,12,10],axis:sd=>V(0,0,-sd)},clear:.04,
+    hand:(s,sd)=>{const S=C.rest[s+'Arm'].p,R=.985*(C.L.arm+C.L.fore),th=TAU*MOV2(),k=.3;return S.clone().addScaledVector(V(sd,k*Math.sin(th)-.06,-k*Math.cos(th)+.12).normalize(),R)},
+    cam:{t:V(0,1.3,0),yaw:.9,pitch:.12,dist:3.4}},
+  // 4 · MUÑECAS: antebrazos al frente con los codos pegados, puño suelto que dibuja círculos
+  'mov-munecas':{nombre:'Círculos de muñecas',grupo:'Calentamiento',equip:'casa',show:[],verde:true,noHF:true,musc:{jMuneca:1},mov:{seg:20,art:'Muñecas'},
+    body:{stand:true},leg:standLegs,arm:{pole:sd=>V(sd*.35,-1,-.25),ext:0,curl:[62,80,55],axis:sd=>V(0,1,0),palm:sd=>V(-sd,0,0)},clear:.03,
+    hand:(s,sd)=>{const S=C.rest[s+'Arm'].p,E=S.clone().add(V(sd*.03,-C.L.arm*.96,.07));return E.add(V(-sd*.04,.02,C.L.fore*.99))},
+    after:()=>{const th=TAU*MOV2(),tn=Math.tan(32*D2R);SIDES.forEach(([s,sd])=>{const d=boneDir(s+'Hand'),u=V(1,0,0).addScaledVector(d,-d.x).normalize(),v=d.clone().cross(u).normalize();
+      boneTilt(s+'Hand',d.clone().addScaledVector(u,tn*Math.cos(th)*sd).addScaledVector(v,tn*Math.sin(th)))})},cam:{t:V(0,1.1,.25),yaw:.75,pitch:.3,dist:1.9}},
+  // 5 · TRONCO: rotación con las manos en la cintura; la cadera y los pies no giran
+  'mov-tronco':{nombre:'Rotación de tronco',grupo:'Calentamiento',equip:'casa',show:[],verde:true,noHF:true,musc:{jColumna:1},mov:{seg:20,art:'Columna'},
+    body:{stand:true},leg:standLegs,spine:p=>({y:38*Math.sin(TAU*MOVT())}),arm:HIPARM,clear:0,hand:hipHand,cam:{t:V(0,1.05,0),yaw:2.6,pitch:.45,dist:3.1}},
+  // 6 · CADERA: círculos amplios con la cadera; pies fijos, rodillas suaves, el pecho se queda arriba
+  'mov-cadera':{nombre:'Círculos de cadera',grupo:'Calentamiento',equip:'casa',show:[],verde:true,noHF:true,musc:{jCadera:1},mov:{seg:30,art:'Cadera'},
+    body:{stand:true},bodyAt:p=>{const th=TAU*MOVT();return{rx:0,hips:C.rest.Hips.p.clone().add(V(.055*Math.cos(th),-.03,.055*Math.sin(th)))}},
+    spine:p=>{const th=TAU*MOVT();return{x:-9*Math.sin(th),z:9*Math.cos(th)}},leg:standLegs,arm:HIPARM,clear:0,hand:hipHand,cam:{t:V(0,.95,0),yaw:.8,pitch:.15,dist:3.1}},
+  // 7 · RODILLAS: talón al glúteo alternado, el muslo se queda vertical; el peso pasa a la pierna de apoyo
+  'mov-rodillas':{nombre:'Talón al glúteo alternado',grupo:'Calentamiento',equip:'casa',show:[],verde:true,noHF:true,musc:{jRodilla:1},mov:{seg:20,art:'Rodillas'},
+    body:{stand:true},bodyAt:p=>{const m=MOVT(),u=Math.sin(Math.PI*((2*m)%1)),sd=m<.5?-1:1;return{rx:0,hips:C.rest.Hips.p.clone().add(V(-sd*.035*u,0,0))}},
+    leg:(sd,p)=>{const m=MOVT(),u=Math.sin(Math.PI*((2*m)%1)),up=(m<.5?-1:1)===sd;if(!up||u<.02)return standLegs(sd);const k=125*u,a=8*u;return movLeg(sd<0?'Right':'Left',sd,a,k,(k-a+20)*u-(k-a))},
+    arm:HIPARM,clear:0,hand:hipHand,cam:{t:V(0,.85,0),yaw:1.45,pitch:.1,dist:3.4}},
+  // 8 · TOBILLOS: pie derecho apenas levantado al frente, la punta dibuja círculos (luego el otro lado)
+  'mov-tobillos':{nombre:'Círculos de tobillo',grupo:'Calentamiento',equip:'casa',show:[],verde:true,noHF:true,musc:{jTobillo:1},mov:{seg:20,art:'Tobillos'},
+    body:{stand:true},bodyAt:p=>({rx:0,hips:C.rest.Hips.p.clone().add(V(.045,-.01,0))}),
+    leg:(sd,p)=>{if(sd>0)return standLegs(sd);const lg=movLeg('Right',sd,34,52,-15),th=TAU*MOV2(),tn=Math.tan(28*D2R),f=lg.fwd.clone().normalize(),u=V(1,0,0),v=lg.up.clone().normalize();
+      lg.fwd=f.clone().addScaledVector(u,tn*Math.cos(th)).addScaledVector(v,tn*Math.sin(th)).normalize();lg.up=v.clone().addScaledVector(lg.fwd,-v.dot(lg.fwd)).normalize();return lg},
+    arm:HIPARM,clear:0,hand:hipHand,cam:{t:V(0,.4,.15),yaw:.8,pitch:.22,dist:1.9}},
+});
+
 function pose(p){
   if(ex.soloEquipo){if(ex.anim)ex.anim(p);return}
   hfRestore();
@@ -4507,10 +4568,11 @@ function pose(p){
   if(ex.equip==='machine'&&MACH){['Right','Left'].forEach((s,i)=>{const g=gw(s);levers[i].rotation.x=Math.atan2(g.z-MACH.Pz,g.y-MACH.Py)})}
   if(ex.equip==='machine'&&PCQ.cam)PCQ.cam.rotation.x=(levers[0].rotation.x+levers[1].rotation.x)/2;
   if(ex.equip==='machine')pcLift(p);
+  if(ex.verde)movNeck(ex.neckYaw?ex.neckYaw():0);
   if(ex.after)ex.after(p,gw,grips);
   liftTowers(p);
   try{hfApply(grips)}catch(e){console.error(e);HF.list=[]}
-  paint(EFF());
+  paint(ex.verde?.82+.18*Math.sin(TAU*MOV2()):EFF());
   torsoPost();
 }
 
