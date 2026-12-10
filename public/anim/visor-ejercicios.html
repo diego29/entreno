@@ -4503,7 +4503,9 @@ function movLeg(s,sd,a,k,pf){const J=jointW(s),L1=C.L.thigh,L2=C.L.shin,ar=a*D2R
 // cuello y cabeza desde el reposo en cada cuadro (giran con el pecho; en el de cuello además voltean). Así no se acumula ni queda girado al cambiar.
 function movNeck(a){[['Neck',.45],['Head',1]].forEach(([n,f])=>{const bn=C.bones[n];if(!bn)return;
   const q=new THREE.Quaternion().setFromAxisAngle(UPB,a*f).multiply(TORSO.Rtop).multiply(C.rest[n].q);curWorldQ(bn.parent,tq);bn.quaternion.copy(tq.invert().multiply(q))})}
-const MOVLIST=['mov-cuello','mov-hombros','mov-brazos','mov-munecas','mov-tronco','mov-cadera','mov-rodillas','mov-tobillos'];
+// sentadilla sin peso: inclinación del torso, cadera sobre el medio pie, un poco bajo paralelo, brazos de colgando (-72°) a horizontal (0°)
+const SQBW={lean:38,lz:.04,deep:.02,ly:.22,lf:.0,up:.02,w:.19,a0:-72,a1:0,in:-.05,r:1.05};
+const MOVLIST=['mov-cuello','mov-hombros','mov-brazos','mov-munecas','mov-tronco','mov-cadera','mov-rodillas','mov-tobillos','mov-frontales','mov-laterales','mov-laterales-mancuernas','mov-balanceo','mov-balanceo-lateral','mov-sentadilla'];
 Object.assign(EX,{
   // 1 · CUELLO: voltea a un lado y al otro, despacio (no círculos completos)
   'mov-cuello':{nombre:'Rotación de cuello',grupo:'Calentamiento',equip:'casa',show:[],verde:true,noHF:true,musc:{jCuello:1},mov:{seg:20,art:'Cuello'},
@@ -4542,7 +4544,40 @@ Object.assign(EX,{
     leg:(sd,p)=>{if(sd>0)return standLegs(sd);const lg=movLeg('Right',sd,34,52,-15),th=TAU*MOV2(),tn=Math.tan(28*D2R),f=lg.fwd.clone().normalize(),u=V(1,0,0),v=lg.up.clone().normalize();
       lg.fwd=f.clone().addScaledVector(u,tn*Math.cos(th)).addScaledVector(v,tn*Math.sin(th)).normalize();lg.up=v.clone().addScaledVector(lg.fwd,-v.dot(lg.fwd)).normalize();return lg},
     arm:HIPARM,clear:0,hand:hipHand,cam:{t:V(0,.4,.15),yaw:.8,pitch:.22,dist:1.9}},
+  // 9 · FRONTALES ALTERNADAS sin peso (casa o poco material): brazo casi recto, pulgar arriba, hasta arriba; un brazo y luego el otro
+  'mov-frontales':{nombre:'Elevaciones frontales alternadas sin peso',grupo:'Calentamiento',equip:'casa',show:[],verde:true,noHF:true,musc:{jHombro:1},mov:{seg:15,art:'Hombros'},
+    body:{stand:true},leg:standLegs,arm:{pole:sd=>V(sd*.6,-.2,-.6),ext:0,curl:[12,16,12],axis:sd=>V(0,0,1),palm:sd=>V(-sd,0,0)},clear:.04,
+    hand:(s,sd)=>{const m=MOVT(),act=(m<.5?-1:1)===sd;if(!act)return movHang(s,sd);const a=165*(1-Math.cos(TAU*((2*m)%1)))/2*D2R,S=C.rest[s+'Arm'].p,R=.985*(C.L.arm+C.L.fore);
+      return S.clone().addScaledVector(V(sd*.1,-Math.cos(a),Math.sin(a)+.05).normalize(),R)},cam:{t:V(0,1.3,0),yaw:1.1,pitch:.12,dist:3.3}},
+  // 10 · LATERALES (gym): sin peso, o con mancuernas de 3 o 5 lb solo si eso es el 10 % o menos de su 1RM en elevación lateral
+  'mov-laterales':{nombre:'Elevaciones laterales sin peso',grupo:'Calentamiento',equip:'casa',show:[],verde:true,noHF:true,musc:{jHombro:1},mov:{seg:15,art:'Hombros'},
+    body:{stand:true},leg:standLegs,arm:{pole:sd=>V(0,.4,-1),ext:5,curl:[12,16,12],axis:sd=>V(0,0,-sd)},clear:.04,hand:(s,sd,p)=>latRaise(s,sd,p,12,85),cam:{t:V(0,1.15,0),yaw:-.35,pitch:.12,dist:3.6}},
+  'mov-laterales-mancuernas':{nombre:'Elevaciones laterales con mancuernas ligeras',grupo:'Calentamiento',equip:'dumbbell',show:['dbR','dbL'],verde:true,musc:{jHombro:1},mov:{seg:15,art:'Hombros'},
+    body:{stand:true},leg:standLegs,arm:{pole:sd=>V(0,.4,-1),ext:5,curl:[45,75,50],axis:sd=>V(0,0,-sd)},hand:(s,sd,p)=>latRaise(s,sd,p,12,85),cam:{t:V(0,1.15,0),yaw:-.35,pitch:.12,dist:3.6}},
+  // 11 · BALANCEO DE PIERNA al frente y atrás (15 s por pierna): pierna suelta, rodilla un poco doblada abajo para librar el piso
+  'mov-balanceo':{nombre:'Balanceo de pierna al frente y atrás',grupo:'Calentamiento',equip:'casa',show:[],verde:true,noHF:true,musc:{jCadera:1},mov:{seg:30,art:'Cadera'},
+    body:{stand:true},bodyAt:p=>({rx:0,hips:C.rest.Hips.p.clone().add(V(.045,.004,0))}),
+    leg:(sd,p)=>{if(sd>0)return standLegs(sd);const sn=Math.sin(TAU*MOV2()),a=17.5+37.5*sn,k=30-15*Math.abs(sn);return movLeg('Right',sd,a,k,-(k-a)*.85)},
+    arm:HIPARM,clear:0,hand:hipHand,cam:{t:V(0,.8,0),yaw:1.5,pitch:.1,dist:3.6}},
+  // 12 · BALANCEO LATERAL (15 s por pierna): hacia afuera y cruzando por delante de la pierna de apoyo
+  'mov-balanceo-lateral':{nombre:'Balanceo lateral de pierna',grupo:'Calentamiento',equip:'casa',show:[],verde:true,noHF:true,musc:{jCadera:1},mov:{seg:30,art:'Cadera'},
+    body:{stand:true},bodyAt:p=>({rx:0,hips:C.rest.Hips.p.clone().add(V(.05,.004,0))}),
+    leg:(sd,p)=>{if(sd>0)return standLegs(sd);const sn=Math.sin(TAU*MOV2()),ab=(sn>0?32:16)*sn*D2R,fl=(6+(sn<0?32*-sn:0))*D2R,k=(28-12*Math.abs(sn))*D2R,
+      J=jointW('Right'),d=V(sd*Math.sin(ab),-Math.cos(ab)*Math.cos(fl),Math.cos(ab)*Math.sin(fl)).normalize(),K=J.clone().addScaledVector(d,C.L.thigh),
+      sh=V(d.x,-Math.cos(ab)*Math.cos(fl-k),Math.cos(ab)*Math.sin(fl-k)).normalize(),A=K.clone().addScaledVector(sh,C.L.shin);
+      return{ankle:A,floor:'abs',pole:V(sd*.1,-.1,1),fwd:V(sd*.08,0,1),up:V(0,1,0)}},
+    arm:HIPARM,clear:0,hand:hipHand,cam:{t:V(0,.8,0),yaw:.15,pitch:.12,dist:3.5}},
+  // 13 · SENTADILLA SIN PESO (20 s, día de pierna): pies al ancho de hombros, punta un poco afuera; baja con la cadera atrás hasta que el muslo queda paralelo,
+  //      rodillas en línea con los pies y talones en el piso; los brazos suben al frente para equilibrar y bajan al subir. Cadera, rodillas y tobillos en verde.
+  'mov-sentadilla':{nombre:'Sentadilla sin peso',grupo:'Calentamiento',equip:'sq',show:[],verde:true,noHF:true,musc:{jCadera:1,jRodilla:1,jTobillo:1},mov:{seg:20,art:'Cadera, rodillas y tobillos'},
+    body:{stand:true},sq:{lean0:2,lean:SQBW.lean,loadZ:SQBW.lz,topZ:0,deep:SQBW.deep,load:()=>{const m=C.met;return V(0,C.rest.RightArm.p.y-SQBW.ly,(m.chestZ+m.backZ)/2+SQBW.lf)}},
+    bodyAt:p=>{const r=squatAt(p,ex.sq);r.hips.y+=SQBW.up*p;return r},leg:sqLeg(0,SQBW.w),
+    arm:{pole:sd=>V(sd*.6,-.6,0),ext:0,curl:[12,16,12],axis:sd=>V(0,1,0),palm:sd=>V(0,-1,0)},clear:.03,
+    hand:(s,sd,p)=>{const e=(SQBW.a0+(SQBW.a1-SQBW.a0)*(1-p))*D2R;
+      return toLocalP(wpos(s+'Arm').addScaledVector(V(-sd*SQBW.in,Math.sin(e),Math.cos(e)).normalize(),SQBW.r*(C.L.arm+C.L.fore)))},
+    cam:{t:V(0,.85,0),yaw:1.2,pitch:.12,dist:3.6}},
 });
+
 
 function pose(p){
   if(ex.soloEquipo){if(ex.anim)ex.anim(p);return}
