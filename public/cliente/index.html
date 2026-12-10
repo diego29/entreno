@@ -1197,6 +1197,29 @@ function drawMob(el){const L=P.mobL||(P.mobL=mobList()),dn=P.mobDone||{},n=L.fil
     <div class="mobl">${L.map(k=>{const [t,h,d]=MOB[k];return `<button data-mob="${k}" class="${dn[k]?"on":""}"><span class="ck">${dn[k]?"✓":""}</span><span><b>${t}</b><small>${h}</small></span><em>${d}</em></button>`}).join("")}</div>
     <div class="spacer"></div><button class="btn primary block" id="mob-go">${n===L.length?"Empezar entreno":"Listo, a entrenar"}</button>
     <button class="btn ghost" id="mob-skip" style="align-self:center">Saltar calentamiento</button></div>`}
+/* v168: estiramientos al final. En la pantalla de entreno completado: 4 a 6 estiramientos de 30 segundos según las zonas
+   que se trabajaron. Se palomean, no se guardan en la sesión ni cambian la progresión. */
+const STR={
+  cuad:["Cuádriceps de pie","Agárrate de algo, lleva el talón al glúteo y empuja la cadera adelante","30 s por pierna"],
+  femoral:["Femoral sentado","Pierna estirada, inclínate desde la cadera con la espalda recta","30 s por pierna"],
+  gluteo:["Glúteo en figura 4","Acostado, tobillo sobre la rodilla contraria y jala esa pierna hacia ti","30 s por lado"],
+  flexor:["Flexor de cadera en zancada","Rodilla atrás en el piso, aprieta el glúteo y lleva la cadera adelante","30 s por lado"],
+  pantorrilla:["Pantorrilla en la pared","Pierna atrás estirada, talón en el piso, inclínate a la pared","30 s por pierna"],
+  pecho:["Pecho en el marco de la puerta","Antebrazo en el marco a la altura del hombro, gira el cuerpo al lado contrario","30 s por lado"],
+  hombro:["Hombro cruzado","Lleva el brazo estirado al pecho y sostenlo con la otra mano","30 s por lado"],
+  triceps:["Tríceps detrás de la cabeza","Codo arriba, mano a la espalda, empuja el codo suave con la otra mano","30 s por lado"],
+  dorsal:["Dorsal en la pared o marco","Agárrate con una mano y deja caer la cadera hacia atrás y al lado","30 s por lado"],
+  nino:["Postura del niño","De rodillas, glúteos a los talones y brazos estirados al frente","40 s"],
+  biceps:["Bíceps en la pared","Palma en la pared con el brazo estirado y gira el cuerpo hacia fuera","30 s por lado"]};
+function strList(){const z=mobZones(),L=[];
+  if(z.has("pierna"))L.push("cuad","femoral","gluteo","flexor",z.size===1?"pantorrilla":"");
+  if(z.has("empuje"))L.push("pecho","hombro",z.size===1?"triceps":"");
+  if(z.has("jalon"))L.push("dorsal","hombro",z.size===1?"biceps":"");
+  if(!z.size)L.push("cuad","femoral","pecho","dorsal");
+  L.push("nino");return [...new Set(L.filter(Boolean))].slice(0,7)}
+function strHTML(){if(!P.ex.length)return"";const L=P.strL||(P.strL=strList()),dn=P.strDone||{};
+  return `<div class="card stack"><div class="eyebrow">Estiramientos · unos 4 min</div><div class="muted" style="font-size:13px">Respira lento y estira hasta sentir tensión, sin dolor. Toca cada uno al terminarlo.</div>
+    <div class="mobl">${L.map(k=>{const [t,h,d]=STR[k];return `<button data-str="${k}" class="${dn[k]?"on":""}"><span class="ck">${dn[k]?"✓":""}</span><span><b>${t}</b><small>${h}</small></span><em>${d}</em></button>`}).join("")}</div></div>`}
 function afterEnergy(){P.phase=P.ex.length?"mob":"set"}
 function warmHTML(ei,w){const ws=warmSets(ei,w);if(!ws)return"";const e=P.ex[ei],u=uOf(e)+(e.equip==="db"?" c/u":"");
   return `<div class="warmbar"><span><b>Aproximación</b> ${ws.map(([r,x])=>`${r} × ${fmtN(x)} ${u}`).join(" · ")}<small>Antes de tu primera serie, con 1 min entre ellas</small></span><button class="btn ghost" id="warm-ok">Listo</button></div>`}
@@ -1628,6 +1651,7 @@ function drawDone(){const st=stats();
     <div class="stats3"><div><small>Tiempo</small><b>${st.min}</b><span>min</span></div><div><small>Series</small><b>${st.sets}</b><span>hechas</span></div><div><small>Volumen</small><b>${Math.round(st.vol/LB).toLocaleString("es-MX")}</b><span>lb</span></div></div>
     <div class="card stack fixall"><div class="eyebrow">Toca una serie para corregirla</div>${P.ex.map((e,i)=>{const b=P.res[i].map((r,j)=>{const k=P.plan.findIndex(x=>x.ei===i&&x.si===j);return r&&k>=0?`<button class="sdv dk" data-jump="${k}" style="--fc:${FEEL[r.feel]?.c||"var(--line)"}">${esc(r.reps)}×${fmtN(r.w)}</button>`:""}).join("");return b?`<div><div style="font-weight:700;font-size:14px;margin-bottom:6px">${esc(e.name)}</div><div class="sdots wrap">${b}</div></div>`:""}).join("")}</div>
     ${st.prs.length?`<div class="stack">${st.prs.map(p=>`<div class="card pr"><div class="medal">${ICON.medal}</div><div class="grow"><div class="name">¡Nuevo récord!</div><div class="sub">${esc(p.name)} · antes ${fmtN(p.prev)} ${uN(p.name)}</div></div><b style="font-family:var(--display);font-size:24px">${fmtN(p.w)} ${uN(p.name)}</b></div>`).join("")}</div>`:""}
+    ${strHTML()}
     ${nextHTML(nextSummary(),!P.dl&&deloadNext(SESSIONS,Object.keys(WEEK).length,P.energyStart,new Date()))}
     <div class="card stack"><div class="eyebrow">¿Cómo terminas? Tu energía</div>${energyBtns("data-ene",P.energyEnd,true)}
       <label class="f" style="margin-top:4px">Notas para ${esc(ME.trainer)} (opcional)<textarea class="inp" id="fin-notes" placeholder="Ej. Terminé muy cansado, me dolió un poco la rodilla en la búlgara">${esc(P.notes)}</textarea></label></div>
@@ -1863,6 +1887,7 @@ $("#player").addEventListener("click",e=>{
     t.dataset.armed="1";toast(linked()?`Toca otra vez para terminar. También se cierra en el teléfono de ${ME.trainer}.`:"Toca otra vez para salir. Lo que no guardes se pierde.");setTimeout(()=>{if(t.isConnected)delete t.dataset.armed},3000);return}
   if(t.dataset.en){if(bursting)return;const k=t.dataset.en;return burstWith(t,ENERGY[k].c,"Energía "+ENERGY[k].t.toLowerCase(),"¡A darle!",()=>{P.energyStart=k;afterEnergy();draw()})}
   if(t.id==="en-skip"){afterEnergy();return draw()}
+  if(t.dataset.str){const k=t.dataset.str,on=!(P.strDone??={})[k];P.strDone[k]=on;t.classList.toggle("on",on);t.querySelector(".ck").textContent=on?"✓":"";saveP();return}
   if(t.dataset.mob){const k=t.dataset.mob;(P.mobDone??={})[k]=!P.mobDone[k];return draw()}
   if(t.id==="mob-go"||t.id==="mob-skip"){P.mobSkip=t.id==="mob-skip";P.phase="set";return draw()}
   if(t.dataset.st){const inp=$(t.dataset.st==="r"?"#in-r":"#in-w");inp.value=String(Math.max(0,Math.round((num(inp.value)+ +t.dataset.d)*10)/10));if(t.dataset.st==="w"){const be=P.ex[stepNow().ei];if(be&&be.band){const v=Math.max(1,Math.min(5,num(inp.value)||1));inp.value=String(v);const lv=$("#ligav"),n=ligaN(be,v);if(lv)lv.innerHTML=`<i style="background:${LIGAC[n]}"></i><b>${n}</b><small>${v} de 5</small>`;document.querySelectorAll("iframe.anim3d").forEach(f=>{try{f.contentWindow.postMessage({t:"liga",v:n},"*")}catch(e){}});setDraft();return}}if(t.dataset.st==="w"){const ex=P.ex[stepNow().ei];refreshEq(ex,uOf(ex))}setDraft();
