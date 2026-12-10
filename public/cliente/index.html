@@ -359,7 +359,8 @@ h1{font-size:34px;font-weight:800}h2{font-size:24px;font-weight:700}h3{font-size
 .why{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;line-height:1.35;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 11px}
 .why svg{width:16px;height:16px;flex:none;margin-top:1px} .whys{width:100%;text-align:left;font:inherit;font-size:13.5px;cursor:pointer;min-height:44px;align-items:center} .whys .whyd{display:none} .whys.open .whyd{display:block;margin-top:4px;color:var(--muted);font-weight:400}
 .why.peso{color:var(--ink);border-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,var(--surface))}.why.peso svg{color:var(--ok)}
-.warmbar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface);border:1.5px dashed var(--line);border-radius:12px;padding:9px 12px;font-size:14px}.warmbar b{font-weight:700}.warmbar small{display:block;color:var(--muted);font-size:12px}
+.exhero.warm{background:var(--ok);box-shadow:0 14px 30px -16px color-mix(in srgb,var(--ok) 70%,transparent)}.exhero .warmnote{font-size:13.5px;line-height:1.35;opacity:.95}
+.exhero .warmok{align-self:flex-start;border:0;border-radius:999px;background:#fff;color:var(--ok);font:inherit;font-weight:800;font-size:14px;padding:9px 16px;cursor:pointer}
 .mobl{display:flex;flex-direction:column;gap:8px}.mobl button{display:flex;align-items:center;gap:12px;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 12px;color:inherit;font:inherit}
 .mobl .ck{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);flex:none;display:grid;place-items:center;font-size:13px;font-weight:800}
 .mobl button.on .ck{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}.mobl button.on b{opacity:.55}
@@ -371,7 +372,11 @@ h1{font-size:34px;font-weight:800}h2{font-size:24px;font-weight:700}h3{font-size
 .mobhud em{font-style:normal;font-size:34px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
 .mobcue{position:absolute;left:8px;right:8px;bottom:8px;background:#15181Ed9;color:#ECEEF2;border-radius:10px;padding:8px 10px;font-size:13.5px;line-height:1.35;pointer-events:none}
 .mobbar{height:6px;border-radius:6px;background:var(--line);overflow:hidden;flex:none}.mobbar b{display:block;height:100%;width:0;background:#34C473}
-.mobwhy{font-weight:600;color:var(--ink,inherit)}
+.mobq button{position:relative;overflow:hidden}.mobq button.cur{border-color:#34C473;box-shadow:inset 0 0 0 1px #34C473}
+.mobq button.out{pointer-events:none;animation:mobGone .34s .2s ease-in forwards}.mobq button.out .ck{background:#34C473;border-color:#34C473;color:#fff}
+.mobq button.out::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#34C47300,#34C47355 55%,#34C473cc);transform:translateX(-100%);animation:mobTrail .3s ease-out forwards}
+@keyframes mobTrail{to{transform:translateX(0)}}@keyframes mobGone{to{transform:translateX(110%);opacity:0}}
+.mobmore{font-size:12.5px;color:var(--muted);text-align:center}.mobfin{text-align:center;font-weight:700;color:#23834A;padding:6px 0}
 .mobl b{display:block;font-weight:700}.mobl small{display:block;color:var(--muted);font-size:12.5px;line-height:1.3}.mobl em{font-style:normal;color:var(--accent);font-weight:700;white-space:nowrap;margin-left:auto}
 .dlbar{background:color-mix(in srgb,var(--warn) 16%,var(--surface));border:1.5px solid var(--warn);border-radius:12px;padding:9px 12px;font-size:14px;font-weight:600}
 .nextbox{display:flex;flex-direction:column;gap:8px}.nx{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.35}
@@ -1222,25 +1227,30 @@ const mmssM=x=>Math.floor(x/60)+":"+String(Math.floor(x%60)).padStart(2,"0");
 let mobT=null,mobLast=0;
 function mobIdx(M){let i=0;while(i<M.L.length-1&&M.el>=M.L[i+1].at)i++;return i}
 function mobSend(id){const f=$("#mob-f");if(!f)return;let n=0;const go=()=>{try{const d=f.contentDocument;if(d&&d.documentElement.classList.contains("ready")){f.contentWindow.postMessage({t:"ej",id},"*");return}}catch(e){f.contentWindow?.postMessage({t:"ej",id},"*");return}if(++n<80)setTimeout(go,250)};go()}
+/* v170: la lista del calentamiento ya no va completa: se ve el movimiento actual y los dos que siguen. Al acabar su tiempo,
+   el actual se descarta con una estela verde y sube el siguiente; cuando ya no queda ninguno aparece "Iniciar rutina". */
+function mobQ(M,i){const L=M.done?[]:M.L.slice(i,i+3),more=M.done?0:M.L.length-i-L.length;
+  return L.map((x,k)=>`<button data-mobi="${i+k}" class="${k?"":"cur"}"><span class="ck"></span><span><b>${esc(x.n)}</b><small>${esc(x.j)}</small></span><em>${x.s} s</em></button>`).join("")+(more>0?`<div class="mobmore">y ${more} más</div>`:"")}
+function mobOut(cb){const b=document.querySelector("#mob-q [data-mobi]");if(!b||matchMedia("(prefers-reduced-motion: reduce)").matches)return cb();
+  if(b.classList.contains("out"))return;b.classList.add("out");b.querySelector(".ck").textContent="✓";setTimeout(cb,560)}
 function mobPaint(){const M=P.mob;if(!M||!$("#mob-clk"))return;const i=mobIdx(M),m=M.L[i],on=M.run||M.el>0,left=on?Math.max(0,m.at+m.s-M.el):m.s;
   const fr=$("#mob-f");if(fr&&fr.dataset.cur!==m.id){fr.dataset.cur=m.id;mobSend(m.id)}
   $("#mob-nm").textContent=m.n;$("#mob-jt").textContent=m.j;$("#mob-cue").textContent=m.c;$("#mob-clk").textContent=mmssM(Math.ceil(left));
-  $("#mob-bar").style.width=(100*M.el/M.tot).toFixed(1)+"%";document.querySelectorAll("[data-mobi]").forEach((b,k)=>{b.classList.toggle("cur",k===i);b.classList.toggle("on",on&&k<i)})}
+  $("#mob-bar").style.width=(100*M.el/M.tot).toFixed(1)+"%";
+  const q=$("#mob-q");if(q&&+q.dataset.i!==i){const go=()=>{if(!$("#mob-q"))return;q.dataset.i=i;q.innerHTML=mobQ(M,i)};+q.dataset.i<i?mobOut(go):go()}}
 function mobTick(){const M=P.mob,now=performance.now();if(!M||!M.run||P.phase!=="mob"){clearInterval(mobT);mobT=null;return}
-  M.el+=Math.min(.5,(now-mobLast)/1000);mobLast=now;if(M.el>=M.tot){M.el=M.tot;M.run=false;M.done=true;clearInterval(mobT);mobT=null;draw();return}mobPaint()}
+  M.el+=Math.min(.5,(now-mobLast)/1000);mobLast=now;if(M.el>=M.tot){M.el=M.tot;M.run=false;M.done=true;clearInterval(mobT);mobT=null;mobOut(()=>{if(P.phase==="mob")draw()});return}mobPaint()}
 function mobRun(on){const M=P.mob;M.run=on;if(on){if(M.el>=M.tot){M.el=0;M.done=false}mobLast=performance.now();clearInterval(mobT);mobT=setInterval(mobTick,250)}else{clearInterval(mobT);mobT=null}draw()}
 function drawMob(el){const M=P.mob||(P.mob=mobPlan()),i=mobIdx(M),m=M.L[i],on=M.run||M.el>0,mo=CLIENT&&CLIENT.anim==="mujer"?"mujer":"hombre";
   const src="../anim/visor-ejercicios.html?ej="+M.L[0].id+"&modelo="+mo+"&compact=1&vars="+M.L.slice(1).map(x=>x.id).join(",");
-  const run=M.done?`<button class="btn primary block" id="mob-go">Empezar entreno</button>`:
-    !on&&!M.why?`<button class="btn primary block" id="mob-skip">Ir al entreno</button><button class="btn block" id="mob-run">Hacer el calentamiento · ${mmssM(M.tot)}</button>`:
-    `<button class="btn primary block" id="mob-run">${M.run?"Pausar":on?"Seguir":"Empezar · "+mmssM(M.tot)}</button>`;
+  const run=M.done?`<button class="btn primary block" id="mob-go">Iniciar rutina</button>`:
+    `<button class="btn primary block" id="mob-run">${M.run?"Pausar":on?"Seguir":"Empezar calentamiento · "+mmssM(M.tot)}</button>`;
   paint(el,`<div class="in">${head("Calentamiento")}<div style="margin-top:6px"><div class="p-set">Movilidad · ${MOB_DAY[M.day]} · ${mmssM(M.tot)}</div><div class="p-name">Prepara las articulaciones</div></div>
-    <p class="${M.why?"mobwhy":"muted"}" style="margin:0">${M.why||"Opcional hoy: con las series de aproximación basta."}</p>
     <div class="mobv"><iframe class="anim3d" id="mob-f" data-cur="${M.L[0].id}" src="${src}" title="Calentamiento en 3D"></iframe>
       <div class="mobhud"><div><b id="mob-nm">${esc(m.n)}</b><span id="mob-jt">${esc(m.j)}</span></div><em id="mob-clk">${mmssM(m.s)}</em></div><div class="mobcue" id="mob-cue">${esc(m.c)}</div></div>
     <div class="mobbar"><b id="mob-bar"></b></div>
-    <div class="mobl">${M.L.map((x,k)=>`<button data-mobi="${k}"><span class="ck">${on&&k<i||M.done?"✓":""}</span><span><b>${esc(x.n)}</b><small>${esc(x.j)}</small></span><em>${x.s} s</em></button>`).join("")}</div>
-    <div class="spacer"></div>${run}${M.done?"":M.why||on?`<button class="btn ghost" id="mob-skip" style="align-self:center">${M.why?"Ya calenté por mi cuenta":"Saltar calentamiento"}</button>`:""}</div>`);
+    ${M.done?`<div class="mobfin">✓ Calentamiento listo</div>`:`<div class="mobl mobq" id="mob-q" data-i="${i}">${mobQ(M,i)}</div>`}
+    <div class="spacer"></div>${run}${M.done?"":`<button class="btn ghost" id="mob-skip" style="align-self:center">${M.why?"Ya calenté por mi cuenta":"Saltar calentamiento"}</button>`}</div>`);
   mobPaint();if(M.run&&!mobT){mobLast=performance.now();mobT=setInterval(mobTick,250)}}
 /* v168: estiramientos al final. En la pantalla de entreno completado: 4 a 6 estiramientos de 30 segundos según las zonas
    que se trabajaron. Se palomean, no se guardan en la sesión ni cambian la progresión. */
@@ -1266,8 +1276,6 @@ function strHTML(){if(!P.ex.length)return"";const L=P.strL||(P.strL=strList()),d
   return `<div class="card stack"><div class="eyebrow">Estiramientos · unos 4 min</div><div class="muted" style="font-size:13px">Respira lento y estira hasta sentir tensión, sin dolor. Toca cada uno al terminarlo.</div>
     <div class="mobl">${L.map(k=>{const [t,h,d]=STR[k];return `<button data-str="${k}" class="${dn[k]?"on":""}"><span class="ck">${dn[k]?"✓":""}</span><span><b>${t}</b><small>${h}</small></span><em>${d}</em></button>`}).join("")}</div></div>`}
 function afterEnergy(){P.phase=P.ex.length?"mob":"set"}
-function warmHTML(ei,w){const ws=warmSets(ei,w);if(!ws)return"";const e=P.ex[ei],u=uOf(e)+(e.equip==="db"?" c/u":"");
-  return `<div class="warmbar"><span><b>Aproximación</b> ${ws.map(([r,x])=>`${r} × ${fmtN(x)} ${u}`).join(" · ")}<small>Antes de tu primera serie, con 1 min entre ellas</small></span><button class="btn ghost" id="warm-ok">Listo</button></div>`}
 const dropW=(w,e)=>e.band?Math.max(1,w-1):w>0?Math.min(w-(progInc(e)||5),roundStep(w*DROP,e)):0;     // 20% menos, al paso de la máquina (y al menos un paso)
 const topR=cap=>({lo:Math.max(1,cap-2),hi:cap});
 function bandOf(rp,cap){let hi=Math.max(8,rp+(rp%2));hi=Math.min(hi,cap);return{lo:Math.max(LOWREPS,hi-2),hi}}   // 6-7 → 6-8 · 8 → 6-8 · 9 → 8-10
@@ -1595,17 +1603,17 @@ function drawUI0(){
   const MX=!e.load?num(e.maxW):0;P.xp=P.xp||{};
   if(MX>0&&P.xp[s.ei]===undefined){const src=own||done.at(-1);P.xp[s.ei]=src?.xp?[...src.xp]:num(w)>MX?greedyPlates(num(w),MX,1):null}
   const xpOn=MX>0&&Array.isArray(P.xp[s.ei]);
-  const grp=groupsOf(P.ex).find(g=>g.includes(s.ei));
+  const grp=groupsOf(P.ex).find(g=>g.includes(s.ei)),wu=!own&&s.si===0?warmSets(s.ei,num(w)||pw||e.weight):null;
   paint(el,`<div class="in">${head(`Ejercicio ${s.ei+1} de ${P.ex.length}`)}
     ${grp.length>1?`<div class="ssbar"><b>Biserie · ronda ${s.si+1}</b><span>${grp.map(i=>esc(P.ex[i].name)).join(" + ")}</span><span class="muted">${grp.indexOf(s.ei)<grp.length-1?"Sin descanso: pasa directo al siguiente":"Al terminar, descansa"}</span></div>`:""}
     ${own||wasSkipped?`<div class="editbar"><span>${own?`✎ Corrigiendo serie ${s.si+1} · antes ${esc(own.reps)} × ${fmtN(own.w)}. Toca cómo se sintió para guardar`:"Serie saltada · puedes registrarla"}</span><button class="btn" id="p-cur">Volver a la actual →</button></div>`:""}
-    <div class="exhero"><div class="p-set">Serie ${s.si+1} de ${e.sets}</div><div class="p-name">${esc(e.name)}</div>
-    <div class="goal"><span>Meta <b>${esc(tgt)}</b> reps</span>${num(w)||pw||e.weight?`<span><b>${fmtN(num(w)||pw||e.weight)} ${u}${e.equip==="db"?" c/u":""}</b></span>`:""}${e.load?`<span>${LOADNAME[e.load]}</span>`:""}${e.equip&&!(e.equip==="db"&&!e.uni)?`<span>${eqCaption(e)}</span>`:""}</div>
+    <div class="exhero${wu?" warm":""}"><div class="p-set">${wu?"Aproximaciones":`Serie ${s.si+1} de ${e.sets}`}</div><div class="p-name">${esc(e.name)}</div>
+    ${wu?`<div class="goal">${wu.map(([r,x])=>`<span><b>${r} × ${fmtN(x)} ${uOf(e)}${e.equip==="db"?" c/u":""}</b></span>`).join("")}<span>1 min entre ellas</span></div>
+    <div class="warmnote">No cuentan para tu rutina: son para preparar el peso de tu primera serie.</div><button class="warmok" id="warm-ok">Listo, a mis series</button>`:`<div class="goal"><span>Meta <b>${esc(tgt)}</b> reps</span>${num(w)||pw||e.weight?`<span><b>${fmtN(num(w)||pw||e.weight)} ${u}${e.equip==="db"?" c/u":""}</b></span>`:""}${e.load?`<span>${LOADNAME[e.load]}</span>`:""}${e.equip&&!(e.equip==="db"&&!e.uni)?`<span>${eqCaption(e)}</span>`:""}</div>`}
     <div class="hbtns">${!P.res[s.ei].some(Boolean)&&altsFor(e).length?`<button class="swapm" id="p-swap">⇄ Cambiar máquina</button>`:e.swapFrom?`<span style="font-size:12.5px;opacity:.9">En lugar de ${esc(e.swapFrom)}</span>`:""}<button class="swapm hurtm${hurtOf(e.name)?" on":""}" id="p-hurt">${hurtOf(e.name)?"Molestia: "+esc(PERFIL.ZN[hurtOf(e.name).zona]||""):"Me molesta"}</button></div>
     <div class="sdots">${Array.from({length:e.sets},(_,i)=>{const r=P.res[s.ei][i];const k=P.plan.findIndex(x=>x.ei===s.ei&&x.si===i);return r&&i!==s.si&&k>=0?`<button class="sdv" data-jump="${k}" style="--fc:${FEEL[r.feel]?.c||"#fff"}" aria-label="Corregir serie ${i+1}">${esc(r.reps)}×${fmtN(r.w)}</button>`:`<i class="${r?"done":i===s.si?"cur":""}"></i>`}).join("")}</div>${P.res[s.ei].some((r,i)=>r&&i!==s.si)?`<div class="sdhint">Toca una serie hecha para corregirla</div>`:""}</div>
     ${e.img?`<div class="pmedia">${animOf(e.img)?animFrame(animOf(e.img),e.name,false,discOf(e,s.ei),e.band?ligaN(e,w):""):`<img src="${esc(e.img)}" alt="${esc(e.name)}">`}</div>`:""}
     ${P.dl?`<div class="dlbar">↻ Semana de recuperación: 20% menos peso. Que todo se sienta Fácil.</div>`:""}
-    ${!own&&s.si===0?warmHTML(s.ei,num(w)||pw||e.weight):""}
     ${whyChip(cp.kind,whyT,lastTxt?lastTxt+(act?(act.startsWith("→")?" ":". ")+act:""):"")}
     ${e.notes?`<div class="card" style="padding:10px 12px;font-size:14px"><b>${esc(ME.trainer)}:</b> ${esc(e.notes)}</div>`:""}
     <div class="big-in"><div class="stepper"><label for="in-r">Reps hechas</label><input id="in-r" inputmode="numeric" value="${esc(reps)}"><div class="pm"><button data-st="r" data-d="-1" aria-label="Menos">−</button><button data-st="r" data-d="1" aria-label="Más">+</button></div></div>
