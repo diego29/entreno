@@ -3606,6 +3606,564 @@ function hfApply(grips){if(!HF.list)hfBuild(grips);
     const Mw=new THREE.Matrix4().makeTranslation(target.x,target.y,target.z).multiply(new THREE.Matrix4().makeRotationFromQuaternion(R)).multiply(new THREE.Matrix4().makeTranslation(-pivot.x,-pivot.y,-pivot.z)).multiply(o.matrixWorld);
     const Ml=new THREE.Matrix4().copy(o.parent.matrixWorld).invert().multiply(Mw),sc=hfV();Ml.decompose(o.position,o.quaternion,sc);o.updateMatrixWorld(true)})}
 
+/*CASA-INI*//* ===================== CASA · MANCUERNAS (v157) =====================
+   Ejercicios para entrenar en casa con mancuernas básicas, uno por patrón. En el piso se usa el tapete (EQ.mat, 1.5 cm);
+   boca arriba: rx -90 (cabeza hacia -z, pecho hacia arriba) con la espalda sobre el tapete. Las manos se calculan en el marco del cuerpo. */
+const CASA={backY:.03,mat:.016,v:{}};
+const supAnchor=()=>({local:V(0,C.rest.Hips.p.y,C.met.backZ),world:V(0,CASA.backY,0)});
+const casaMat=z=>()=>{mat.position.set(0,.0075,z==null?-.25:z)};
+// rodillas dobladas y pies planos sobre el tapete (boca arriba)
+const hookLeg=(f,w)=>sd=>{const J=jointW(sd<0?'Right':'Left'),D=legD(f||95),ay=C.rest.RightFoot.p.y+.003+CASA.mat,dy=J.y-ay;
+  return{ankle:V(sd*(w||.17),0,J.z+Math.sqrt(Math.max(.01,D*D-dy*dy))),floor:CASA.mat,pole:V(sd*.15,1,.25),fwd:V(sd*.12,0,1)}};
+// codo apoyado en el piso: brazo a abd° del torso, en el plano de la espalda (local z = espalda + grosor del brazo)
+const floorElbow=(s,sd,abd)=>{const S=C.rest[s+'Arm'].p,L1=C.L.arm*.99,zE=C.met.backZ+.05,dz=zE-S.z,r=Math.sqrt(Math.max(.01,L1*L1-dz*dz)),a=abd*D2R;
+  return V(S.x+sd*r*Math.sin(a),S.y-r*Math.cos(a),zE)};
+const reachR=k=>(C.L.arm+C.L.fore)*k;
+const NEU={axis:sd=>V(0,1,0),palm:sd=>V(-sd,0,0)};
+Object.assign(EX,{
+  // EMPUJE HORIZONTAL · press en el piso: el codo toca el tapete a ~48° del torso y el antebrazo queda vertical
+  'press-pecho-piso-mancuernas':{nombre:'Press de pecho en el piso con mancuernas',grupo:'Pecho',equip:'dumbbell',show:['mat','dbR','dbL'],musc:{pec:1,deltAnt:.5,triceps:.5},
+    body:{rx:-90,anchor:supAnchor},place:casaMat(),leg:hookLeg(95),
+    arm:{pole:sd=>V(sd*.8,-.45,-.4),ext:8,curl:[45,75,50],axis:sd=>V(1,0,-sd*Math.tan(18*D2R))},clear:.03,
+    hand:(s,sd,p)=>{const S=C.rest[s+'Arm'].p,E=floorElbow(s,sd,48),b=E.clone().add(V(0,0,C.L.fore*.97)),R=reachR(.975),
+      t=S.clone().add(V(0,-.06,0));t.x=sd*Math.max(Math.abs(S.x)+.035,.215);t.z+=Math.sqrt(Math.max(.01,R*R-(t.x-S.x)**2-.0036));return b.lerp(t,p)},
+    cam:{t:V(0,.3,-.35),yaw:-1.2,pitch:.42,dist:3.2}},
+  // FONDOS (tríceps) · press cerrado en el piso: codos pegados (~18°), agarre neutro, manos sobre la parte baja del pecho
+  'press-cerrado-piso-mancuernas':{nombre:'Press cerrado en el piso con mancuernas (agarre neutro)',grupo:'Pecho',equip:'dumbbell',show:['mat','dbR','dbL'],musc:{triceps:1,pec:.6,deltAnt:.4},
+    body:{rx:-90,anchor:supAnchor},place:casaMat(),leg:hookLeg(95),
+    arm:{pole:sd=>V(sd*.35,-.9,-.3),ext:6,curl:[45,75,50],...NEU},clear:.03,
+    hand:(s,sd,p)=>{const S=C.rest[s+'Arm'].p,E=floorElbow(s,sd,16).add(V(0,0,.01)),L2=C.L.fore*.97,dx=Math.abs(E.x)-.16,b=E.clone().add(V(-sd*dx,.01,Math.sqrt(Math.max(.01,L2*L2-dx*dx))+.04)),
+      R=reachR(.975),t=V(sd*.16,S.y-.12,0),dX=t.x-S.x;t.z=S.z+Math.sqrt(Math.max(.01,R*R-dX*dX-.0144));return b.lerp(t,p)},
+    cam:{t:V(0,.3,-.35),yaw:-1.2,pitch:.42,dist:3.2}},
+  // APERTURAS en el piso: brazos casi estirados en arco; abajo el brazo descansa en el tapete
+  'aperturas-piso-mancuernas':{nombre:'Aperturas en el piso con mancuernas',grupo:'Pecho',equip:'dumbbell',show:['mat','dbR','dbL'],musc:{pec:1,deltAnt:.5},
+    body:{rx:-90,anchor:supAnchor},place:casaMat(),leg:hookLeg(95),
+    arm:{pole:sd=>CASA.v['ap'+sd].pole,ext:4,curl:[45,75,50],axis:sd=>V(0,1,0),palm:sd=>CASA.v['ap'+sd].palm},clear:.03,
+    hand:(s,sd,p)=>{const S=C.rest[s+'Arm'].p,th=(84-76*p)*D2R,R=reachR(.93),pl=V(-sd*Math.cos(th),0,Math.sin(th));
+      CASA.v['ap'+sd]={palm:pl,pole:V(sd*Math.cos(th)*.4,-.35,-Math.sin(th)*.4-.6)};return S.clone().add(V(sd*R*Math.sin(th),-.04,R*Math.cos(th)))},
+    cam:{t:V(0,.3,-.35),yaw:-1.2,pitch:.42,dist:3.2}},
+  // JALÓN VERTICAL (dorsal) · pullover con dos mancuernas en el piso: brazos casi estirados del pecho hacia atrás de la cabeza
+  'pullover-piso-mancuernas':{nombre:'Pullover en el piso con mancuernas',grupo:'Espalda',equip:'dumbbell',show:['mat','dbR','dbL'],musc:{dorsal:1,pec:.6,triceps:.4},
+    body:{rx:-90,anchor:supAnchor},place:casaMat(-.35),leg:hookLeg(95),
+    arm:{pole:sd=>V(sd,-.25,-.15),ext:4,curl:[45,75,50],axis:sd=>V(0,1,0),palm:sd=>V(-sd,0,0)},clear:.03,
+    hand:(s,sd,p)=>{const S=C.rest[s+'Arm'].p,ph=(80-78*p)*D2R,R=reachR(.94);const x=sd*Math.max(Math.abs(S.x),.165);return V(x,S.y+R*Math.sin(ph)-.03,S.z+R*Math.cos(ph))},
+    cam:{t:V(0,.3,-.45),yaw:-1.45,pitch:.3,dist:3.3}},
+  // EXTENSIÓN DE CODO · press francés en el piso: el brazo queda fijo (un poco hacia la cabeza) y solo se dobla el codo
+  'press-frances-piso-mancuernas':{nombre:'Press francés en el piso con mancuernas',grupo:'Brazo',equip:'dumbbell',show:['mat','dbR','dbL'],musc:{triceps:1},
+    body:{rx:-90,anchor:supAnchor},place:casaMat(-.35),leg:hookLeg(95),
+    arm:{pole:sd=>V(sd*.15,-.5,1),ext:4,curl:[45,75,50],axis:sd=>V(0,1,0),palm:sd=>V(-sd,0,0)},clear:.02,
+    hand:(s,sd,p)=>{const S=C.rest[s+'Arm'].p,L1=C.L.arm*.99,L2=C.L.fore*.97,a=12*D2R,E=S.clone().add(V(0,L1*Math.sin(a),L1*Math.cos(a)));E.x=sd*Math.max(Math.abs(S.x)+.01,.205),ps=(128-112*p)*D2R;
+      return E.add(V(0,L2*Math.sin(ps),L2*Math.cos(ps)))},
+    cam:{t:V(0,.35,-.45),yaw:-1.5,pitch:.3,dist:3.2}},
+  // EMPUJE VERTICAL · press de hombro de pie
+  'press-hombro-mancuernas-de-pie':{nombre:'Press de hombro de pie con mancuernas',grupo:'Hombro',equip:'dumbbell',show:['dbR','dbL'],musc:{deltAnt:1,deltLat:.6,triceps:.5},
+    body:{stand:true},leg:standLegs,
+    arm:{pole:sd=>V(sd*.7,-.3,.7),ext:10,curl:[45,75,50],axis:sd=>V(1,0,sd*.5)},
+    hand:(s,sd,p)=>{const S=C.rest[s+'Arm'].p,sx=Math.abs(S.x),r=reachR(.95),dzT=.06,yt=S.y+Math.sqrt(Math.max(.01,r*r-.0004-dzT*dzT));
+      const b=V(sd*Math.max(sx+.12,.27),S.y+.06,S.z+.15),t=V(sd*Math.max(sx+.02,.2),yt,S.z+dzT);return b.lerp(t,p).add(V(0,0,.07*Math.sin(p*Math.PI)))},   // pasa por delante de la cara
+    cam:{t:V(0,1.15,0),yaw:-.75,pitch:.15,dist:4.2}},
+  // FLEXIÓN DE CODO · curl de bíceps alternado con giro (supino)
+  'curl-biceps-mancuernas':{nombre:'Curl de bíceps alternado con mancuernas',grupo:'Brazo',equip:'dumbbell',show:['dbR','dbL'],musc:{biceps:1,braquial:.5},
+    body:{stand:true},leg:standLegs,arm:CURL_ARM('sup',V(1,0,0)),clear:.03,hand:(s,sd,p)=>curlHand(s,sd,p,{a0:6,a1:134,grip:'sup',alt:true,ex:.12,ez:.04}),
+    after:p=>curlAltAfter(p),cam:{t:V(0,1.1,0),yaw:.75,pitch:.1,dist:3.3}},
+  // HOMBRO POSTERIOR · pájaros: cadera atrás, torso inclinado ~60°, brazos abren hacia los lados hasta la línea de los hombros
+  'pajaros-mancuernas':{nombre:'Pájaros (apertura posterior inclinado) con mancuernas',grupo:'Hombro',equip:'dumbbell',show:['dbR','dbL'],musc:{deltPost:1,espalda:.6},
+    body:{stand:true},bodyAt:()=>hingeAt(1,{az:0,sz:.09,k0:22,k1:22,r0:68,r1:68}),leg:sqLeg(0,.15),scap:(sd,p)=>V(.006*(1-p),0,-.02*p),
+    arm:{pole:sd=>CASA.v['pj'+sd].pole,ext:0,curl:[45,75,50],axis:sd=>CASA.v['pj'+sd].axis,palm:sd=>CASA.v['pj'+sd].palm},clear:.03,
+    hand:(s,sd,p)=>{const Sw=G.localToWorld(C.rest[s+'Arm'].p.clone()),a=(10+72*p)*D2R,R=reachR(.92),d=V(sd*Math.sin(a),-Math.cos(a),.06).normalize();
+      CASA.v['pj'+sd]={palm:toLocalD(V(-sd*Math.cos(a),-Math.sin(a),0)),axis:toLocalD(V(0,0,1)),pole:toLocalD(V(sd*.2,.5,-1))};return toLocalP(Sw.addScaledVector(d,R))},
+    cam:{t:V(0,.9,0),yaw:-2.3,pitch:.2,dist:3.8}},
+});
+
+// mano que sostiene la mancuerna con el centro del puño en c (marco del cuerpo): se corrige la muñeca hasta que el puño quede ahí (igual que htHand)
+function holdAt(s,sd,c){const A=ex.arm;let T=c.clone();
+  for(let i=0;i<10;i++){const pl=safePole(C.rest[s+'Arm'].p,T,C.L.arm,C.L.fore,A.pole(sd),sd),
+    r=poseArm(s,sd,T,pl,A.axis(sd),A.ext,A.curl,A.palm?A.palm(sd):null),g=r.W.clone().addScaledVector(r.hd,r.gD||.085).addScaledVector(r.hp,r.po||.03);T.addScaledVector(c.clone().sub(g),.6)}
+  return T}
+// punto del pecho que acompaña a la columna (Spine2) cuando el torso se flexiona
+function chestPt(P){const b=C.bones.Spine2;b.updateMatrixWorld(true);const now=toLocalP(b.getWorldPosition(V()));return now.add(P.clone().sub(C.rest.Spine2.p).applyQuaternion(TORSO.Rtop))}
+const wpos=n=>{const b=C.bones[n];b.updateMatrixWorld(true);return b.getWorldPosition(V())};
+// boca abajo: pelvis y pecho sobre el tapete
+function proneAt(up){const R=C.rest,m=C.met,H=R.Hips.p,Sy=R.RightArm.p.y,hz=Math.max(m.thighZ,m.bellyZ),rx=90-Math.atan2(m.chestZ-hz,Sy-H.y)/D2R-(up||0),q=qX(rx);
+  const aw=V(0,CASA.mat+.018,0),al=V(0,H.y,hz);return{rx,hips:aw.sub(al.clone().sub(H).applyQuaternion(q))}}
+// escalón para pantorrilla
+EQ.escalon=new THREE.Group();scene.add(EQ.escalon);{const st=mk(B(.62,.14,.3),new THREE.MeshStandardMaterial({color:0x1d1f23,roughness:.9}),EQ.escalon);st.name='escalon';st.position.set(0,.07,.29)}
+const ESC={h:.14};
+Object.assign(EX,{
+  // CORE · crunch con la mancuerna en el pecho: la columna se enrolla (sube la espalda alta), la pelvis se queda en el tapete
+  'crunch-mancuerna':{nombre:'Crunch con mancuerna en el pecho',grupo:'Core',equip:'dumbbell',show:['mat','dbG'],musc:{abdomen:1,oblicuos:.4},
+    body:{rx:-90,anchor:supAnchor},place:casaMat(-.2),leg:hookLeg(80),torsoHands:true,
+    spine:p=>({x:2+30*p,w:[.25,.35,.4],head:8+14*p}),scap:(sd,p)=>V(0,.004,.018*p),
+    arm:{pole:sd=>V(sd*.55,-.7,-.45),ext:-10,curl:[12,18,12],axis:sd=>V(0,1,0),palm:sd=>V(-sd,0,0)},clear:.0,
+    hand:(s,sd)=>{const c=chestPt(V(0,C.rest.RightArm.p.y-.19,C.met.chestZ+.085)),k=.153+.026;CASA.v.cr=c;return c.clone().add(V(sd*(k+.012),-.07,-.01))},
+    after:()=>{EQ.dbG.position.copy(G.localToWorld(CASA.v.cr.clone()));EQ.dbG.quaternion.copy(G.quaternion).multiply(TORSO.Rtop).multiply(new THREE.Quaternion().setFromAxisAngle(V(0,0,1),Math.PI/2))},
+    cam:{t:V(0,.3,-.2),yaw:-1.35,pitch:.25,dist:3.1}},
+  // FEMORAL · curl femoral boca abajo con la mancuerna parada entre los pies
+  'curl-femoral-mancuerna':{nombre:'Curl femoral boca abajo con mancuerna',grupo:'Pierna',equip:'dumbbell',show:['mat','dbG'],musc:{isquios:1,gemelos:.4},
+    body:{stand:true},bodyAt:()=>proneAt(8),place:casaMat(.15),
+    leg:(sd,p)=>{const J=jointW(sd<0?'Right':'Left'),L1=C.L.thigh,L2=C.L.shin*.99,f=(22+93*p)*D2R,K=V(sd*.075,CASA.mat+.085,J.z-Math.sqrt(Math.max(.01,L1*L1-(J.y-CASA.mat-.085)**2))),
+      d=V(0,Math.sin(f),-Math.cos(f)),fw=V(0,-Math.cos(f),-Math.sin(f)),A=K.clone().addScaledVector(d,L2);A.x=sd*.062;CASA.v['cf'+sd]={A,d,fw};
+      return{ankle:A,floor:'abs',pole:V(0,-1,0),fwd:fw,up:d.clone().negate()}},
+    arm:{pole:sd=>CASA.v['cfp'+sd],ext:-15,curl:[25,35,25],axis:sd=>V(0,1,0),palm:sd=>toLocalD(V(0,-1,0))},clear:.02,
+    hand:(s,sd)=>{const Sw=G.localToWorld(C.rest[s+'Arm'].p.clone()),Ew=V(sd*(Math.abs(Sw.x)+.1),CASA.mat+.06,Sw.z+.1);CASA.v['cfp'+sd]=toLocalD(Ew.sub(Sw));return toLocalP(V(sd*.07,CASA.mat+.1,Sw.z+.31))},
+    after:()=>{const a=CASA.v['cf-1'],b=CASA.v.cf1,c=a.A.clone().add(b.A).multiplyScalar(.5).addScaledVector(a.fw,.11).addScaledVector(a.d,.03);EQ.dbG.position.copy(c);alignY(EQ.dbG,a.d)},
+    headPitch:-18,cam:{t:V(0,.3,-.1),yaw:-1.5,pitch:.2,dist:3.2}},
+  // PANTORRILLA · de pie en un escalón con las mancuernas colgando: el talón baja de la orilla y sube a puntas
+  'pantorrilla-escalon-mancuernas':{nombre:'Pantorrilla de pie en escalón con mancuernas',grupo:'Pierna',equip:'dumbbell',show:['escalon','dbR','dbL'],musc:{gemelos:1,soleo:.6},
+    body:{stand:true},bodyAt:p=>{const a=CASA.ft(-1,p).ankle,b=CASA.ft(1,p).ankle,r=ankleRest('Right').clone().add(ankleRest('Left'));return{rx:0,hips:C.rest.Hips.p.clone().add(a.add(b).sub(r).multiplyScalar(.5)).setX(0)}},
+    leg:(sd,p)=>{const f=CASA.ft(sd,p);return{ankle:f.ankle,floor:'abs',fwd:f.fwd,up:f.up,pole:V(0,0,1)}},
+    arm:{pole:sd=>V(sd*.3,0,-1),ext:5,curl:[55,75,55],axis:sd=>V(0,0,1),palm:sd=>V(-sd,0,0)},clear:.04,hand:(s,sd)=>hangHand(s,sd,-.14,.05),
+    after:()=>flatToes(),cam:{t:V(0,.8,0),yaw:1.35,pitch:.12,dist:3.8}},
+  // CORE (estabilidad) · marcha con una mancuerna de un lado (tipo maleta): el tronco no se ladea, alterna rodillas
+  'marcha-maleta-mancuerna':{nombre:'Marcha con mancuerna de un lado (tipo maleta)',grupo:'Core',equip:'dumbbell',show:['dbR'],musc:{oblicuos:1,abdomen:.5},
+    body:{stand:true},
+    leg:(sd,p)=>{const s=sd<0?'Right':'Left',up=(CASA.mside===s)?p:0,J=jointW(s),a=(68*up)*D2R,L1=C.L.thigh,L2=C.L.shin,K=J.clone().add(V(0,-L1*Math.cos(a),L1*Math.sin(a))),k2=(70*up)*D2R,
+      A=K.clone().add(V(0,-L2*Math.cos(a-k2),L2*Math.sin(a-k2)));if(!up){const pF=C.rest[s+'Foot'].p;return{ankle:V(pF.x,0,pF.z+.02),pole:V(0,.2,1),fwd:V(sd*.1,0,1)}}
+      A.x=C.rest[s+'Foot'].p.x;return{ankle:A,floor:'abs',pole:V(0,.3,1),fwd:V(sd*.05,-.35*up,1),up:V(0,1,.35*up)}},
+    arm:{pole:sd=>V(sd*.3,0,-1),ext:5,curl:[55,75,55],axis:sd=>V(0,0,1),palm:sd=>V(-sd,0,0)},clear:.04,
+    hand:(s,sd)=>sd<0?hangHand(s,sd,-.16,.06):V(sd*.17,C.rest.Hips.p.y+.08,.05),
+    after:p=>{if(p===0&&CASA.mlast>0)CASA.mside=CASA.mside==='Right'?'Left':'Right';CASA.mlast=p},
+    cam:{t:V(0,1,0),yaw:.6,pitch:.1,dist:3.9}},
+});
+CASA.mside='Left';CASA.mlast=0;
+CASA.ft=(sd,p)=>{const s=sd<0?'Right':'Left';return footOnBall(s,V(sd*.12,ESC.h+ballRest(s).y+.01,.17),0,calfA(p,-18,24))};
+// acostado de lado sobre el costado derecho: el cuerpo ve hacia +x, la cabeza hacia +z; el torso sube un poco (brazo de abajo bajo la cabeza)
+const sideLieQ=tilt=>{const m=new THREE.Matrix4().makeBasis(V(0,1,0),V(0,0,1),V(1,0,0));return qX(-tilt).multiply(new THREE.Quaternion().setFromRotationMatrix(m))};
+function sideLieAt(tilt){const q=sideLieQ(tilt),H=C.rest.Hips.p,jx=Math.abs(C.rest.RightUpLeg.p.x),Pl=V(-(jx+.085),C.rest.RightUpLeg.p.y,C.rest.RightUpLeg.p.z),d=Pl.clone().sub(H).applyQuaternion(q);
+  return{q,hips:V(0,CASA.mat+.004-d.y,0)}}
+Object.assign(EX,{
+  // ABDUCCIÓN DE CADERA · acostado de lado, la pierna de arriba estirada sube ~38° con la mancuerna apoyada en el muslo
+  'abduccion-lado-mancuerna':{nombre:'Abducción de cadera acostado de lado con mancuerna',grupo:'Pierna',equip:'dumbbell',show:['mat','dbL'],musc:{gluteoMed:1,gluteo:.4},
+    body:{stand:true},bodyAt:()=>sideLieAt(7),place:()=>{mat.position.set(0,.0075,.05)},
+    leg:(sd,p)=>{const J=jointW(sd<0?'Right':'Left');
+      if(sd>0){const a=(3+29*p)*D2R,d=V(.04,Math.sin(a),-Math.cos(a)).normalize();CASA.v.abd={J,d};return{ankle:J.clone().addScaledVector(d,(C.L.thigh+C.L.shin)*.998),floor:'abs',pole:V(1,0,0),fwd:V(1,-.25,0),up:d.clone().negate()}}
+      const L1=C.L.thigh,L2=C.L.shin,t=42*D2R,s2=(42-85)*D2R,K=J.clone().add(V(L1*Math.sin(t),0,-L1*Math.cos(t))),A=K.clone().add(V(L2*Math.sin(s2),0,-L2*Math.cos(s2)));A.y=CASA.mat+.05;
+      A.y=CASA.mat+.062;const sh=A.clone().sub(K).normalize();return{ankle:A,floor:'abs',pole:V(1,0,0),fwd:V(Math.sin(s2+Math.PI/2),0,-Math.cos(s2+Math.PI/2)),up:sh.clone().negate()}},
+    arm:{pole:sd=>sd>0?toLocalD(V(-.6,.8,.3)):toLocalD(V(0,.3,-1)),ext:0,curl:[55,75,55],axis:sd=>CASA.v.abdAx||V(0,1,0),palm:sd=>sd>0?(CASA.v.abdPa||V(-1,0,0)):toLocalD(V(0,1,0))},clear:.02,
+    hand:(s,sd)=>{if(sd<0){const Sw=G.localToWorld(C.rest[s+'Arm'].p.clone());return toLocalP(V(Sw.x+.02,CASA.mat+.065,Sw.z+reachR(.9)))}
+      const {J,d}=CASA.v.abd,n=V(-d.x*d.y,1-d.y*d.y,-d.z*d.y).normalize(),c=J.clone().addScaledVector(d,C.L.thigh*.5).addScaledVector(n,.128),ax=d.clone().cross(n).normalize();
+      CASA.v.abdC=c;CASA.v.abdX=ax;CASA.v.abdAx=toLocalD(ax);CASA.v.abdPa=toLocalD(n.clone().negate());return holdAt(s,sd,toLocalP(c))},
+    after:()=>{EQ.dbL.position.copy(CASA.v.abdC);alignY(EQ.dbL,CASA.v.abdX)},
+    cam:{t:V(0,.3,-.1),yaw:.6,pitch:.35,dist:3.2}},
+});
+/* ---- muebles de casa hechos en Blender (casa.glb): silla, sillón y cama ---- */
+['silla','sillon','cama'].forEach(k=>{EQ[k]=new THREE.Group();scene.add(EQ[k])});
+loadGLB('casa.glb',P=>{['silla','sillon','cama'].forEach(k=>{if(!P[k])return;const o=P[k];o.position.set(0,0,0);o.quaternion.identity();EQ[k].add(o)});if(C&&ex&&ex.place)try{ex.place()}catch(e){}});
+const SIDEK=s=>s==='Right'?-1:1;
+// HIP THRUST en el sillón: misma mecánica que el de banco (la orilla del cojín queda donde estaba la del banco), mancuerna grande sobre la cadera
+function htDB(){const w=n=>wpos(n),H=w('RightUpLeg').add(w('LeftUpLeg')).multiplyScalar(.5),K=w('RightLeg').add(w('LeftLeg')).multiplyScalar(.5),
+  d=K.sub(H).normalize(),n=V(0,1,0).addScaledVector(d,-d.y).normalize();const S=w('RightArm').add(w('LeftArm')).multiplyScalar(.5),u=S.sub(H).normalize(),dd=K.clone().sub(H).normalize(),m=dd.clone().add(u),hs=Math.acos(Math.max(-1,Math.min(1,dd.dot(u))))/2;
+  const mm=m.lengthSq()>.01?m.normalize():n;if(mm.y<0)mm.negate();return H.addScaledVector(mm,(.105+.11)/Math.max(.5,Math.sin(hs))).addScaledVector(dd,.03)}
+Object.assign(EX,{
+  'hip-thrust-sillon-mancuerna':{nombre:'Hip thrust en el sillón con mancuerna',grupo:'Pierna',equip:'dumbbell',show:['sillon','dbG'],musc:{gluteo:1,isquios:.4,cuadriceps:.3},
+    body:{stand:true},bodyAt:p=>htAt(p),leg:sd=>({ankle:V(sd*.2,0,HTA),pole:V(sd*.3,1,.2),fwd:V(sd*.25,0,1)}),
+    arm:{pole:sd=>V(sd,-.2,.2),ext:-5,curl:[35,45,35],axis:sd=>toLocalD(V(0,0,1)),palm:sd=>toLocalD(V(-sd,-.35,0))},clear:.02,
+    hand:(s,sd)=>{const c=htDB();CASA.v.htc=c;return holdAt(s,sd,toLocalP(c.clone().add(V(sd*.215,.05,0))))},   // manos por fuera de los discos
+    place:()=>{placeHT();EQ.sillon.position.set(0,0,HT.E.z+.035);EQ.sillon.rotation.set(0,0,0)},after:()=>{EQ.dbG.position.copy(CASA.v.htc);EQ.dbG.quaternion.setFromUnitVectors(V(0,1,0),V(1,0,0))},
+    cam:{t:V(0,.45,.2),yaw:1.35,pitch:.2,dist:3.6}},
+});
+// PRESS INCLINADO en el sillón: cadera adelantada en el asiento y espalda recargada (~45°); las mancuernas suben en vertical sobre la parte alta del pecho
+const INC={rx:-44,seat:.5};
+Object.assign(EX,{
+  'press-inclinado-sillon-mancuernas':{nombre:'Press inclinado en el sillón con mancuernas',grupo:'Pecho',equip:'dumbbell',show:['sillon','dbR','dbL'],musc:{pecSup:1,pec:.8,deltAnt:.6,triceps:.4},
+    body:{rx:INC.rx,get seat(){return C&&C.L.shin<.42?.525:INC.seat}},   // piernas cortas: cadera un poco más arriba (el muslo no se hunde en la orilla del cojín)
+    leg:sd=>({ankle:V(sd*.27,0,EQ.sillon.position.z+.16),pole:V(sd*.25,.5,1),fwd:V(sd*.25,0,1)}),
+    arm:{pole:sd=>V(sd*.8,-.35,-.55),ext:10,curl:[45,75,50],axis:sd=>V(1,0,-sd*Math.tan(18*D2R))},clear:.03,
+    hand:(s,sd,p)=>{const S=C.rest[s+'Arm'].p,b=V(sd*.33,S.y-.06,C.met.chestZ+.03),Sw=G.localToWorld(S.clone()),t=toLocalP(Sw.add(V(sd*.045,reachR(.95),.03)));t.x=sd*Math.max(Math.abs(t.x),.25);return b.lerp(t,p)},
+    place:()=>{const Pb=G.localToWorld(V(0,C.rest.RightArm.p.y+.01,C.met.backZ)),Hb=G.localToWorld(V(0,C.met.seatY+.05,C.met.backZ));
+      // respaldo del sillón (cojín a 14°) tocando la espalda alta; el asiento bajo los glúteos
+      EQ.sillon.position.set(0,0,Pb.z+.5875+(Pb.y-.64)*Math.tan(14*D2R)-.02);EQ.sillon.rotation.set(0,0,0)},
+    cam:{t:V(0,.8,.1),yaw:-1.1,pitch:.25,dist:3.8}},
+});
+// lados con distinto agarre en el mismo ejercicio: ext y curl según la mano que se está resolviendo
+// dedos del pie planos sobre el apoyo cuando el talón sube
+function flatToes(){SIDES.forEach(([s])=>{if(!C.bones[s+'ToeBase'])return;if(!C.chain[s+'ToeBase'])C.chain[s+'ToeBase']=V(0,-.08,1).normalize();aim(s+'ToeBase',toLocalD(V(0,-.08,1)),UPB,toLocalD(V(0,1,0)))});C.root.updateMatrixWorld(true)}
+const sideArm=(o,L,R)=>({...o,get ext(){return CASA.cur==='Left'?L.ext:R.ext},get curl(){return CASA.cur==='Left'?L.curl:R.curl}});
+// REMO A UNA MANO con apoyo en la cama: pies escalonados, cadera atrás (~62°), mano izquierda en el colchón; la derecha jala la mancuerna hacia la cadera
+const RMC={rx:72,top:.56};
+Object.assign(EX,{
+  'remo-mancuerna-cama':{nombre:'Remo a una mano con mancuerna apoyado en la cama',grupo:'Espalda',equip:'dumbbell',show:['cama','dbR'],musc:{espalda:1,dorsal:1,deltPost:.5,biceps:.4},
+    body:{stand:true},bodyAt:()=>hingeAt(1,{az:-.24,sz:.02,k0:22,k1:22,r0:RMC.rx,r1:RMC.rx}),
+    leg:sd=>sd>0?{ankle:V(.15,0,-.1),pole:V(.25,.2,1),fwd:V(.2,0,1)}:{ankle:V(-.11,0,-.38),pole:V(-.2,.1,1),fwd:V(-.2,0,1)},
+    scap:(sd,p)=>sd<0?V(.004,.004*p,-.04*p+.012*(1-p)):V(0,.01,.01),
+    arm:sideArm({pole:sd=>CASA.v['rp'+sd],axis:sd=>CASA.v['ra'+sd],palm:sd=>CASA.v['rh'+sd]},{ext:78,curl:[8,10,8]},{ext:0,curl:[55,75,55]}),clear:.03,
+    hand:(s,sd,p)=>{CASA.cur=s;const Sw=G.localToWorld(C.rest[s+'Arm'].p.clone());
+      if(sd>0){const y=RMC.top+.035,dy=Sw.y-y,R=reachR(.94),dz=Math.sqrt(Math.max(.01,R*R-dy*dy-.0016));CASA.v.rmH=V(Sw.x+.04,y,Sw.z+dz);
+        CASA.v.rp1=toLocalD(V(.6,.2,-1));CASA.v.ra1=toLocalD(V(1,0,0));CASA.v.rh1=toLocalD(V(0,-1,0));return toLocalP(CASA.v.rmH)}
+      const b=Sw.clone().add(V(.01,-reachR(.95),.03)),t=Sw.clone().add(V(-.17,-.28,-.19));
+      CASA.v['rp-1']=toLocalD(V(-.25,1,-.7));CASA.v['ra-1']=toLocalD(V(0,0,1));CASA.v['rh-1']=toLocalD(V(1,0,0));return toLocalP(b.lerp(t,p))},
+    place:()=>{const b=EX['remo-mancuerna-cama'].bodyAt(1);setBodyFrame(b.rx,b.hips);const S=G.localToWorld(C.rest.LeftArm.p.clone()),y=RMC.top+.035,dy=S.y-y,R=reachR(.94),z=S.z+Math.sqrt(Math.max(.01,R*R-dy*dy));
+      EQ.cama.rotation.set(0,-Math.PI/2,0);EQ.cama.position.set(.96,0,z-.13);placeBody()},
+    cam:{t:V(0,.7,.1),yaw:-1.75,pitch:.2,dist:3.9}},
+});
+// SISSY SQUAT agarrado del respaldo de una silla: talones arriba, rodillas al frente y cadera estirada (rodilla-cadera-hombro en línea); mancuerna al pecho
+const SIS={};
+function sisAt(p){const q=1-p,b=(6+50*q)*D2R,g=(3+36*q)*D2R,s='Right',f=footOnBall(s,V(-.1,ballRest(s).y,.0),0,(4+28*q)*D2R),A=f.ankle,
+  K=A.clone().add(V(0,C.L.shin*Math.cos(b),C.L.shin*Math.sin(b))),J=K.clone().add(V(0,C.L.thigh*Math.cos(g),-C.L.thigh*Math.sin(g)));SIS.f=q;
+  const rx=-g/D2R;return{rx,hips:hipsFromJoint(V(0,J.y,J.z),rx)}}
+Object.assign(EX,{
+  'sissy-squat-silla-mancuerna':{nombre:'Sissy squat agarrado de una silla con mancuerna al pecho',grupo:'Pierna',equip:'dumbbell',show:['silla','dbG'],musc:{cuadriceps:1},
+    body:{stand:true},bodyAt:p=>sisAt(p),
+    leg:(sd,p)=>{const s=sd<0?'Right':'Left',f=footOnBall(s,V(sd*.1,ballRest(s).y,.0),0,(4+28*(1-p))*D2R);return{ankle:f.ankle,floor:'abs',fwd:f.fwd,up:f.up,pole:V(sd*.1,0,1)}},
+    arm:sideArm({pole:sd=>sd>0?toLocalD(V(.5,-.5,-.5)):V(-.7,-.7,.1),axis:sd=>sd>0?toLocalD(V(0,0,1)):V(0,1,0),palm:sd=>sd>0?toLocalD(V(-1,0,0)):V(1,0,0)},{ext:82,curl:[12,16,10]},{ext:5,curl:[55,75,55]}),clear:.02,   // izquierda: mano abierta apoyada arriba del respaldo
+    hand:(s,sd)=>{CASA.cur=s;if(sd>0)return holdAt(s,sd,toLocalP(SIS.grip));const c=V(-.03,C.rest.RightArm.p.y-.2,C.met.chestZ+.095);SIS.c=c;return holdAt(s,sd,c)},
+    place:()=>{EQ.silla.rotation.set(0,Math.PI/2,0);const z=-.12,x=.62;EQ.silla.position.set(x,0,z);SIS.grip=V(x-.172,.901,z)},
+    after:()=>{EQ.dbG.position.copy(G.localToWorld(SIS.c.clone()));EQ.dbG.quaternion.copy(G.quaternion);flatToes()},
+    cam:{t:V(0,.85,0),yaw:-1.3,pitch:.12,dist:3.8}},
+});
+// músculos de los ejercicios de casa (principales, secundarios y estabilizadores), igual que MUSC_EJ
+Object.assign(MUSC_EJ,{
+  'press-pecho-piso-mancuernas':{p:['pec'],s:['deltAnt','triceps'],e:['Manguito rotador','Core']},
+  'press-cerrado-piso-mancuernas':{p:['triceps'],s:['pec','deltAnt'],e:['Manguito rotador']},
+  'aperturas-piso-mancuernas':{p:['pec'],s:['deltAnt'],e:['Bíceps (codo fijo)','Manguito rotador']},
+  'pullover-piso-mancuernas':{p:['dorsal'],s:['pec','triceps'],e:['Serrato anterior','Core (no arquear la espalda)']},
+  'press-frances-piso-mancuernas':{p:['triceps'],s:[],e:['Dorsal ancho (hombro fijo)','Flexores del antebrazo']},
+  'press-hombro-mancuernas-de-pie':{p:['deltAnt'],s:['deltLat','triceps'],e:['Core','Glúteos','Trapecio superior','Serrato anterior']},
+  'curl-biceps-mancuernas':{p:['biceps'],s:['braquial','braquiorradial'],e:['Flexores del antebrazo','Core']},
+  'pajaros-mancuernas':{p:['deltPost'],s:['espalda'],e:['Erectores espinales','Isquiotibiales (sostener la inclinación)','Manguito rotador']},
+  'crunch-mancuerna':{p:['abdomen'],s:['oblicuos'],e:['Flexores del cuello']},
+  'curl-femoral-mancuerna':{p:['isquios'],s:['gemelos'],e:['Glúteo mayor (cadera contra el piso)','Tibial (sostener la mancuerna)']},
+  'pantorrilla-escalon-mancuernas':{p:['gemelos'],s:['soleo'],e:['Core','Tibial (control)','Flexores del antebrazo']},
+  'marcha-maleta-mancuerna':{p:['oblicuos'],s:['abdomen','gluteoMed'],e:['Cuadrado lumbar','Flexores de cadera','Flexores del antebrazo (agarre)']},
+  'abduccion-lado-mancuerna':{p:['gluteoMed'],s:['gluteo'],e:['Tensor de la fascia lata','Oblicuos (sostener el costado)']},
+  'hip-thrust-sillon-mancuerna':{p:['gluteo'],s:['isquios','aductores'],e:['Cuádriceps (rodilla fija)','Core','Erectores espinales']},
+  'press-inclinado-sillon-mancuernas':{p:['pecSup'],s:['pec','deltAnt','triceps'],e:['Manguito rotador','Serrato anterior']},
+  'remo-mancuerna-cama':{p:['espalda','dorsal'],s:['deltPost','biceps','braquial'],e:['Erectores espinales','Oblicuos (no girar el tronco)','Flexores del antebrazo']},
+  'sissy-squat-silla-mancuerna':{p:['cuadriceps'],s:[],e:['Core','Recto femoral (cadera estirada)','Gemelos (en puntas)']},
+});
+/*CASA-FIN*/
+/*CASA2-INI*//* ===================== CASA · PESO CORPORAL Y MOCHILA (v162) =====================
+   Un ejercicio por patrón, sin mancuernas: peso corporal o una mochila con peso. Objetos hechos en Blender (casa2.glb): mochila,
+   mesa firme, escalón, toalla y garrafón. La mochila puesta lleva tirantes que el visor dibuja siguiendo los hombros. */
+const MOCH={W:.30,H:.42,D:.15,m:null,tir:[],on:false};
+['mochila','mesa','toalla','toalla2','garR','garL'].forEach(k=>{EQ[k]=new THREE.Group();scene.add(EQ[k])});
+const C2={};
+loadGLB('casa2.glb',P=>{const put=(k,n)=>{if(!P[n])return null;const o=P[n].clone();o.position.set(0,0,0);o.quaternion.identity();EQ[k].add(o);return o};
+  MOCH.m=put('mochila','mochila');put('mesa','mesa');put('toalla','toalla');put('toalla2','toalla');put('garR','garrafon');put('garL','garrafon');
+  if(P.escalon){const st=EQ.escalon.children.find(o=>o.name==='escalon');if(st)st.visible=false;const o=P.escalon.clone();o.position.set(0,0,.29);o.quaternion.identity();EQ.escalon.add(o)}
+  if(C&&ex&&ex.place)try{placeEquipStatic()}catch(e){}});
+const MTIR=new THREE.MeshStandardMaterial({color:0x0c0e12,roughness:.85});
+// coloca la mochila: centro c (mundo) y orientación q (su -z es la espalda que va contra el cuerpo)
+function mochAt(c,q){if(!MOCH.m)return;MOCH.m.position.copy(c);MOCH.m.quaternion.copy(q);MOCH.m.updateMatrixWorld(true)}
+const mochP=(x,y,z)=>MOCH.m?MOCH.m.localToWorld(V(x,y,z)):V(x,y,z);
+function tirOff(){MOCH.tir.forEach(t=>t.visible=false)}
+// puntos de la piel ya posada (cada 3er vértice) para apoyar la mochila y los tirantes sobre la superficie real del cuerpo
+const SK={a:null,n:0};
+function skinPts(){C.root.updateMatrixWorld(true);const out=[],tor=[];const v=V();
+  C.root.traverse(s=>{if(!s.isSkinnedMesh)return;const P=s.geometry.attributes.position,SI=s.geometry.attributes.skinIndex,SW=s.geometry.attributes.skinWeight,bn=s.skeleton.bones;
+    for(let i=0;i<P.count;i+=3){v.fromBufferAttribute(P,i);s.boneTransform(i,v);v.applyMatrix4(s.matrixWorld);out.push(v.x,v.y,v.z);
+      let bw=0,bi=0;for(let k=0;k<4;k++){const w=SW.array[i*4+k];if(w>bw){bw=w;bi=SI.array[i*4+k]}}if(!/Arm|Hand|Thumb|Index|Middle|Ring|Pinky/.test(bn[bi].name))tor.push(v.x,v.y,v.z)}});
+  SK.a=out;SK.t=tor;SK.n=out.length/3;return SK}
+// superficie: desde un punto dentro del cuerpo, hacia d, hasta el último punto de piel a menos de r de la recta (+ holgura)
+function surfAt(P0,d,r,gap){const a=SK.t,dd=d.clone().normalize();let tm=0;const w=V();
+  for(let i=0;i<a.length;i+=3){w.set(a[i]-P0.x,a[i+1]-P0.y,a[i+2]-P0.z);const t=w.dot(dd);if(t<=tm||t>.35)continue;if(w.addScaledVector(dd,-t).lengthSq()<r*r)tm=t}
+  return P0.clone().addScaledVector(dd,tm+(gap??.022))}
+// pega una cara de la mochila al cuerpo: c0 centro inicial, q orientación, sgn=-1 la espalda de la mochila (−z) es la que toca
+function mochPegar(c0,q,sgn){const a=SK.t,qi=q.clone().invert(),w=V(),hw=MOCH.W/2-.03,hh=MOCH.H/2-.04;let best=-9;
+  for(let i=0;i<a.length;i+=3){w.set(a[i]-c0.x,a[i+1]-c0.y,a[i+2]-c0.z).applyQuaternion(qi);if(Math.abs(w.x)>hw||Math.abs(w.y)>hh)continue;const z=-sgn*w.z;if(z>best&&z<.5)best=z}
+  const face=MOCH.D/2+(sgn<0?.022:.045),sh=best-(-face)+.004;return c0.clone().add(V(0,0,-sgn*sh).applyQuaternion(q))}
+function tirOff(){MOCH.tir.forEach(t=>t.visible=false)}
+// tirantes: parte alta de la mochila, encima del trapecio, frente del hombro, frente de la axila, costado y base de la mochila
+function tirantes(q){if(!MOCH.m)return;const up=V(0,1,0).applyQuaternion(q),fw=V(0,0,-1).applyQuaternion(q),sx=V(-1,0,0).applyQuaternion(q);
+  SIDES.forEach(([s,sd],i)=>{const A=wpos(s+'Arm'),K=C.bones[s+'Shoulder']?wpos(s+'Shoulder'):A,M=A.clone().lerp(K,.55),side=sx.clone().multiplyScalar(sd);
+    const pts=[mochP(-sd*.07,MOCH.H/2-.05,-MOCH.D/2-.03),surfAt(M.clone().addScaledVector(fw,-.03),up.clone().addScaledVector(fw,-.6),.03),surfAt(M,up,.03),
+      surfAt(A.clone().addScaledVector(side,-.05),fw.clone().addScaledVector(up,.4),.03),surfAt(A.clone().addScaledVector(up,-.12).addScaledVector(side,-.03),fw,.03),
+      surfAt(A.clone().addScaledVector(up,-.2).addScaledVector(side,-.06).addScaledVector(fw,-.05),side.clone().addScaledVector(fw,-.3),.03),mochP(-sd*.12,-MOCH.H/2+.05,-MOCH.D/2-.025)];
+    let t=MOCH.tir[i];if(!t){t=MOCH.tir[i]=new THREE.Mesh(new THREE.BufferGeometry(),MTIR);t.castShadow=true;EQ.mochila.add(t)}
+    t.geometry.dispose();t.geometry=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),56,.011,6,false);t.visible=true})}
+// mochila puesta en la espalda (sigue al pecho cuando el torso se dobla)
+function mochEspalda(){const R=C.rest,Sy=R.RightArm.p.y,q=G.quaternion.clone().multiply(TORSO.Rtop).multiply(new THREE.Quaternion().setFromAxisAngle(V(0,1,0),Math.PI)),c=G.localToWorld(chestPt(V(0,Sy-.2,C.met.backZ-.25)));
+  skinPts();mochAt(mochPegar(c,q,-1),q);tirantes(q)}
+// mochila colgando del asa (centro del asa en a, en el mundo): cuelga vertical, girada como el cuerpo
+function mochAsa(a){const y=new THREE.Euler().setFromQuaternion(G.quaternion,'YXZ').y;tirOff();mochAt(a.clone().add(V(0,-(MOCH.H/2+.066),.035).applyAxisAngle(V(0,1,0),y)),new THREE.Quaternion().setFromAxisAngle(V(0,1,0),y))}
+// mochila tomada de los tirantes (uno en cada mano, a = centro de agarre der/izq): cuelga drop m abajo de las manos, la espalda hacia el cuerpo
+function mochTir(aR,aL,drop){if(!MOCH.m)return;const y=new THREE.Euler().setFromQuaternion(G.quaternion,'YXZ').y,qy=new THREE.Quaternion().setFromAxisAngle(V(0,1,0),y),m=aR.clone().add(aL).multiplyScalar(.5);
+  mochAt(m.clone().add(V(0,-(drop+MOCH.H/2-.045),MOCH.D/2+.035).applyQuaternion(qy)),qy);const dn=V(0,-1,0),bk=V(0,0,1).applyQuaternion(qy);
+  [[aR,-1],[aL,1]].forEach(([a,sd],i)=>{const top=mochP(sd*.07,MOCH.H/2-.045,-MOCH.D/2-.024),bot=mochP(sd*.12,-MOCH.H/2+.05,-MOCH.D/2-.026),
+    pts=[top,top.clone().lerp(a,.5).addScaledVector(bk,-.012),a.clone().addScaledVector(bk,-.004),a.clone().addScaledVector(dn,.1).addScaledVector(bk,-.03),bot.clone().addScaledVector(dn,-.12).addScaledVector(bk,-.025),bot];
+    let t=MOCH.tir[i];if(!t){t=MOCH.tir[i]=new THREE.Mesh(new THREE.BufferGeometry(),MTIR);t.castShadow=true;EQ.mochila.add(t)}
+    t.geometry.dispose();t.geometry=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),48,.011,6,false);t.visible=true})}
+// garrafón: asa sobre el eje de la mano, el cuerpo del garrafón cuelga hacia abajo
+function garAt(o,c,ax){const Z=ax.clone().normalize(),Y=V(0,1,0).addScaledVector(Z,-Z.y).normalize(),X=Y.clone().cross(Z);
+  o.position.copy(c);o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z))}
+// cuerpo con un punto local (marco del cuerpo en reposo) en un punto del mundo, con orientación q
+const bodyBy=(Lp,Wp,q)=>Wp.clone().sub(Lp.clone().sub(C.rest.Hips.p).applyQuaternion(q));
+// plancha / lagartija con los hombros a la altura h: se busca la inclinación para que las puntas de los pies queden en el piso
+function pushRx(h,ay){let lo=40,hi=95;const v=ankleRestMid().sub(Smid());for(let i=0;i<26;i++){const m=(lo+hi)/2,y=h+v.clone().applyQuaternion(qX(m)).y;(y>(ay??PLK.ay))?hi=m:lo=m}return(lo+hi)/2}
+const toeLeg=(rx0,top)=>sd=>{const q0=qX(rx0()),A=C.rest[sd>0?'LeftFoot':'RightFoot'].p,Sw=V(0,top(),0),Aw=Sw.add(A.clone().add(V(0,0,.02)).sub(Smid()).applyQuaternion(q0));
+  return{ankle:Aw,floor:'abs',pole:V(0,0,1).applyQuaternion(G.quaternion),fwd:V(0,-1,.55),up:V(0,1,0).applyQuaternion(q0)}};
+// mano plana en el piso (palma abajo, dedos al frente): objetivo en la muñeca
+const FLAT={ext:84,curl:[8,10,8]};   // palma pedida = hacia los pies con el antebrazo vertical: al extender la muñeca queda plana y con los dedos al frente
+const PUSH={top:null,bot:.27};
+// mano plana apoyada: T muñeca (marco del cuerpo), hdW dirección de los dedos en el mundo, poleW codo; calcula extensión y palma para que la mano quede plana
+const FH={Right:{ext:80,palm:V(0,0,-1)},Left:{ext:80,palm:V(0,0,-1)}};
+function flatHand(s,sd,T,hdW,poleW){CASA.cur=s;const S=C.rest[s+'Arm'].p,pl=safePole(S,T,C.L.arm,C.L.fore,toLocalD(poleW),sd),E=ik(S,T,C.L.arm,C.L.fore,pl).E,fo=T.clone().sub(E).normalize(),
+  hd=toLocalD(hdW).normalize(),hp=hd.clone().addScaledVector(fo,-hd.dot(fo));FH[s].ext=Math.acos(Math.max(-1,Math.min(1,fo.dot(hd))))/D2R;FH[s].palm=hp.lengthSq()>1e-6?hp.normalize().negate():toLocalD(V(0,0,-1));return T}
+const FLATARM=(poleW,cu)=>({pole:sd=>toLocalD(poleW(sd)),get ext(){return FH[CASA.cur||'Right'].ext},curl:cu||[8,10,8],axis:sd=>toLocalD(V(1,0,0)),palm:sd=>FH[sd<0?'Right':'Left'].palm});
+Object.assign(EX,{
+  // CORE ESTABILIDAD · plancha con la mochila en la espalda
+  'plancha-mochila':{nombre:'Plancha con mochila en la espalda',grupo:'Core',equip:'core',show:['mat','mochila'],musc:{abdomen:1,oblicuos:.5},
+    body:{stand:true},bodyAt:p=>{const rx=plankRx()+5+.5*Math.sin(p*Math.PI);const q=qX(rx);return{rx,hips:hipsFor(plS(),q)}},place:()=>{mat.position.set(0,.0075,-.3)},
+    leg:sd=>{const q=G.quaternion,q0=qX(plankRx()),A=C.rest[sd>0?'LeftFoot':'RightFoot'].p,Aw=plS().add(A.clone().add(V(0,0,.02)).sub(Smid()).applyQuaternion(q0));
+      return{ankle:Aw,floor:'abs',pole:V(0,0,1).applyQuaternion(q),fwd:V(0,-1,.55),up:V(0,1,0).applyQuaternion(q0)}},
+    arm:CORE_ARM(sd=>V(0,-1,0),sd=>CURL.palm[sd]||V(0,0,1)),clear:.02,
+    hand:(s,sd)=>{const S=C.rest[s+'Arm'].p,Sw=G.localToWorld(S.clone()),E=plElbow(sd);ex.arm.pole=()=>toLocalD(E.clone().sub(Sw));CURL.palm[sd]=toLocalD(V(0,-1,0));return toLocalP(E.clone().add(V(-sd*.05,-.005,C.L.fore*.92)))},
+    after:()=>mochEspalda(),cam:{t:V(0,.35,-.3),yaw:1.25,pitch:.25,dist:3.3}},
+  // EMPUJE HORIZONTAL · lagartijas con la mochila puesta: cuerpo recto de talones a cabeza, el pecho baja a ~8 cm del tapete
+  'lagartijas-mochila':{nombre:'Lagartijas con mochila en la espalda',grupo:'Pecho',equip:'core',show:['mat','mochila'],musc:{pec:1,deltAnt:.5,triceps:.6},
+    body:{stand:true},bodyAt:p=>{const top=C.L.arm+C.L.fore*.97+.02,h=PUSH.bot+(top-PUSH.bot)*p,rx=pushRx(h);PUSH.rx0=pushRx(top);return{rx,hips:hipsFor(V(0,h,0),qX(rx))}},
+    place:()=>{mat.position.set(0,.0075,-.4)},leg:toeLeg(()=>PUSH.rx0,()=>C.L.arm+C.L.fore*.97+.02),
+    arm:FLATARM(sd=>V(sd*.55,.25,-1)),clear:.02,
+    hand:(s,sd)=>{const S=C.rest[s+'Arm'].p;return flatHand(s,sd,toLocalP(V(sd*(Math.abs(S.x)+.12),CASA.mat+.04,-.02)),V(sd*.12,0,1),V(sd*.55,.25,-1))},
+    after:()=>mochEspalda(),cam:{t:V(0,.35,-.35),yaw:1.2,pitch:.22,dist:3.3}},
+  // SENTADILLA · con la mochila abrazada al pecho (los brazos la rodean por delante); pausa abajo
+  'sentadilla-mochila':{noHF:true,nombre:'Sentadilla con mochila abrazada al pecho',grupo:'Pierna',equip:'sq',show:['mochila'],musc:{cuadriceps:1,gluteo:.6,aductores:.5},
+    body:{stand:true},sq:{lean0:3,lean:22,loadZ:.08,topZ:0,load:()=>mochPecho()},bodyAt:p=>squatAt(p,ex.sq),leg:sqLeg(0,.23),
+    arm:{pole:sd=>V(sd,-.35,-.25),ext:10,curl:[15,20,12],axis:sd=>V(0,1,0),palm:sd=>V(sd*.25,0,-1)},clear:.0,
+    hand:(s,sd)=>{if(sd<0){skinPts();MOCH.hug=toLocalP(mochPegar(G.localToWorld(mochPecho().add(V(0,0,.25))),G.quaternion,-1))}return MOCH.hug.clone().add(V(sd*.115,-.06,MOCH.D/2+.075))},
+    after:()=>{tirOff();mochAt(G.localToWorld(MOCH.hug.clone()),G.quaternion)},cam:{t:V(0,.95,0),yaw:.8,pitch:.14,dist:4.1}},
+  // HOMBRO LATERAL · elevación lateral con garrafones de agua (asa en la mano, el garrafón cuelga)
+  'elevacion-lateral-garrafones':{noHF:true,nombre:'Elevación lateral con garrafones de agua',grupo:'Hombro',equip:'casa',show:['garR','garL'],musc:{deltLat:1,deltAnt:.35},
+    body:{stand:true},leg:standLegs,arm:{pole:sd=>V(0,.4,-1),ext:5,curl:[45,75,50],axis:sd=>V(0,0,-sd)},clear:.03,
+    hand:(s,sd,p)=>{HF.r[s]=.018;return latRaise(s,sd,p,14,82)},after:(p,gw,grips)=>{const ax=s=>grips[s].ax.clone().applyQuaternion(G.quaternion);if(EQ.garR.children[0])garAt(EQ.garR.children[0],gw('Right'),ax('Right'));if(EQ.garL.children[0])garAt(EQ.garL.children[0],gw('Left'),ax('Left'))},
+    cam:{t:V(0,1.15,0),yaw:-.35,pitch:.12,dist:4.1}},
+  // FLEXIÓN DE CODO · curl con la mochila tomada del asa con las dos manos (agarre supino)
+  'curl-mochila':{noHF:true,nombre:'Curl de bíceps con la mochila tomada de los tirantes',grupo:'Brazo',equip:'casa',show:['mochila'],musc:{biceps:1,braquial:.5},
+    body:{stand:true},leg:standLegs,arm:CURL_ARM('neutro',V(0,0,1)),clear:.0,hand:(s,sd,p)=>{const S=C.rest[s+'Arm'].p,L1=C.L.arm*.99,L2=C.L.fore*.97,E=S.clone().add(V(-sd*.01,-Math.sqrt(L1*L1-.0035),.055)),a=(14+112*p)*D2R,sb=Math.min(.95,(Math.abs(E.x)-.075)/L2),cb=Math.sqrt(1-sb*sb);
+      ex.arm.pole=()=>E.clone().sub(S);CURL.palm[sd]=V(-sd,0,0);return E.clone().add(V(-sd*sb*L2,-Math.cos(a)*cb*L2,Math.sin(a)*cb*L2))},
+    after:(p,gw)=>mochTir(gw('Right'),gw('Left'),.2),cam:{t:V(0,1.05,0),yaw:.85,pitch:.1,dist:3.4}},
+  // HOMBRO ANTERIOR · elevación frontal con la mochila tomada del asa
+  'elevacion-frontal-mochila':{noHF:true,nombre:'Elevación frontal con la mochila tomada de los tirantes',grupo:'Hombro',equip:'casa',show:['mochila'],musc:{deltAnt:1,pec:.35},
+    body:{stand:true},leg:standLegs,arm:{pole:sd=>V(sd,0,-.5),ext:5,curl:[45,75,50],axis:sd=>V(0,1,0),palm:sd=>V(-sd,0,0)},clear:.0,
+    hand:(s,sd,p)=>frontRaise(s,sd,p,Math.abs(C.rest[s+'Arm'].p.x)-.085,24),after:(p,gw)=>mochTir(gw('Right'),gw('Left'),.17),
+    cam:{t:V(0,1.05,.15),yaw:-.85,pitch:.15,dist:4.1}},
+});
+// centro de la mochila abrazada (marco del cuerpo)
+const mochPecho=()=>{const m=C.met,Sy=C.rest.RightArm.p.y;return V(0,Sy-.09,m.chestZ+MOCH.D/2+.035)};
+/* ---------- ayudantes de pose ---------- */
+// giro en x que lleva el vector v (plano yz) a la dirección w
+const alignRx=(v,w)=>{const a=Math.atan2(v.y,v.z),b=Math.atan2(w.y,w.z);return(b-a)/D2R*-1};
+const rotXq=a=>qX(a);
+// pie con la planta girada a grados a (0 = parado, + = puntas hacia arriba)
+const footRot=a=>({fwd:rotXv(V(0,0,1),-a*D2R),up:rotXv(V(0,1,0),-a*D2R)});
+// manos en los tirantes de la mochila puesta, a la altura del pecho
+const STRAP_ARM={pole:sd=>V(sd*.9,-.8,-.2),ext:-10,curl:[50,70,50],axis:sd=>V(0,1,0),palm:sd=>V(-sd*.35,0,-1)};
+const strapHand=(s,sd)=>{const m=C.met,Sy=C.rest.RightArm.p.y,Sx=Math.abs(C.rest[s+'Arm'].p.x);return chestPt(V(sd*(Sx-.08),Sy-.17,m.chestZ+.075))};
+const PMU={rx:57};
+Object.assign(EX,{
+  // BISAGRA · peso muerto rumano a una pierna (de pie sobre la derecha) con la mochila tomada del asa con las dos manos
+  'peso-muerto-una-pierna-mochila':{noHF:true,nombre:'Peso muerto rumano a una pierna con mochila',grupo:'Pierna',equip:'casa',show:['mochila'],musc:{isquios:1,gluteo:.9},
+    body:{stand:true},bodyAt:p=>{ex.__p=p;const q=1-p,rx=4+(PMU.rx-4)*q,k=6+14*q,D=legD(k),ank=V(0,footY(),0),Jz=-.05*q,Jy=ank.y+Math.sqrt(Math.max(.01,D*D-Jz*Jz)),h=hipsFromJoint(V(0,Jy,Jz),rx);h.x+=.075;return{rx,hips:h}},
+    leg:(sd,p)=>{if(sd<0)return{ankle:V(-.085,0,0),pole:V(-.1,.1,1),fwd:V(-.08,0,1)};const a=(2+(PMU.rx-2)*(1-p)*.97),d=V(0,-Math.cos(a*D2R),-Math.sin(a*D2R)),J=jointW('Left'),f=footRot(-a-8);
+      const A=J.clone().addScaledVector(d,LEGL());A.y=Math.max(A.y,footY()+.04*(1-p)+.035*p);return{ankle:A,floor:'abs',pole:V(.1,-Math.sin(a*D2R),Math.cos(a*D2R)),fwd:f.fwd,up:f.up}},
+    arm:{pole:sd=>toLocalD(V(sd*.5,0,-1)),ext:0,curl:[55,75,55],axis:sd=>toLocalD(V(0,0,1)),palm:sd=>toLocalD(V(-sd,0,0))},clear:.0,
+    hand:(s,sd)=>{const Sw=wpos(s+'Arm'),R=reachR(.965),dx=Math.abs(Sw.x)-.085;const fz=.2*Math.max(0,(ex.__p||0)-.35)/.65,dz=Math.min(.24,fz);return toLocalP(V(sd*.085,Sw.y-Math.sqrt(Math.max(.01,R*R-dx*dx-dz*dz))+.06,Sw.z+.02+dz))},
+    after:(p,gw)=>mochTir(gw('Right'),gw('Left'),.13),cam:{t:V(0,.8,0),yaw:1.35,pitch:.12,dist:3.9}},
+  // ZANCADA · búlgara con la mochila puesta y el empeine de atrás en el sillón
+  'bulgara-sillon-mochila':{noHF:true,nombre:'Sentadilla búlgara con mochila y el pie atrás en el sillón',grupo:'Pierna',equip:'casa',show:['sillon','mochila'],musc:{cuadriceps:1,gluteo:.8},
+    body:{stand:true},bodyAt:p=>bgAt(p),
+    leg:sd=>sd<0?{ankle:V(-.13,0,BG.fz),pole:V(-.2,.1,1),fwd:V(-.15,0,1)}:{ankle:V(.13,.455+.075,BG.bz),floor:'abs',pole:V(.1,-1,.2),fwd:V(0,-.3,-1),up:V(0,-1,.3)},
+    place:()=>{EQ.sillon.rotation.set(0,0,0);EQ.sillon.position.set(.13,0,BG.bz+.09)},
+    arm:STRAP_ARM,clear:.01,hand:strapHand,after:()=>mochEspalda(),cam:{t:V(0,.7,-.15),yaw:1.25,pitch:.12,dist:4}},
+});
+/* EXTENSIÓN DE RODILLA sentado en la orilla de la mesa, con la mochila amarrada a la espinilla derecha */
+const XR={seat:.778};
+function xrShin(p){const J=jointW('Right'),K=V(J.x,XR.seat+.07,J.z+C.L.thigh*.98),th=(4+84*p)*D2R,d=V(0,-Math.cos(th),Math.sin(th));return{K,d,A:K.clone().addScaledVector(d,C.L.shin*.99),f:V(0,Math.sin(th),Math.cos(th))}}
+const MLAZ=[];
+Object.assign(EX,{
+  'extension-rodilla-mesa-mochila':{noHF:true,nombre:'Extensión de rodilla sentado en la mesa con la mochila en el tobillo',grupo:'Pierna',equip:'casa',show:['mesa','mochila'],musc:{cuadriceps:1},
+    body:{rx:-4,seat:XR.seat},
+    leg:(sd,p)=>{if(sd>0){const J=jointW('Left');return{ankle:V(.15,XR.seat+.07-C.L.shin*.97,J.z+C.L.thigh*.95+.05),floor:'abs',pole:V(.1,.3,1),fwd:V(.1,-.25,1),up:V(0,1,.25)}}
+      const s=xrShin(p),fr=footRot(-(4+84*p)*.6-10);return{ankle:s.A,floor:'abs',pole:V(0,.2,1),fwd:rotXv(V(0,0,1),-(4+84*p)*D2R).add(V(0,.2,0)).normalize(),up:rotXv(V(0,1,0),-(4+84*p)*D2R)}},
+    place:()=>{placeBody();const J=jointW('Right'),e=J.z+C.L.thigh-.12;EQ.mesa.rotation.set(0,0,0);EQ.mesa.position.set(0,0,e-.35)},
+    arm:FLATARM(sd=>V(sd*.5,.2,-1)),clear:.01,
+    hand:(s,sd)=>{const H=wpos('Hips');return flatHand(s,sd,toLocalP(V(sd*.27,.75+.052,H.z+.06)),V(sd*.25,0,1),V(sd*.5,.3,-1))},
+    after:p=>{const s=xrShin(p),Y=s.d.clone().negate(),Z=s.f,X=Y.clone().cross(Z);if(!MOCH.m)return;tirOff();
+      const q=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z));skinPts();
+      const c0=s.A.clone().addScaledVector(Y,.27).addScaledVector(Z,.25);
+      // solo la piel de la pierna derecha: puntos cerca de la espinilla
+      const keep=SK.t;SK.t=[];for(let i=0;i<SK.a.length;i+=3){const w=V(SK.a[i],SK.a[i+1],SK.a[i+2]);const t=w.clone().sub(s.K).dot(s.d);if(t>-.02&&t<C.L.shin+.06&&w.clone().sub(s.K).addScaledVector(s.d,-t).length()<.11)SK.t.push(w.x,w.y,w.z)}
+      const c=mochPegar(c0,q,-1).addScaledVector(Z,.015);SK.t=keep;mochAt(c,q);
+      // dos correas que rodean la pantorrilla
+      [.15,.34].forEach((u,i)=>{const P=s.A.clone().addScaledVector(Y,u),pts=[mochP(-MOCH.W/2+.01,-MOCH.H/2+u-.04,-MOCH.D/2+.02),P.clone().addScaledVector(X,-.07).addScaledVector(Z,-.01),P.clone().addScaledVector(Z,-.085),P.clone().addScaledVector(X,.07).addScaledVector(Z,-.01),mochP(MOCH.W/2-.01,-MOCH.H/2+u-.04,-MOCH.D/2+.02)];
+        let t=MLAZ[i];if(!t){t=MLAZ[i]=new THREE.Mesh(new THREE.BufferGeometry(),MTIR);EQ.mochila.add(t)}t.geometry.dispose();t.geometry=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),24,.01,6,false);t.visible=true})},
+    cam:{t:V(0,.65,.2),yaw:1.45,pitch:.12,dist:3.4}},
+});
+/* CURL FEMORAL deslizando los talones sobre una toalla (piso liso): hombros en el piso, cadera arriba, los talones se jalan hacia el glúteo */
+const CFT={th:p=>6+18*p,k:p=>12+93*p,ay:.097};
+Object.assign(EX,{
+  'curl-femoral-toalla':{nombre:'Curl femoral deslizando los talones sobre una toalla',grupo:'Pierna',equip:'casa',show:['toalla'],musc:{isquios:1,gluteo:.5},
+    body:{stand:true},arm:FLATARM(sd=>V(sd*.3,1,-.2)),bodyAt:p=>{const rx=-90-CFT.th(p),q=qX(rx);CFT.hp=-(6+CFT.th(p)*1.3);return{rx,hips:bodyBy(V(0,C.rest.RightArm.p.y+.06,C.met.backZ),V(0,.01,0),q)}},get headPitch(){return CFT.hp||8},
+    leg:(sd,p)=>{const J=jointW(sd<0?'Right':'Left'),D=legD(CFT.k(p)),dy=J.y-CFT.ay,f=footRot(58);return{ankle:V(sd*.11,CFT.ay,J.z+Math.sqrt(Math.max(.01,D*D-dy*dy))),floor:'abs',pole:V(sd*.1,1,.1),fwd:f.fwd,up:f.up}},
+    clear:.01,
+    hand:(s,sd)=>{const Sw=wpos(s+'Arm');return flatHand(s,sd,toLocalP(V(sd*(Math.abs(Sw.x)+.06),.045,Sw.z+reachR(.86))),V(sd*.1,0,1),V(sd*.3,1,-.2))},
+    after:()=>{const a=wpos('RightFoot').add(wpos('LeftFoot')).multiplyScalar(.5);EQ.toalla.position.set(0,0,a.z-.03);EQ.toalla.rotation.set(0,0,0)},
+    cam:{t:V(0,.3,.2),yaw:1.5,pitch:.2,dist:3.3}},
+  // PUENTE · hip thrust en el sillón con la mochila acostada sobre la cadera
+  'hip-thrust-sillon-mochila':{noHF:true,nombre:'Hip thrust en el sillón con la mochila sobre la cadera',grupo:'Pierna',equip:'casa',show:['sillon','mochila'],musc:{gluteo:1,isquios:.4,cuadriceps:.3},
+    body:{stand:true},bodyAt:p=>{ex.__p=p;return htAt(p)},leg:sd=>({ankle:V(sd*.2,0,HTA),pole:V(sd*.3,1,.2),fwd:V(sd*.25,0,1)}),
+    arm:FLATARM(sd=>V(sd*.2,-.3,1)),clear:.0,
+    hand:(s,sd)=>{if(sd<0){const w=n=>wpos(n),H=w('RightUpLeg').add(w('LeftUpLeg')).multiplyScalar(.5),K=w('RightLeg').add(w('LeftLeg')).multiplyScalar(.5),d=K.sub(H).normalize(),
+        n=V(0,1,0).addScaledVector(d,-d.y).normalize();
+        const Y=V(1,0,0),Z=n.addScaledVector(Y,-n.x).normalize(),X=Y.clone().cross(Z),q=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z));
+        const pp=ex.__p??1;MOCH.ht={c:H.clone().addScaledVector(Z,.15+.04*(1-pp)+MOCH.D/2+.022).addScaledVector(d,.1+.16*(1-pp)),q}}
+      const Sw=wpos(s+'Arm');return flatHand(s,sd,toLocalP(V(sd*(Math.abs(Sw.x)+.2),.55,Sw.z-.14)),V(sd*.6,0,-1),V(sd*.2,-.3,1))},
+    place:()=>{placeHT();EQ.sillon.position.set(0,0,HT.E.z+.035);EQ.sillon.rotation.set(0,0,0)},after:()=>{tirOff();mochAt(MOCH.ht.c,MOCH.ht.q)},
+    cam:{t:V(0,.45,.2),yaw:1.35,pitch:.2,dist:3.6}},
+  // ABDUCCIÓN · paso lateral en media sentadilla con la mochila puesta (sale la pierna izquierda y regresa)
+  'caminata-lateral-mochila':{noHF:true,nombre:'Caminata lateral en media sentadilla con mochila',grupo:'Pierna',equip:'casa',show:['mochila'],musc:{gluteoMed:1,gluteo:.5,cuadriceps:.4},
+    body:{stand:true},bodyAt:p=>{const b=hingeAt(.5,{az:0,sz:.05,k0:55,k1:55,r0:16,r1:16});b.hips.x+=.11*p;return b},
+    leg:(sd,p)=>{if(sd<0)return{ankle:V(-.15,0,0),pole:V(-.35,.1,1),fwd:V(-.2,0,1)};return{ankle:V(.15+.24*p,footY()+.07*Math.sin(p*Math.PI),0),floor:'abs',pole:V(.35,.1,1),fwd:V(.2,0,1),up:V(0,1,0)}},
+    arm:STRAP_ARM,clear:.01,hand:strapHand,after:()=>mochEspalda(),cam:{t:V(0,.85,0),yaw:.25,pitch:.1,dist:4}},
+  // PANTORRILLA · a una pierna en el escalón con la mochila puesta; el otro pie enganchado atrás del tobillo
+  'pantorrilla-escalon-mochila':{noHF:true,nombre:'Pantorrilla a una pierna en escalón con mochila',grupo:'Pierna',equip:'casa',show:['escalon','mochila'],musc:{gemelos:1,soleo:.6},
+    body:{stand:true},bodyAt:p=>{const a=CASA.ft1(p).ankle,r=ankleRest('Right');const h=C.rest.Hips.p.clone().add(a.clone().sub(r));h.x=a.x+.08;return{rx:0,hips:h}},
+    leg:(sd,p)=>{if(sd<0){const f=CASA.ft1(p);return{ankle:f.ankle,floor:'abs',fwd:f.fwd,up:f.up,pole:V(0,0,1)}}
+      const a=CASA.ft1(p).ankle,ff=footRot(-35);return{ankle:a.clone().add(V(.07,.14,-.14)),floor:'abs',pole:V(.1,0,1),fwd:ff.fwd,up:ff.up}},
+    arm:STRAP_ARM,clear:.01,hand:strapHand,after:()=>{flatToes();mochEspalda()},cam:{t:V(0,.8,0),yaw:1.35,pitch:.12,dist:3.8}},
+});
+CASA.ft1=p=>footOnBall('Right',V(-.07,ESC.h+ballRest('Right').y+.01,.17),0,calfA(p,-18,24));
+/* ---------- lagartijas con los pies en el sillón (declinadas) ---------- */
+const PDEC={bot:.25,ay:()=>.475+PLK.ay};
+function pushRxH(h,ay){let lo=40,hi=140;const v=ankleRestMid().sub(Smid());for(let i=0;i<28;i++){const m=(lo+hi)/2,y=h+v.clone().applyQuaternion(qX(m)).y;(y>ay)?hi=m:lo=m}return(lo+hi)/2}
+Object.assign(EX,{
+  'lagartijas-pies-sillon':{nombre:'Lagartijas con los pies arriba en el sillón',grupo:'Pecho',equip:'core',show:['mat','sillon'],musc:{pecSup:1,pec:.8,deltAnt:.6,triceps:.5},
+    body:{stand:true},bodyAt:p=>{const top=C.L.arm+C.L.fore*.97+.02,h=PDEC.bot+(top-PDEC.bot)*p,rx=pushRxH(h,PDEC.ay());PDEC.rx0=pushRxH(top,PDEC.ay());return{rx,hips:hipsFor(V(0,h,0),qX(rx))}},
+    leg:sd=>{const q0=qX(PDEC.rx0),A=C.rest[sd>0?'LeftFoot':'RightFoot'].p,top=C.L.arm+C.L.fore*.97+.02,Aw=V(0,top,0).add(A.clone().add(V(0,0,.02)).sub(Smid()).applyQuaternion(q0));
+      return{ankle:Aw,floor:'abs',pole:V(0,0,1).applyQuaternion(G.quaternion),fwd:V(0,-1,.9),up:V(0,1,0).applyQuaternion(q0)}},
+    place:()=>{mat.position.set(0,.0075,-.3);const top=C.L.arm+C.L.fore*.97+.02,rx=pushRxH(top,PDEC.ay()),a=V(0,top,0).add(ankleRestMid().sub(Smid()).applyQuaternion(qX(rx)));
+      EQ.sillon.rotation.set(0,0,0);EQ.sillon.position.set(0,0,a.z+.16)},
+    arm:FLATARM(sd=>V(sd*.55,.25,-1)),clear:.02,
+    hand:(s,sd)=>{const S=C.rest[s+'Arm'].p;return flatHand(s,sd,toLocalP(V(sd*(Math.abs(S.x)+.12),CASA.mat+.04,.03)),V(sd*.12,0,1),V(sd*.55,.25,-1))},
+    cam:{t:V(0,.35,-.5),yaw:1.2,pitch:.18,dist:3.7}},
+});
+/* APERTURAS deslizando las manos sobre toallas, apoyado en las rodillas: los brazos casi estirados se abren y el pecho baja */
+const APT={x0:.04,x1:.36};
+function kneePivotRx(h,ky){const K=C.rest.RightLeg.p.clone().setX(0).add(V(0,0,.05)),v=K.sub(Smid());let lo=20,hi=95;for(let i=0;i<26;i++){const m=(lo+hi)/2,y=h+v.clone().applyQuaternion(qX(m)).y;(y>ky)?hi=m:lo=m}return(lo+hi)/2}
+const aptH=p=>{const R=reachR(.955)+.0,dx=APT.x1+(APT.x0-APT.x1)*p;return CASA.mat+.04+Math.sqrt(Math.max(.01,R*R-dx*dx))};
+Object.assign(EX,{
+  'aperturas-toallas':{noHF:true,nombre:'Aperturas deslizando las manos sobre toallas (en rodillas)',grupo:'Pecho',equip:'casa',show:['mat','toalla','toalla2'],musc:{pec:1,deltAnt:.5},
+    body:{stand:true},bodyAt:p=>{const h=aptH(p),rx=kneePivotRx(h,CASA.mat+.055);return{rx,hips:hipsFor(V(0,h,0),qX(rx))}},
+    leg:sd=>{const K=G.localToWorld(C.rest[sd<0?'RightLeg':'LeftLeg'].p.clone());return{ankle:V(sd*.12,CASA.mat+.05,K.z-C.L.shin*.97),floor:'abs',pole:V(0,-1,.1),fwd:V(0,-.2,-1),up:V(0,-1,.2)}},
+    place:()=>{mat.position.set(0,.0075,-.3)},
+    arm:FLATARM(sd=>V(sd,.6,-.4)),clear:.02,
+    hand:(s,sd,p)=>{const dx=APT.x1+(APT.x0-APT.x1)*p,Sx=Math.abs(C.rest[s+'Arm'].p.x);return flatHand(s,sd,toLocalP(V(sd*(Sx+dx),CASA.mat+.04+.036,.03)),V(sd*.2,0,1),V(sd,.6,-.4))},
+    after:()=>{const r=wpos('RightHand'),l=wpos('LeftHand');EQ.toalla.position.set(r.x-.08,CASA.mat,r.z+.05);EQ.toalla2.position.set(l.x+.08,CASA.mat,l.z+.05);EQ.toalla.rotation.set(0,Math.PI/2,0);EQ.toalla2.rotation.set(0,Math.PI/2,0)},
+    cam:{t:V(0,.35,-.2),yaw:.45,pitch:.3,dist:3.3}},
+});
+/* FONDOS en una silla: manos en la orilla del asiento detrás de la cadera, rodillas dobladas, los codos van hacia atrás */
+const FDS={ze:-.17,seat:.43};
+const fdsS=p=>{const top=FDS.seat+.035+reachR(.965)*.985,bot=top-.24;return V(0,bot+(top-bot)*p,FDS.ze+.16)};
+Object.assign(EX,{
+  'fondos-silla':{noHF:true,nombre:'Fondos de tríceps en una silla',grupo:'Pecho',equip:'casa',show:['silla'],musc:{triceps:1,pec:.5,deltAnt:.5},
+    body:{stand:true},bodyAt:p=>{const rx=3,q=qX(rx);return{rx,hips:hipsFor(fdsS(p),q)}},
+    leg:sd=>({ankle:V(sd*.15,0,FDS.ze+.16+.62),pole:V(sd*.15,.2,1),fwd:V(sd*.1,0,1)}),
+    place:()=>{EQ.silla.rotation.set(0,0,0);EQ.silla.position.set(0,0,FDS.ze-.215)},
+    arm:FLATARM(sd=>V(sd*.25,0,-1)),clear:.0,
+    hand:(s,sd)=>flatHand(s,sd,toLocalP(V(sd*.2,FDS.seat+.055,FDS.ze+.005)),V(sd*.1,-.15,1),V(sd*.25,0,-1)),
+    cam:{t:V(0,.7,-.1),yaw:1.1,pitch:.12,dist:3.6}},
+});
+/* EMPUJE VERTICAL · lagartija pike: cadera arriba (V invertida), la cabeza baja entre las manos */
+const PIK={rx:p=>118+20*(1-p)};
+const pikS=p=>{const top=CASA.mat+.04+reachR(.93),bot=.34;return V(0,bot+(top-bot)*p,-.04+.07*(1-p))};
+Object.assign(EX,{
+  'lagartija-pike':{nombre:'Lagartija pike (cadera arriba)',grupo:'Hombro',equip:'core',show:['mat'],musc:{deltAnt:1,deltLat:.5,triceps:.6},
+    body:{stand:true},bodyAt:p=>{const rx=PIK.rx(p);return{rx,hips:hipsFor(pikS(p),qX(rx))}},
+    leg:sd=>{const q=qX(PIK.rx(1)),J=pikS(1).add(C.rest.RightUpLeg.p.clone().setX(0).sub(Smid()).applyQuaternion(q)),ay=PLK.ay,dy=J.y-ay,L=LEGL()*.985;
+      return{ankle:V(sd*.12,ay,J.z-Math.sqrt(Math.max(.01,L*L-dy*dy))),floor:'abs',pole:V(0,1,0),fwd:V(0,-1,.35),up:V(0,.35,1)}},
+    place:()=>{mat.position.set(0,.0075,-.4)},
+    arm:FLATARM(sd=>V(sd*.7,.2,-1)),clear:.02,
+    hand:(s,sd)=>{const Sx=Math.abs(C.rest[s+'Arm'].p.x);return flatHand(s,sd,toLocalP(V(sd*(Sx+.09),CASA.mat+.04,.08)),V(sd*.15,0,1),V(sd*.7,.2,-1))},
+    headPitch:-15,cam:{t:V(0,.5,-.3),yaw:1.45,pitch:.15,dist:3.6}},
+});
+/* HOMBRO POSTERIOR · elevación en T boca abajo (pulgares arriba) */
+Object.assign(EX,{
+  'elevacion-t-boca-abajo':{nombre:'Elevación en T boca abajo',grupo:'Hombro',equip:'core',show:['mat'],musc:{deltPost:1,espalda:.8},
+    body:{stand:true},bodyAt:()=>{const b=proneAt(4);b.hips.y+=.06;return b},place:casaMat(-.1),
+    leg:sd=>{const J=jointW(sd<0?'Right':'Left');return{ankle:V(sd*.11,CASA.mat+.075,J.z-LEGL()*.98),floor:'abs',pole:V(0,-1,0),fwd:V(0,-.3,-1),up:V(0,-1,.3)}},
+    scap:(sd,p)=>V(-.012*p,.004*p,-.02*p),
+    arm:{pole:sd=>toLocalD(V(0,1,0)),ext:0,curl:[30,45,30],axis:sd=>toLocalD(V(0,1,0)),palm:sd=>toLocalD(V(0,0,1))},clear:.02,
+    hand:(s,sd,p)=>{const Sw=wpos(s+'Arm'),R=reachR(.93),e0=Math.asin(Math.max(-.9,(CASA.mat+.11-Sw.y)/R)),e=e0+(22*D2R-e0)*p;return toLocalP(Sw.clone().add(V(sd*R*Math.cos(e),R*Math.sin(e),.04)))},
+    headPitch:-10,cam:{t:V(0,.3,-.1),yaw:.3,pitch:.35,dist:3.2}},
+  // JALÓN VERTICAL · jalón boca abajo con una toalla tensa: de los brazos estirados al frente a los codos pegados a los costados
+  'jalon-toalla-boca-abajo':{nombre:'Jalón boca abajo con toalla',grupo:'Espalda',equip:'casa',show:['mat'],musc:{dorsal:1,espalda:.6,biceps:.3},noHF:true,
+    body:{stand:true},bodyAt:()=>{const b=proneAt(12);b.hips.y+=.06;return b},place:casaMat(-.1),
+    leg:sd=>{const J=jointW(sd<0?'Right':'Left');return{ankle:V(sd*.11,CASA.mat+.075,J.z-LEGL()*.98),floor:'abs',pole:V(0,-1,0),fwd:V(0,-.3,-1),up:V(0,-1,.3)}},
+    scap:(sd,p)=>V(-.01*p,-.01*p,-.02*p),
+    arm:{pole:sd=>CASA.v['jt'+sd],ext:0,curl:[50,70,50],axis:sd=>toLocalD(V(1,0,0)),palm:sd=>toLocalD(V(0,-1,0))},clear:.02,
+    hand:(s,sd,p)=>{const Sw=wpos(s+'Arm'),R=reachR(.93),a=V(sd*.06,.17,R),b=V(sd*.15,.12,.2),t=a.lerp(b,p);CASA.v['jt'+sd]=toLocalD(V(sd*(.3+.5*p),-.6*p,-.2-p));return toLocalP(Sw.clone().add(t))},
+    after:(p,gw)=>{if(!EQ.toallaT){EQ.toallaT=mk(CY(.022,1,12),new THREE.MeshStandardMaterial({color:0x2a4560,roughness:.95}),scene)}EQ.toallaT.visible=true;const a=gw('Right'),b=gw('Left'),d=b.clone().sub(a).normalize();between(EQ.toallaT,a.clone().addScaledVector(d,-.12),b.clone().addScaledVector(d,.12))},
+    headPitch:-6,cam:{t:V(0,.3,0),yaw:.55,pitch:.3,dist:3.3}},
+});
+/* REMO INVERTIDO bajo una mesa firme: talones en el piso, cuerpo recto, manos en la orilla de la mesa; el pecho sube a la orilla */
+const RIV={ze:0,top:.7325,ay:.08};
+const rivS=p=>{const bot=RIV.top-reachR(.93)-.03,top=RIV.top-.28;return V(0,bot+(top-bot)*p,RIV.ze+.05)};
+const rivQ=p=>{const S=rivS(p),Ls=ankleRestMid().distanceTo(Smid()),a=Math.asin(Math.max(-1,Math.min(1,(S.y-RIV.ay)/Ls)))/D2R;return{rx:-90+a,q:qX(-90+a)}};
+Object.assign(EX,{
+  'remo-invertido-mesa':{nombre:'Remo invertido bajo una mesa',grupo:'Espalda',equip:'casa',show:['mesa'],musc:{espalda:1,dorsal:.8,deltPost:.5,biceps:.5},noHF:true,
+    body:{stand:true},bodyAt:p=>{const r=rivQ(p);return{rx:r.rx,hips:hipsFor(rivS(p),r.q)}},
+    leg:sd=>{const q=G.quaternion,A=C.rest[sd>0?'LeftFoot':'RightFoot'].p;return{ankle:G.localToWorld(A.clone()),floor:'abs',pole:V(0,1,0).applyQuaternion(qX(0)),fwd:V(0,0,1).applyQuaternion(q),up:V(0,1,0).applyQuaternion(q)}},
+    place:()=>{EQ.mesa.rotation.set(0,0,0);EQ.mesa.position.set(0,0,RIV.ze-.35)},
+    arm:FLATARM(sd=>V(sd*.6,-.3,.4),[30,42,26]),clear:.0,
+    hand:(s,sd)=>{const Sx=Math.abs(C.rest[s+'Arm'].p.x);return flatHand(s,sd,toLocalP(V(sd*(Sx+.1),RIV.top-.062,RIV.ze+.032)),V(0,1,-.12),V(sd*.6,-.3,.4))},
+    cam:{t:V(0,.4,.2),yaw:1.45,pitch:.12,dist:3.6}},
+});
+/* EXTENSIÓN DE TRÍCEPS en la orilla de la mesa: cuerpo inclinado en puntas, manos en la orilla; los codos se doblan apuntando al piso y la cabeza baja bajo la orilla */
+const XTM={ze:.0,hy:.75+.06,b:30,ay:null};
+function xtmS(p){const Ls=ankleRestMid().distanceTo(Smid())+.02,Sx=Math.abs(C.rest.RightArm.p.x),dx=Sx-.13,L1=C.L.arm,L2=C.L.fore*.97,dd=e=>Math.sqrt(L1*L1+L2*L2+2*L1*L2*Math.cos(e*D2R)),
+  d2=e=>Math.sqrt(Math.max(.01,dd(e)*dd(e)-dx*dx)),H=V(0,XTM.hy,XTM.ze-.03),ay=PLK.ay,b=XTM.b*D2R;
+  const Sy0=ay+Ls*Math.sin(b),St=V(0,Sy0,H.z-Math.sqrt(Math.max(.01,d2(12)**2-(H.y-Sy0)**2))),A=St.clone().add(V(0,-Ls*Math.sin(b),-Ls*Math.cos(b)));
+  const r=d2(12+95*(1-p)),D=H.distanceTo(A),aa=(Ls*Ls-r*r+D*D)/(2*D),hh=Math.sqrt(Math.max(0,Ls*Ls-aa*aa)),u=H.clone().sub(A).normalize(),n=V(0,u.z,-u.y);if(n.y<0)n.negate();
+  const S=A.clone().addScaledVector(u,aa).addScaledVector(n,hh);const dir=S.clone().sub(A).normalize(),rx=90-Math.atan2(dir.y,dir.z)/D2R;return{S,A,rx}}
+Object.assign(EX,{
+  'extension-triceps-mesa':{noHF:true,nombre:'Extensión de tríceps con peso corporal en la orilla de la mesa',grupo:'Brazo',equip:'casa',show:['mesa'],musc:{triceps:1},
+    body:{stand:true},bodyAt:p=>{const r=xtmS(p),rx=alignRx(ankleRestMid().sub(Smid()),r.A.clone().sub(r.S));return{rx,hips:hipsFor(r.S,qX(rx))}},
+    leg:sd=>{const r=xtmS(1),A=C.rest[sd>0?'LeftFoot':'RightFoot'].p;return{ankle:V(A.x,r.A.y,r.A.z),floor:'abs',pole:V(0,0,1).applyQuaternion(G.quaternion),fwd:V(0,-1,.55),up:V(0,1,0).applyQuaternion(G.quaternion)}},
+    place:()=>{EQ.mesa.rotation.set(0,0,0);EQ.mesa.position.set(0,0,XTM.ze+.35)},
+    arm:FLATARM(sd=>V(sd*.15,-1,.25)),clear:.0,
+    hand:(s,sd)=>flatHand(s,sd,toLocalP(V(sd*.13,XTM.hy,XTM.ze-.01)),V(0,0,1),V(sd*.15,-1,.25)),
+    cam:{t:V(0,.65,-.3),yaw:1.4,pitch:.12,dist:3.8}},
+});
+/* CORE FLEXIÓN · crunch inverso: rodillas a 90°, la cadera se despega del tapete y las rodillas van al pecho */
+const CRI={f:p=>88+26*p,c:p=>2+11*p};
+function criLeg(sd,p){const q=G.quaternion,dd=V(0,-1,0).applyQuaternion(q),fr=V(0,0,1).applyQuaternion(q),f=CRI.f(p)*D2R,th=dd.clone().multiplyScalar(Math.cos(f)).addScaledVector(fr,Math.sin(f)),
+  n0=dd.clone().multiplyScalar(Math.sin(f)).addScaledVector(fr,-Math.cos(f)),kf=(90+22*p)*D2R,n=th.clone().multiplyScalar(Math.cos(kf)).addScaledVector(n0,Math.sin(kf)),J=jointW(sd<0?'Right':'Left'),K=J.clone().addScaledVector(th,C.L.thigh),A=K.clone().addScaledVector(n,C.L.shin*.98);
+  return{ankle:A,floor:'abs',pole:th,fwd:th.clone().multiplyScalar(.75).addScaledVector(n,.66).normalize(),up:th.clone().multiplyScalar(-.66).addScaledVector(n,.75).normalize()}}
+Object.assign(EX,{
+  'crunch-inverso':{nombre:'Crunch inverso',grupo:'Core',equip:'core',show:['mat'],musc:{abdomen:1,oblicuos:.4},
+    body:{stand:true},bodyAt:p=>{const rx=-90-CRI.c(p),q=qX(rx);return{rx,hips:bodyBy(V(0,C.rest.RightArm.p.y-.1,C.met.backZ),V(0,CASA.mat+.004,-.05),q)}},place:casaMat(-.1),
+    leg:criLeg,arm:FLATARM(sd=>V(sd*.3,1,-.2)),clear:.01,headPitch:-20,
+    hand:(s,sd)=>{const Sw=wpos(s+'Arm');return flatHand(s,sd,toLocalP(V(sd*(Math.abs(Sw.x)+.06),CASA.mat+.035,Sw.z+reachR(.86))),V(sd*.1,0,1),V(sd*.3,1,-.2))},
+    cam:{t:V(0,.35,0),yaw:1.4,pitch:.25,dist:3.2}},
+});
+// la toalla del jalón solo se ve en su ejercicio
+{const pe=placeEquipStatic;placeEquipStatic=function(){pe();if(EQ.toallaT)EQ.toallaT.visible=exId==='jalon-toalla-boca-abajo';tirOff();MLAZ.forEach(t=>t.visible=false)}}
+// músculos de los ejercicios de casa con peso corporal y mochila (principales, secundarios y estabilizadores)
+Object.assign(MUSC_EJ,{
+  'plancha-mochila':{p:['abdomen'],s:['oblicuos'],e:['Glúteo mayor','Cuádriceps','Serrato anterior','Deltoides anterior']},
+  'lagartijas-mochila':{p:['pec'],s:['deltAnt','triceps'],e:['Core','Serrato anterior','Glúteos']},
+  'sentadilla-mochila':{p:['cuadriceps'],s:['gluteo','aductores'],e:['Core','Erectores espinales','Bíceps y antebrazos (sostener la mochila)']},
+  'elevacion-lateral-garrafones':{p:['deltLat'],s:['deltAnt'],e:['Trapecio superior','Flexores del antebrazo','Core']},
+  'curl-mochila':{p:['biceps'],s:['braquial','braquiorradial'],e:['Flexores del antebrazo','Core']},
+  'elevacion-frontal-mochila':{p:['deltAnt'],s:['pec'],e:['Core','Trapecio superior','Erectores espinales']},
+  'peso-muerto-una-pierna-mochila':{p:['isquios','gluteo'],s:['gluteoMed'],e:['Erectores espinales','Core (no girar la cadera)','Tobillo y pie de apoyo']},
+  'bulgara-sillon-mochila':{p:['cuadriceps','gluteo'],s:['aductores'],e:['Glúteo medio (rodilla alineada)','Core','Pantorrilla de apoyo']},
+  'extension-rodilla-mesa-mochila':{p:['cuadriceps'],s:[],e:['Flexores de cadera','Core (sentado derecho)']},
+  'curl-femoral-toalla':{p:['isquios'],s:['gluteo','gemelos'],e:['Core','Erectores espinales']},
+  'hip-thrust-sillon-mochila':{p:['gluteo'],s:['isquios','aductores'],e:['Cuádriceps (rodilla fija)','Core','Erectores espinales']},
+  'caminata-lateral-mochila':{p:['gluteoMed'],s:['gluteo','cuadriceps'],e:['Tensor de la fascia lata','Core','Aductores (control)']},
+  'pantorrilla-escalon-mochila':{p:['gemelos'],s:['soleo'],e:['Tibial (control)','Glúteo medio (equilibrio)','Core']},
+  'lagartijas-pies-sillon':{p:['pecSup'],s:['pec','deltAnt','triceps'],e:['Core','Serrato anterior']},
+  'aperturas-toallas':{p:['pec'],s:['deltAnt'],e:['Core','Bíceps (codo fijo)','Serrato anterior']},
+  'fondos-silla':{p:['triceps'],s:['pec','deltAnt'],e:['Core','Trapecio inferior (hombros abajo)']},
+  'lagartija-pike':{p:['deltAnt'],s:['deltLat','triceps'],e:['Trapecio superior','Serrato anterior','Core']},
+  'elevacion-t-boca-abajo':{p:['deltPost'],s:['espalda'],e:['Erectores espinales','Manguito rotador']},
+  'jalon-toalla-boca-abajo':{p:['dorsal'],s:['espalda','biceps'],e:['Erectores espinales','Deltoides posterior','Manguito rotador']},
+  'remo-invertido-mesa':{p:['espalda','dorsal'],s:['deltPost','biceps'],e:['Glúteos (cuerpo recto)','Core','Flexores del antebrazo']},
+  'extension-triceps-mesa':{p:['triceps'],s:[],e:['Core (cuerpo recto)','Dorsal ancho (hombro fijo)','Serrato anterior']},
+  'crunch-inverso':{p:['abdomen'],s:['oblicuos'],e:['Flexores de cadera']},
+});
+/*CASA2-FIN*/
 function pose(p){
   if(ex.soloEquipo){if(ex.anim)ex.anim(p);return}
   hfRestore();
