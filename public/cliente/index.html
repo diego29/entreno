@@ -359,6 +359,7 @@ h1{font-size:34px;font-weight:800}h2{font-size:24px;font-weight:700}h3{font-size
 .why{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;line-height:1.35;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 11px}
 .why svg{width:16px;height:16px;flex:none;margin-top:1px} .whys{width:100%;text-align:left;font:inherit;font-size:13.5px;cursor:pointer;min-height:44px;align-items:center} .whys .whyd{display:none} .whys.open .whyd{display:block;margin-top:4px;color:var(--muted);font-weight:400}
 .why.peso{color:var(--ink);border-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,var(--surface))}.why.peso svg{color:var(--ok)}
+.warmbar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface);border:1.5px dashed var(--line);border-radius:12px;padding:9px 12px;font-size:14px}.warmbar b{font-weight:700}.warmbar small{display:block;color:var(--muted);font-size:12px}
 .dlbar{background:color-mix(in srgb,var(--warn) 16%,var(--surface));border:1.5px solid var(--warn);border-radius:12px;padding:9px 12px;font-size:14px;font-weight:600}
 .nextbox{display:flex;flex-direction:column;gap:8px}.nx{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.35}
 .nx i{width:26px;height:26px;border-radius:50%;flex:none;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:14px;background:var(--surface2);color:var(--muted)}
@@ -1151,6 +1152,21 @@ const roundDl=w=>Math.max(0,Math.round(w*0.8/5)*5);
 const baseW=e=>num(String(e.weight??"").match(/\d+(?:[.,]\d+)?/)?.[0]||0);
 const LOWREPS=6,DROP=.8;
 function roundStep(w,e){const st=progInc(e)||5;return Math.max(st,Math.round(w/st)*st)}
+/* v165: series de aproximación. Antes de la primera serie del primer básico de cada zona (pierna, empuje, jalón) de la sesión:
+   10 reps con ~50% y 5 reps con ~75% del peso de trabajo, al paso de la máquina. No cuentan como series ni para la progresión.
+   No salen con ligas, peso corporal, intervalos ni pesos ligeros (menos de 25 lb). */
+const WARMP={sentadilla:"pierna",bisagra:"pierna",zancada:"pierna",ext_cadera:"pierna",empuje_h:"empuje",empuje_v:"empuje",empuje_inc:"empuje",fondos:"empuje",jalon_v:"jalon",remo:"jalon"};
+function warmReg(e){if(!e||e.band||num(e.tWork)>0)return"";const p=e.pattern||"";if(p)return WARMP[p]||"";const n=e.name||"";
+  if(/lateral|curl|extensi[oó]n|apertura|fly|cruce|franc[eé]s|pantorrilla|abducci|aducci|crunch|plancha/i.test(n))return"";
+  return /sentadilla|prensa|peso muerto|hip thrust|zancada|b[uú]lgara/i.test(n)?"pierna":/jal[oó]n|remo|dominada/i.test(n)?"jalon":/press|fondos/i.test(n)?"empuje":""}
+function warmSets(ei,w){const e=P.ex[ei],r=warmReg(e),W=num(w);if(!r||W<25||(P.warm||{})[ei]||P.res[ei].some(Boolean))return null;
+  for(let i=0;i<ei;i++)if(!P.skip?.[i]&&warmReg(P.ex[i])===r)return null;
+  const lo=e.load&&!NO_BAR(e.load)&&e.load!=="plates1"?num(P.bars?.[ei]??e.bar??45):0,st=progInc(e)||5;
+  const a=Math.max(lo,roundStep(W*.5,e)),b=Math.max(lo,roundStep(W*.75,e));
+  const out=[[10,a],[5,b]].filter(([,x])=>x>0&&x<W);if(out.length===2&&out[0][1]===out[1][1])out.shift();
+  return out.length?out:null}
+function warmHTML(ei,w){const ws=warmSets(ei,w);if(!ws)return"";const e=P.ex[ei],u=uOf(e)+(e.equip==="db"?" c/u":"");
+  return `<div class="warmbar"><span><b>Aproximación</b> ${ws.map(([r,x])=>`${r} × ${fmtN(x)} ${u}`).join(" · ")}<small>Antes de tu primera serie, con 1 min entre ellas</small></span><button class="btn ghost" id="warm-ok">Listo</button></div>`}
 const dropW=(w,e)=>e.band?Math.max(1,w-1):w>0?Math.min(w-(progInc(e)||5),roundStep(w*DROP,e)):0;     // 20% menos, al paso de la máquina (y al menos un paso)
 const topR=cap=>({lo:Math.max(1,cap-2),hi:cap});
 function bandOf(rp,cap){let hi=Math.max(8,rp+(rp%2));hi=Math.min(hi,cap);return{lo:Math.max(LOWREPS,hi-2),hi}}   // 6-7 → 6-8 · 8 → 6-8 · 9 → 8-10
@@ -1487,6 +1503,7 @@ function drawUI0(){
     <div class="sdots">${Array.from({length:e.sets},(_,i)=>{const r=P.res[s.ei][i];const k=P.plan.findIndex(x=>x.ei===s.ei&&x.si===i);return r&&i!==s.si&&k>=0?`<button class="sdv" data-jump="${k}" style="--fc:${FEEL[r.feel]?.c||"#fff"}" aria-label="Corregir serie ${i+1}">${esc(r.reps)}×${fmtN(r.w)}</button>`:`<i class="${r?"done":i===s.si?"cur":""}"></i>`}).join("")}</div>${P.res[s.ei].some((r,i)=>r&&i!==s.si)?`<div class="sdhint">Toca una serie hecha para corregirla</div>`:""}</div>
     ${e.img?`<div class="pmedia">${animOf(e.img)?animFrame(animOf(e.img),e.name,false,discOf(e,s.ei),e.band?ligaN(e,w):""):`<img src="${esc(e.img)}" alt="${esc(e.name)}">`}</div>`:""}
     ${P.dl?`<div class="dlbar">↻ Semana de recuperación: 20% menos peso. Que todo se sienta Fácil.</div>`:""}
+    ${!own&&s.si===0?warmHTML(s.ei,num(w)||pw||e.weight):""}
     ${whyChip(cp.kind,whyT,lastTxt?lastTxt+(act?(act.startsWith("→")?" ":". ")+act:""):"")}
     ${e.notes?`<div class="card" style="padding:10px 12px;font-size:14px"><b>${esc(ME.trainer)}:</b> ${esc(e.notes)}</div>`:""}
     <div class="big-in"><div class="stepper"><label for="in-r">Reps hechas</label><input id="in-r" inputmode="numeric" value="${esc(reps)}"><div class="pm"><button data-st="r" data-d="-1" aria-label="Menos">−</button><button data-st="r" data-d="1" aria-label="Más">+</button></div></div>
@@ -1825,6 +1842,7 @@ $("#player").addEventListener("click",e=>{
   if(t.dataset.bar!=null){P.bars[stepNow().ei]=+t.dataset.bar;return redrawKeep()}
   if(t.id==="p-prev"){let k=P.i-1;while(k>=0&&P.skip?.[P.plan[k].ei])k--;if(k<0)return;P.i=k;P.draft=null;const s=stepNow();const own=P.res[s.ei][s.si];if(own?.plates){P.plates[s.ei]=[...own.plates];P.bars[s.ei]=own.bar??P.bars[s.ei]}P.phase="set";return draw()}
   if(t.dataset.jump!=null){if(bursting)return;const k=+t.dataset.jump,s=P.plan[k];if(!s)return;if(P.skip?.[s.ei])delete P.skip[s.ei];P.i=k;P.draft=null;const own=P.res[s.ei][s.si];if(own?.plates){P.plates[s.ei]=[...own.plates];P.bars[s.ei]=own.bar??P.bars[s.ei]}P.phase="set";$("#player").scrollTop=0;return draw()}
+  if(t.id==="warm-ok"){(P.warm??={})[stepNow().ei]=true;return redrawKeep()}
   if(t.id==="p-cur"){const k=frontierK();P.draft=null;if(k<0)setsOver();else{P.i=k;P.phase="set"}return draw()}
   if(t.id==="p-sskip"){const s=stepNow();(P.sskip??={})[skey(s)]=true;P.res[s.ei][s.si]=null;toast(`Serie ${s.si+1} saltada`);return advance({noRest:true})}
   if(t.id==="p-notes"){NOTES_OPEN=!NOTES_OPEN;const ae=document.activeElement;drawUI();return}
