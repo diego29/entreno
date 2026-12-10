@@ -363,6 +363,15 @@ h1{font-size:34px;font-weight:800}h2{font-size:24px;font-weight:700}h3{font-size
 .mobl{display:flex;flex-direction:column;gap:8px}.mobl button{display:flex;align-items:center;gap:12px;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 12px;color:inherit;font:inherit}
 .mobl .ck{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);flex:none;display:grid;place-items:center;font-size:13px;font-weight:800}
 .mobl button.on .ck{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}.mobl button.on b{opacity:.55}
+.mobl button.cur{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.mobv{position:relative;height:min(40vh,360px);min-height:240px;border-radius:16px;overflow:hidden;background:#15181E;flex:none}
+.mobv iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.mobhud{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;gap:10px;padding:10px 12px;pointer-events:none;color:#ECEEF2;background:linear-gradient(#15181Ee0,#15181E00)}
+.mobhud b{display:block;font-size:17px;font-weight:800;line-height:1.15}.mobhud span{display:block;font-size:12.5px;font-weight:700;color:#7FE3A6;margin-top:2px}
+.mobhud em{font-style:normal;font-size:34px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.mobcue{position:absolute;left:8px;right:8px;bottom:8px;background:#15181Ed9;color:#ECEEF2;border-radius:10px;padding:8px 10px;font-size:13.5px;line-height:1.35;pointer-events:none}
+.mobbar{height:6px;border-radius:6px;background:var(--line);overflow:hidden;flex:none}.mobbar b{display:block;height:100%;width:0;background:#34C473}
+.mobwhy{font-weight:600;color:var(--ink,inherit)}
 .mobl b{display:block;font-weight:700}.mobl small{display:block;color:var(--muted);font-size:12.5px;line-height:1.3}.mobl em{font-style:normal;color:var(--accent);font-weight:700;white-space:nowrap;margin-left:auto}
 .dlbar{background:color-mix(in srgb,var(--warn) 16%,var(--surface));border:1.5px solid var(--warn);border-radius:12px;padding:9px 12px;font-size:14px;font-weight:600}
 .nextbox{display:flex;flex-direction:column;gap:8px}.nx{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.35}
@@ -1169,34 +1178,70 @@ function warmSets(ei,w){const e=P.ex[ei],r=warmReg(e),W=num(w);if(!r||W<25||(P.w
   const a=Math.max(lo,roundStep(W*.5,e)),b=Math.max(lo,roundStep(W*.75,e));
   const out=[[10,a],[5,b]].filter(([,x])=>x>0&&x<W);if(out.length===2&&out[0][1]===out[1][1])out.shift();
   return out.length?out:null}
-/* v166: calentamiento con movilidad. Entre la energía y la primera serie: 5 o 6 movimientos (unos 5 min) elegidos por las zonas
-   que se entrenan hoy. Se pueden palomear o saltar. No cuenta como serie ni se guarda en la sesión. */
-const MOB={
-  gato:["Gato-vaca","En cuatro puntos, arquea y redondea la espalda despacio","8"],
-  brazos:["Círculos de brazos","Brazos estirados, círculos chicos a grandes, adelante y atrás","10 por lado"],
-  cadera:["Círculos de cadera","De pie, manos en la cintura, círculos amplios con la cadera","8 por lado"],
-  balanceo:["Balanceo de pierna","Agárrate de algo y balancea la pierna adelante y atrás, sin forzar","10 por pierna"],
-  tobillo:["Rodilla a la pared","Pie a un palmo de la pared, lleva la rodilla a tocarla sin despegar el talón","8 por lado"],
-  sentprof:["Sentadilla profunda con pausa","Sin peso, baja lo más que puedas con la espalda recta y aguanta 2 segundos","6"],
-  puente:["Puente de glúteo","Acostado boca arriba, sube la cadera apretando glúteos y baja lento","10"],
-  toracica:["Rotación de espalda en cuatro puntos","Mano en la nuca, gira el codo hacia el techo siguiendo con la mirada","6 por lado"],
-  escap:["Lagartija escapular","En plancha con brazos estirados, junta y separa los omóplatos sin doblar codos","10"],
-  angeles:["Ángeles en la pared","Espalda y brazos pegados a la pared, sube y baja los brazos despacio","10"],
-  munecas:["Círculos de muñecas","Entrelaza los dedos y gira las muñecas en ambos sentidos","10 por lado"]};
+/* v169: calentamiento de movilidad por día, sin peso y animado en 3D con la articulación que se calienta en verde.
+   Parte alta 1:30 (cierra con frontales alternadas en casa o laterales en gym), parte baja 2:50 (cierra con sentadilla
+   sin peso) y, si el día tiene de las dos, uno mixto de 2:30. Va después de la energía y antes de las series de aproximación.
+   Obligatorio con 40 años o más o con molestia en una zona del día (cuestionario o "Me molesta" de las últimas 4 semanas);
+   si no, es opcional: con las series de aproximación basta. No cuenta como serie ni se guarda en la sesión. */
+const MOV={
+  cuello:["mov-cuello","Rotación de cuello","Cuello","Voltea despacio a un lado y al otro, sin forzar ni hacer círculos completos."],
+  hombros:["mov-hombros","Círculos de hombros","Hombros","Sube los hombros, llévalos atrás y bájalos, con los brazos sueltos."],
+  brazos:["mov-brazos","Círculos de brazos","Hombros","Brazos en cruz y casi rectos: la mitad hacia adelante y la mitad hacia atrás."],
+  munecas:["mov-munecas","Círculos de muñecas","Muñecas","Codos pegados y puño suelto: la mitad hacia cada lado."],
+  tronco:["mov-tronco","Rotación de tronco","Columna","Manos en la cintura; gira el pecho y deja la cadera mirando al frente."],
+  frontales:["mov-frontales","Frontales alternadas sin peso","Hombros","Brazo casi recto y pulgar arriba; sube hasta arriba, baja despacio y cambia de brazo."],
+  laterales:["mov-laterales","Laterales sin peso","Hombros","Codos apenas doblados; sube hasta la altura del hombro sin encogerlos."],
+  latmc:["mov-laterales-mancuernas","Laterales con mancuernas","Hombros","Codos apenas doblados; sube hasta la altura del hombro sin encogerlos."],
+  tobillos:["mov-tobillos","Círculos de tobillo","Tobillos","Punta del pie apenas levantada dibujando círculos: la mitad del tiempo por pie."],
+  rodillas:["mov-rodillas","Talón al glúteo","Rodillas","Alterna piernas; el muslo se queda vertical y el talón sube atrás."],
+  cadera:["mov-cadera","Círculos de cadera","Cadera","Pies fijos y rodillas suaves: la mitad del tiempo hacia cada lado."],
+  balanceo:["mov-balanceo","Balanceo al frente y atrás","Cadera","Mano en la pared si hace falta; pierna suelta, la mitad del tiempo por pierna."],
+  balanceoLat:["mov-balanceo-lateral","Balanceo lateral","Cadera","Hacia afuera y cruzando por delante de la pierna de apoyo: la mitad del tiempo por pierna."],
+  sentadilla:["mov-sentadilla","Sentadilla sin peso","Cadera, rodillas y tobillos","Pies al ancho de hombros; cadera atrás hasta que el muslo quede paralelo, talones en el piso. Sube en 1 s, baja en 2 s."]};
+const MOB_DAY={alta:"Parte alta",baja:"Parte baja",mixto:"Cuerpo completo"},MOB_ZN={alta:["cuello","hombro","codo","espalda"],baja:["espalda","cadera","rodilla","tobillo"]};
 function mobZones(){const z=new Set();P.ex.forEach((e,i)=>{if(P.skip?.[i])return;const r=warmReg({...e,band:0,tWork:0}),p=e.pattern||"",n=e.name||"";
   if(r)z.add(r);if(/abd_cadera|pantorrilla|femoral|cuadriceps/.test(p)||/pierna|femoral|cu[aá]driceps|gl[uú]teo|pantorrilla|abducci|aducci/i.test(n))z.add("pierna");
   if(/hombro_lat|triceps/.test(p)||!p&&!r&&/hombro|pecho|tr[ií]ceps|fondos|lateral/i.test(n))z.add("empuje");if(/hombro_post|biceps/.test(p)||/b[ií]ceps|face pull|posterior/i.test(n))z.add("jalon")});return z}
-function mobList(){const z=mobZones(),L=["gato"];
-  if(z.has("pierna"))L.push("cadera","balanceo","tobillo","sentprof",z.size===1?"puente":"");
-  if(z.has("empuje")||z.has("jalon"))L.push("brazos","toracica","escap",z.has("jalon")?"angeles":"",z.has("empuje")&&!z.has("pierna")?"munecas":"");
-  if(!z.size)L.push("brazos","cadera","toracica","sentprof","balanceo");
-  return [...new Set(L.filter(Boolean))].slice(0,7)}
-function drawMob(el){const L=P.mobL||(P.mobL=mobList()),dn=P.mobDone||{},n=L.filter(k=>dn[k]).length;
-  el.innerHTML=`<div class="in">${head("Calentamiento")}<div style="margin-top:6px"><div class="p-set">Movilidad · unos 5 min</div><div class="p-name">Prepara las articulaciones</div></div>
-    <p class="muted" style="margin:0">Movimientos suaves, sin dolor. Toca cada uno al terminarlo.</p>
-    <div class="mobl">${L.map(k=>{const [t,h,d]=MOB[k];return `<button data-mob="${k}" class="${dn[k]?"on":""}"><span class="ck">${dn[k]?"✓":""}</span><span><b>${t}</b><small>${h}</small></span><em>${d}</em></button>`}).join("")}</div>
-    <div class="spacer"></div><button class="btn primary block" id="mob-go">${n===L.length?"Empezar entreno":"Listo, a entrenar"}</button>
-    <button class="btn ghost" id="mob-skip" style="align-self:center">Saltar calentamiento</button></div>`}
+function mobDay(){const z=mobZones(),lo=z.has("pierna"),up=z.has("empuje")||z.has("jalon");return lo&&!up?"baja":up&&!lo?"alta":"mixto"}
+function mobHome(){const l=CLIENT?.quiz?.lugar;if(l==="casa")return true;if(l==="gym")return false;
+  return !P.ex.some((e,i)=>!P.skip?.[i]&&/m[aá]quina|polea|smith|barra|prensa|hack|jal[oó]n|hammer|nautilus|cross|scott|banco|rack/i.test(e.name||""))}
+// laterales en gym: 5 lb si es como mucho el 10 % de su máximo (1RM estimado) en elevación lateral con mancuernas, si no 3 lb, y si tampoco, sin peso
+function mobLatLb(){let mx=0;const ks=new Set(LOGS.filter(l=>/elevaci[oó]n(es)? lateral/i.test(l.exName||"")&&!/liga|polea|m[aá]quina|cable|grillete/i.test(l.exName)).map(l=>exKey(l.exName)));
+  ks.forEach(k=>{const nm=LOGS.find(l=>exKey(l.exName)===k).exName,f=uN(nm)==="kg"?2.2046:1;sessionsFor(k).forEach(x=>mx=Math.max(mx,x.e1*f))});const d=mx*.1;return d>=5?5:d>=3?3:0}
+function mobWhy(day){if(+(CLIENT?.age||0)>=40)return"Hoy va completo por tu edad: a partir de los 40 las articulaciones lo agradecen.";
+  const zs=day==="mixto"?[...MOB_ZN.alta,...MOB_ZN.baja]:MOB_ZN[day],since=Date.now()-28*864e5;
+  const had=[...(CLIENT?.quiz?PERFIL.zonas(CLIENT.quiz):[]),...SESSIONS.filter(x=>(x.createdAt||0)>since).flatMap(x=>(x.hurt||[]).map(h=>h.zona)),...(P.hurt||[]).map(h=>h.zona)];
+  const z=zs.find(k=>had.includes(k));return z?"Hoy va completo por la molestia en "+PERFIL.ZN[z].toLowerCase()+".":""}
+function mobPlan(){const day=mobDay(),up=mobHome()?"frontales":mobLatLb()?"latmc":"laterales",lb=up==="latmc"?mobLatLb():0;
+  const seq=day==="alta"?[["cuello",15],["hombros",15],["brazos",15],["munecas",15],["tronco",15],[up,15]]:
+    day==="baja"?[["tobillos",20],["rodillas",20],["cadera",30],["tronco",20],["balanceo",30],["balanceoLat",30],["sentadilla",20]]:
+    [["hombros",15],["brazos",15],["munecas",15],["tobillos",15],["rodillas",15],["cadera",20],["tronco",15],["balanceo",20],["sentadilla",20]];
+  let at=0;const L=seq.map(([k,sg])=>{const [id,n,j,c]=MOV[k],o={k,id,n:k==="latmc"?"Laterales con "+lb+" lb":n,j,c,s:sg,at};at+=sg;return o});
+  return{day,L,tot:at,why:mobWhy(day),el:0,run:false}}
+const mmssM=x=>Math.floor(x/60)+":"+String(Math.floor(x%60)).padStart(2,"0");
+let mobT=null,mobLast=0;
+function mobIdx(M){let i=0;while(i<M.L.length-1&&M.el>=M.L[i+1].at)i++;return i}
+function mobSend(id){const f=$("#mob-f");if(!f)return;let n=0;const go=()=>{try{const d=f.contentDocument;if(d&&d.documentElement.classList.contains("ready")){f.contentWindow.postMessage({t:"ej",id},"*");return}}catch(e){f.contentWindow?.postMessage({t:"ej",id},"*");return}if(++n<80)setTimeout(go,250)};go()}
+function mobPaint(){const M=P.mob;if(!M||!$("#mob-clk"))return;const i=mobIdx(M),m=M.L[i],on=M.run||M.el>0,left=on?Math.max(0,m.at+m.s-M.el):m.s;
+  const fr=$("#mob-f");if(fr&&fr.dataset.cur!==m.id){fr.dataset.cur=m.id;mobSend(m.id)}
+  $("#mob-nm").textContent=m.n;$("#mob-jt").textContent=m.j;$("#mob-cue").textContent=m.c;$("#mob-clk").textContent=mmssM(Math.ceil(left));
+  $("#mob-bar").style.width=(100*M.el/M.tot).toFixed(1)+"%";document.querySelectorAll("[data-mobi]").forEach((b,k)=>{b.classList.toggle("cur",k===i);b.classList.toggle("on",on&&k<i)})}
+function mobTick(){const M=P.mob,now=performance.now();if(!M||!M.run||P.phase!=="mob"){clearInterval(mobT);mobT=null;return}
+  M.el+=Math.min(.5,(now-mobLast)/1000);mobLast=now;if(M.el>=M.tot){M.el=M.tot;M.run=false;M.done=true;clearInterval(mobT);mobT=null;draw();return}mobPaint()}
+function mobRun(on){const M=P.mob;M.run=on;if(on){if(M.el>=M.tot){M.el=0;M.done=false}mobLast=performance.now();clearInterval(mobT);mobT=setInterval(mobTick,250)}else{clearInterval(mobT);mobT=null}draw()}
+function drawMob(el){const M=P.mob||(P.mob=mobPlan()),i=mobIdx(M),m=M.L[i],on=M.run||M.el>0,mo=CLIENT&&CLIENT.anim==="mujer"?"mujer":"hombre";
+  const src="../anim/visor-ejercicios.html?ej="+M.L[0].id+"&modelo="+mo+"&compact=1&vars="+M.L.slice(1).map(x=>x.id).join(",");
+  const run=M.done?`<button class="btn primary block" id="mob-go">Empezar entreno</button>`:
+    !on&&!M.why?`<button class="btn primary block" id="mob-skip">Ir al entreno</button><button class="btn block" id="mob-run">Hacer el calentamiento · ${mmssM(M.tot)}</button>`:
+    `<button class="btn primary block" id="mob-run">${M.run?"Pausar":on?"Seguir":"Empezar · "+mmssM(M.tot)}</button>`;
+  paint(el,`<div class="in">${head("Calentamiento")}<div style="margin-top:6px"><div class="p-set">Movilidad · ${MOB_DAY[M.day]} · ${mmssM(M.tot)}</div><div class="p-name">Prepara las articulaciones</div></div>
+    <p class="${M.why?"mobwhy":"muted"}" style="margin:0">${M.why||"Opcional hoy: con las series de aproximación basta."}</p>
+    <div class="mobv"><iframe class="anim3d" id="mob-f" data-cur="${M.L[0].id}" src="${src}" title="Calentamiento en 3D"></iframe>
+      <div class="mobhud"><div><b id="mob-nm">${esc(m.n)}</b><span id="mob-jt">${esc(m.j)}</span></div><em id="mob-clk">${mmssM(m.s)}</em></div><div class="mobcue" id="mob-cue">${esc(m.c)}</div></div>
+    <div class="mobbar"><b id="mob-bar"></b></div>
+    <div class="mobl">${M.L.map((x,k)=>`<button data-mobi="${k}"><span class="ck">${on&&k<i||M.done?"✓":""}</span><span><b>${esc(x.n)}</b><small>${esc(x.j)}</small></span><em>${x.s} s</em></button>`).join("")}</div>
+    <div class="spacer"></div>${run}${M.done?"":M.why||on?`<button class="btn ghost" id="mob-skip" style="align-self:center">${M.why?"Ya calenté por mi cuenta":"Saltar calentamiento"}</button>`:""}</div>`);
+  mobPaint();if(M.run&&!mobT){mobLast=performance.now();mobT=setInterval(mobTick,250)}}
 /* v168: estiramientos al final. En la pantalla de entreno completado: 4 a 6 estiramientos de 30 segundos según las zonas
    que se trabajaron. Se palomean, no se guardan en la sesión ni cambian la progresión. */
 const STR={
@@ -1720,7 +1765,7 @@ function adopt(d){
   const sameStep=prev&&prev.i===n.i;
   const keepAlarm=sameStep&&prev.phase==="alarm"&&n.phase==="set";
   if(prev?.phase==="cardio"&&n.phase==="done"){n.phase="cardio";n.cardioStart=prev.cardioStart;n.cardioEnd=prev.cardioEnd}
-  if(prev?.phase==="mob"&&n.phase==="energy"){n.phase="mob";n.mobL=prev.mobL;n.mobDone=prev.mobDone}
+  if(prev?.phase==="mob"&&n.phase==="energy"){n.phase="mob";n.mob=prev.mob}
   const restOver=sameStep&&prev.phase==="rest"&&n.phase==="set"&&d.restEnd&&Date.now()>=d.restEnd-3000;
   if(keepAlarm){n.phase="alarm";n.alarmAt=prev.alarmAt}
   P=n;lastSig=liveSig(toLiveC(P));
@@ -1888,8 +1933,9 @@ $("#player").addEventListener("click",e=>{
   if(t.dataset.en){if(bursting)return;const k=t.dataset.en;return burstWith(t,ENERGY[k].c,"Energía "+ENERGY[k].t.toLowerCase(),"¡A darle!",()=>{P.energyStart=k;afterEnergy();draw()})}
   if(t.id==="en-skip"){afterEnergy();return draw()}
   if(t.dataset.str){const k=t.dataset.str,on=!(P.strDone??={})[k];P.strDone[k]=on;t.classList.toggle("on",on);t.querySelector(".ck").textContent=on?"✓":"";saveP();return}
-  if(t.dataset.mob){const k=t.dataset.mob;(P.mobDone??={})[k]=!P.mobDone[k];return draw()}
-  if(t.id==="mob-go"||t.id==="mob-skip"){P.mobSkip=t.id==="mob-skip";P.phase="set";return draw()}
+  if(t.dataset.mobi!=null&&P.mob){const M=P.mob;M.el=M.L[+t.dataset.mobi].at;M.done=false;if(!M.run)mobRun(true);else mobPaint();return}
+  if(t.id==="mob-run")return mobRun(!P.mob.run);
+  if(t.id==="mob-go"||t.id==="mob-skip"){P.mobSkip=t.id==="mob-skip";if(P.mob)P.mob.run=false;clearInterval(mobT);mobT=null;P.phase="set";return draw()}
   if(t.dataset.st){const inp=$(t.dataset.st==="r"?"#in-r":"#in-w");inp.value=String(Math.max(0,Math.round((num(inp.value)+ +t.dataset.d)*10)/10));if(t.dataset.st==="w"){const be=P.ex[stepNow().ei];if(be&&be.band){const v=Math.max(1,Math.min(5,num(inp.value)||1));inp.value=String(v);const lv=$("#ligav"),n=ligaN(be,v);if(lv)lv.innerHTML=`<i style="background:${LIGAC[n]}"></i><b>${n}</b><small>${v} de 5</small>`;document.querySelectorAll("iframe.anim3d").forEach(f=>{try{f.contentWindow.postMessage({t:"liga",v:n},"*")}catch(e){}});setDraft();return}}if(t.dataset.st==="w"){const ex=P.ex[stepNow().ei];refreshEq(ex,uOf(ex))}setDraft();
     if(t.dataset.st==="w"){const ex=P.ex[stepNow().ei],MX=num(ex.maxW);if(MX>0&&!ex.load&&!!$("#xp-on")!==(num(inp.value)>=MX))redrawKeep()}return}
   if(t.dataset.feel)return logSet(t.dataset.feel,t);

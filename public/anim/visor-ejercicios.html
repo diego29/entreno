@@ -4321,7 +4321,8 @@ function ligaManos(gw,grips){const hr=punoW('Right',gw,grips),hl=punoW('Left',gw
   cinta('larga',P,P.map(()=>V(0,1,0)),w,LGT,true,SC)}
 // manos en la cintura (dedos al frente)
 const HIPARM=FLATARM(sd=>V(sd*.9,-.1,-.7),[14,18,12]);
-const hipHand=(s,sd)=>{const m=C.met,H=C.rest.Hips.p;return flatHand(s,sd,V(sd*(m.torsoW*.95+.05),H.y+.1,H.z-.02),V(-sd*.25,-.55,1).applyQuaternion(G.quaternion),V(sd*.9,-.1,-.7))};
+// v169: con cintura angosta (mujer) la mano se abre un poco para no hundirse en la cadera
+const hipHand=(s,sd)=>{const m=C.met,H=C.rest.Hips.p;return flatHand(s,sd,V(sd*(m.torsoW*.95+.05+Math.max(0,.21-m.torsoW)*1.1),H.y+.1,H.z-.02),V(-sd*.25,-.55,1).applyQuaternion(G.quaternion),V(sd*.9,-.1,-.7))};
 // pared para la lagartija en la pared
 EQ.pared=new THREE.Group();scene.add(EQ.pared);
 {const m1=new THREE.MeshStandardMaterial({color:0x8a919c,roughness:.95}),m2=new THREE.MeshStandardMaterial({color:0x5b616b,roughness:.8});
@@ -4548,7 +4549,7 @@ Object.assign(EX,{
   'mov-frontales':{nombre:'Elevaciones frontales alternadas sin peso',grupo:'Calentamiento',equip:'casa',show:[],verde:true,noHF:true,musc:{jHombro:1},mov:{seg:15,art:'Hombros'},
     body:{stand:true},leg:standLegs,arm:{pole:sd=>V(sd*.6,-.2,-.6),ext:0,curl:[12,16,12],axis:sd=>V(0,0,1),palm:sd=>V(-sd,0,0)},clear:.04,
     hand:(s,sd)=>{const m=MOVT(),act=(m<.5?-1:1)===sd;if(!act)return movHang(s,sd);const a=165*(1-Math.cos(TAU*((2*m)%1)))/2*D2R,S=C.rest[s+'Arm'].p,R=.985*(C.L.arm+C.L.fore);
-      return S.clone().addScaledVector(V(sd*.1,-Math.cos(a),Math.sin(a)+.05).normalize(),R)},cam:{t:V(0,1.3,0),yaw:1.1,pitch:.12,dist:3.3}},
+      return S.clone().addScaledVector(V(sd*(.1+Math.max(0,.21-C.met.torsoW)*2),-Math.cos(a),Math.sin(a)+.05).normalize(),R)},cam:{t:V(0,1.3,0),yaw:1.1,pitch:.12,dist:3.3}},
   // 10 · LATERALES (gym): sin peso, o con mancuernas de 3 o 5 lb solo si eso es el 10 % o menos de su 1RM en elevación lateral
   'mov-laterales':{nombre:'Elevaciones laterales sin peso',grupo:'Calentamiento',equip:'casa',show:[],verde:true,noHF:true,musc:{jHombro:1},mov:{seg:15,art:'Hombros'},
     body:{stand:true},leg:standLegs,arm:{pole:sd=>V(0,.4,-1),ext:5,curl:[12,16,12],axis:sd=>V(0,0,-sd)},clear:.04,hand:(s,sd,p)=>latRaise(s,sd,p,12,85),cam:{t:V(0,1.15,0),yaw:-.35,pitch:.12,dist:3.6}},
@@ -4574,7 +4575,7 @@ Object.assign(EX,{
     bodyAt:p=>{const r=squatAt(p,ex.sq);r.hips.y+=SQBW.up*p;return r},leg:sqLeg(0,SQBW.w),
     arm:{pole:sd=>V(sd*.6,-.6,0),ext:0,curl:[12,16,12],axis:sd=>V(0,1,0),palm:sd=>V(0,-1,0)},clear:.03,
     hand:(s,sd,p)=>{const e=(SQBW.a0+(SQBW.a1-SQBW.a0)*(1-p))*D2R;
-      return toLocalP(wpos(s+'Arm').addScaledVector(V(-sd*SQBW.in,Math.sin(e),Math.cos(e)).normalize(),SQBW.r*(C.L.arm+C.L.fore)))},
+      return toLocalP(wpos(s+'Arm').addScaledVector(V(-sd*(SQBW.in-Math.max(0,.21-C.met.torsoW)*2.2),Math.sin(e),Math.cos(e)).normalize(),SQBW.r*(C.L.arm+C.L.fore)))},
     cam:{t:V(0,.85,0),yaw:1.2,pitch:.12,dist:3.6}},
 });
 
