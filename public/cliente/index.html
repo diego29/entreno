@@ -360,6 +360,9 @@ h1{font-size:34px;font-weight:800}h2{font-size:24px;font-weight:700}h3{font-size
 .why svg{width:16px;height:16px;flex:none;margin-top:1px} .whys{width:100%;text-align:left;font:inherit;font-size:13.5px;cursor:pointer;min-height:44px;align-items:center} .whys .whyd{display:none} .whys.open .whyd{display:block;margin-top:4px;color:var(--muted);font-weight:400}
 .why.peso{color:var(--ink);border-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,var(--surface))}.why.peso svg{color:var(--ok)}
 .exhero.warm{background:var(--ok);box-shadow:0 14px 30px -16px color-mix(in srgb,var(--ok) 70%,transparent)}.exhero .warmnote{font-size:13.5px;line-height:1.35;opacity:.95}
+.pbar .pb.wu{flex:.6}.pbar i.wu{background:color-mix(in srgb,var(--ok) 30%,var(--line))}.pbar i.wu.done{background:var(--ok)}.pbar i.wu.cur{outline-color:var(--ok)}
+.warmfix{display:flex;align-items:center;justify-content:center;gap:14px;padding:6px 0}.warmfix div{display:flex;flex-direction:column;align-items:center}.warmfix b{font-size:56px;line-height:1;font-weight:800;letter-spacing:-.02em}.warmfix small{font-size:13px;color:var(--muted);font-weight:600;margin-top:4px}.warmfix span{font-size:30px;color:var(--muted)}
+.go.warmgo{background:var(--ok)!important;color:#fff!important;display:flex;align-items:center;justify-content:center;gap:8px}.go.warmgo svg{width:22px;height:22px}
 .exhero .warmok{align-self:flex-start;border:0;border-radius:999px;background:#fff;color:var(--ok);font:inherit;font-weight:800;font-size:14px;padding:9px 16px;cursor:pointer}
 .mobl{display:flex;flex-direction:column;gap:8px}.mobl button{display:flex;align-items:center;gap:12px;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 12px;color:inherit;font:inherit}
 .mobl .ck{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);flex:none;display:grid;place-items:center;font-size:13px;font-weight:800}
@@ -1177,7 +1180,9 @@ const WARMP={sentadilla:"pierna",bisagra:"pierna",zancada:"pierna",ext_cadera:"p
 function warmReg(e){if(!e||e.band||num(e.tWork)>0)return"";const p=e.pattern||"";if(p)return WARMP[p]||"";const n=e.name||"";
   if(/lateral|curl|extensi[oó]n|apertura|fly|cruce|franc[eé]s|pantorrilla|abducci|aducci|crunch|plancha/i.test(n))return"";
   return /sentadilla|prensa|peso muerto|hip thrust|zancada|b[uú]lgara/i.test(n)?"pierna":/jal[oó]n|remo|dominada/i.test(n)?"jalon":/press|fondos/i.test(n)?"empuje":""}
-function warmSets(ei,w){const e=P.ex[ei],r=warmReg(e),W=num(w);if(!r||W<25||(P.warm||{})[ei]||P.res[ei].some(Boolean))return null;
+function warmSets(ei,w){if((P.warm||{})[ei]||P.res[ei].some(Boolean))return null;return warmPlan(ei,w)}
+/* v172: la lista de aproximaciones sin ver si ya se hicieron (la barra de progreso las sigue mostrando como píldoras verdes) */
+function warmPlan(ei,w){const e=P.ex[ei],r=warmReg(e),W=num(w);if(!r||W<25)return null;
   for(let i=0;i<ei;i++)if(!P.skip?.[i]&&warmReg(P.ex[i])===r)return null;
   const lo=e.load&&!NO_BAR(e.load)&&e.load!=="plates1"?num(P.bars?.[ei]??e.bar??45):0,st=progInc(e)||5;
   const a=Math.max(lo,roundStep(W*.5,e)),b=Math.max(lo,roundStep(W*.7,e));
@@ -1493,7 +1498,10 @@ let NOTES_OPEN=false;
 function notesPanel(){return NOTES_OPEN?`<div class="livenotes"><div class="row" style="justify-content:space-between"><b>Notas para ${esc(ME.trainer)}</b><span class="muted" style="font-size:12px">${linked()?"Las ve en vivo":"Le llegan al terminar"}</span></div>
   <textarea class="inp" id="live-notes" placeholder="Ej. Me molesta un poco el hombro en este ejercicio">${esc(P.notes||"")}</textarea></div>`:""}
 function pbar(){const G=groupsOf(P.ex);return `<div class="pbar" aria-label="Tu progreso · toca una serie para ir a ella">${P.plan.map((s,k)=>{if(P.skip?.[s.ei]&&!P.res[s.ei][s.si])return"";const g=G.find(x=>x.includes(s.ei))||[s.ei];const alt=g.length>1&&g.indexOf(s.ei)%2===1;
-  return `<button class="pb ${k&&P.plan[k-1].g!==s.g?"gap":""}" data-jump="${k}" aria-label="${esc(P.ex[s.ei].name)} serie ${s.si+1}"><i class="${P.res[s.ei][s.si]?"done":P.sskip?.[skey(s)]?"skip":""} ${alt?"alt":""} ${k===P.i&&P.phase==="set"?"cur":""}"></i></button>`}).join("")}</div>`}
+  const gap=k&&P.plan[k-1].g!==s.g?"gap":"",wl=s.si===0?warmPlan(s.ei,num(P.res[s.ei][0]?.w)||curPlan(s.ei,0).w||P.ex[s.ei].weight):null,wdone=!!P.warm?.[s.ei],wpend=wl&&!wdone&&!P.res[s.ei].some(Boolean),here=k===P.i&&P.phase==="set";
+  const wi=P.wi&&P.wi.ei===s.ei?P.wi.i+(P.wi.ph==="rest"?1:0):0;
+  const pills=wl?wl.map((_,j)=>`<button class="pb wu ${j?"":gap}" data-jump="${k}" aria-label="${esc(P.ex[s.ei].name)} aproximación ${j+1}"><i class="wu ${wdone||(wpend&&j<wi)?"done":wpend?"":"skip"} ${here&&wpend&&j===wi&&P.wi?.ph!=="rest"?"cur":""}"></i></button>`).join(""):"";
+  return `${pills}<button class="pb ${wl?"":gap}" data-jump="${k}" aria-label="${esc(P.ex[s.ei].name)} serie ${s.si+1}"><i class="${P.res[s.ei][s.si]?"done":P.sskip?.[skey(s)]?"skip":""} ${alt?"alt":""} ${here&&!wpend?"cur":""}"></i></button>`}).join("")}</div>`}
 function head(label){return `<div class="row"><button class="icon-btn" id="p-min" aria-label="Pausar">${ICON.down}</button><button class="icon-btn notesbtn ${(P.notes||"").trim()?"has":""} ${NOTES_OPEN?"on":""}" id="p-notes" aria-label="Notas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13 7l4 4"/></svg></button><div class="grow" style="text-align:center"><div class="eyebrow">${esc(P.title)}</div><div style="font-weight:600;font-size:13px">${label}</div>${linked()?`<div class="synclbl"><span class="syncdot"></span>En vivo con ${esc(ME.trainer)}</div>`:""}</div><button class="icon-btn" id="p-exit" aria-label="Salir">${ICON.close}</button></div>${pbar()}${notesPanel()}`}
 function energyBtns(attr,sel,sm){return `<div class="energy ${sm?"sm":""}">${Object.entries(ENERGY).map(([k,f])=>`<button ${attr}="${k}" class="${sel===k?"on":""}" style="--fc:${f.c}"><span class="bars3">${[1,2,3].map(n=>`<i class="${n<=f.n?"on":""}"></i>`).join("")}</span>${f.t}</button>`).join("")}</div>`}
 function draw(){drawUI();pushLive();saveP();nativeRest()}
@@ -1604,12 +1612,12 @@ function drawUI0(){
   if(MX>0&&P.xp[s.ei]===undefined){const src=own||done.at(-1);P.xp[s.ei]=src?.xp?[...src.xp]:num(w)>MX?greedyPlates(num(w),MX,1):null}
   const xpOn=MX>0&&Array.isArray(P.xp[s.ei]);
   const grp=groupsOf(P.ex).find(g=>g.includes(s.ei)),wu=!own&&s.si===0?warmSets(s.ei,num(w)||pw||e.weight):null;
+  if(wu)return drawWarm(s,e,wu,el);
   paint(el,`<div class="in">${head(`Ejercicio ${s.ei+1} de ${P.ex.length}`)}
     ${grp.length>1?`<div class="ssbar"><b>Biserie · ronda ${s.si+1}</b><span>${grp.map(i=>esc(P.ex[i].name)).join(" + ")}</span><span class="muted">${grp.indexOf(s.ei)<grp.length-1?"Sin descanso: pasa directo al siguiente":"Al terminar, descansa"}</span></div>`:""}
     ${own||wasSkipped?`<div class="editbar"><span>${own?`✎ Corrigiendo serie ${s.si+1} · antes ${esc(own.reps)} × ${fmtN(own.w)}. Toca cómo se sintió para guardar`:"Serie saltada · puedes registrarla"}</span><button class="btn" id="p-cur">Volver a la actual →</button></div>`:""}
-    <div class="exhero${wu?" warm":""}"><div class="p-set">${wu?"Aproximaciones":`Serie ${s.si+1} de ${e.sets}`}</div><div class="p-name">${esc(e.name)}</div>
-    ${wu?`<div class="goal">${wu.map(([r,x])=>`<span><b>${r} × ${fmtN(x)} ${uOf(e)}${e.equip==="db"?" c/u":""}</b></span>`).join("")}<span>15 s entre ellas</span></div>
-    <div class="warmnote">No cuentan para tu rutina: son para preparar el peso de tu primera serie.</div><button class="warmok" id="warm-ok">Listo, a mis series</button>`:`<div class="goal"><span>Meta <b>${esc(tgt)}</b> reps</span>${num(w)||pw||e.weight?`<span><b>${fmtN(num(w)||pw||e.weight)} ${u}${e.equip==="db"?" c/u":""}</b></span>`:""}${e.load?`<span>${LOADNAME[e.load]}</span>`:""}${e.equip&&!(e.equip==="db"&&!e.uni)?`<span>${eqCaption(e)}</span>`:""}</div>`}
+    <div class="exhero"><div class="p-set">Serie ${s.si+1} de ${e.sets}</div><div class="p-name">${esc(e.name)}</div>
+    ${`<div class="goal"><span>Meta <b>${esc(tgt)}</b> reps</span>${num(w)||pw||e.weight?`<span><b>${fmtN(num(w)||pw||e.weight)} ${u}${e.equip==="db"?" c/u":""}</b></span>`:""}${e.load?`<span>${LOADNAME[e.load]}</span>`:""}${e.equip&&!(e.equip==="db"&&!e.uni)?`<span>${eqCaption(e)}</span>`:""}</div>`}
     <div class="hbtns">${!P.res[s.ei].some(Boolean)&&altsFor(e).length?`<button class="swapm" id="p-swap">⇄ Cambiar máquina</button>`:e.swapFrom?`<span style="font-size:12.5px;opacity:.9">En lugar de ${esc(e.swapFrom)}</span>`:""}<button class="swapm hurtm${hurtOf(e.name)?" on":""}" id="p-hurt">${hurtOf(e.name)?"Molestia: "+esc(PERFIL.ZN[hurtOf(e.name).zona]||""):"Me molesta"}</button></div>
     <div class="sdots">${Array.from({length:e.sets},(_,i)=>{const r=P.res[s.ei][i];const k=P.plan.findIndex(x=>x.ei===s.ei&&x.si===i);return r&&i!==s.si&&k>=0?`<button class="sdv" data-jump="${k}" style="--fc:${FEEL[r.feel]?.c||"#fff"}" aria-label="Corregir serie ${i+1}">${esc(r.reps)}×${fmtN(r.w)}</button>`:`<i class="${r?"done":i===s.si?"cur":""}"></i>`}).join("")}</div>${P.res[s.ei].some((r,i)=>r&&i!==s.si)?`<div class="sdhint">Toca una serie hecha para corregirla</div>`:""}</div>
     ${e.img?`<div class="pmedia">${animOf(e.img)?animFrame(animOf(e.img),e.name,false,discOf(e,s.ei),e.band?ligaN(e,w):""):`<img src="${esc(e.img)}" alt="${esc(e.name)}">`}</div>`:""}
@@ -1625,6 +1633,34 @@ function drawUI0(){
     <div class="feel">${Object.entries(FEEL).map(([k,f])=>`<button data-feel="${k}" class="${own&&own.feel===k?"was":""}" style="--fc:${f.c}" title="${FEELTXT[k]}" aria-label="${f.t}: ${FEELTXT[k]}"><i></i>${f.t}<small>${FEELTXT[k]}</small></button>`).join("")}</div>
     <div class="row" style="justify-content:space-between"><button class="btn ghost" id="p-prev" ${P.i?"":"disabled"}>← Anterior</button><button class="btn ghost" id="p-skip" style="color:var(--muted)">Saltar ejercicio</button><button class="btn ghost" id="p-next" ${nextNavK(P.i+1)<0?"disabled":""}>Siguiente →</button></div></div></div>`);
 }
+/* ===== v172: aproximaciones una por una (8 al 50 % → 15 s → 3 al 70 %). Reps y peso fijos, sin Fácil/Medio/Difícil:
+   solo el botón verde de Listo. No cuentan para la rutina ni se guardan en la sesión. */
+const WREST=15;
+function drawWarm(s,e,wu,el){const n=wu.length;let ws=P.wi&&P.wi.ei===s.ei?P.wi:(P.wi={ei:s.ei,i:0,ph:"set"});ws.n=n;if(ws.i>=n)ws.i=n-1;
+  const [r,x]=wu[ws.i],u=uOf(e),db=e.equip==="db"?" c/u":"",W=num(P.res[s.ei][0]?.w)||curPlan(s.ei,0).w||num(e.weight),pct=W?Math.round(x/W*10)*10:0;
+  let load="";if(e.load){const bar=num(P.bars?.[s.ei]),pl=greedyPlates(x,bar,multOf(e));load=pl.length?`${bar?`Barra de ${fmtN(bar)} + `:""}${pl.map(fmtN).join(" + ")} por lado`:bar?`Solo la barra (${fmtN(bar)})`:""}
+  let body;
+  if(ws.ph==="rest"){const left=Math.max(0,Math.ceil((ws.end-Date.now())/1000)),[nr,nx]=wu[ws.i+1]||wu[ws.i];
+    body=`<div class="timer ivt rest"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--line)" stroke-width="8"/><circle id="wr-ring" cx="60" cy="60" r="52" fill="none" stroke="var(--ok)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${RING}" stroke-dashoffset="${RING*(1-left/WREST)}"/></svg><div class="t"><small>Descanso</small><span id="wr-left">0:${String(left).padStart(2,"0")}</span></div></div>
+    <div class="muted" style="text-align:center;font-size:14px">Sigue: <b>${nr} × ${fmtN(nx)} ${u}${db}</b> · arranca sola</div>
+    <div class="spacer"></div><button class="go warmgo" data-wa="go">Empezar ya</button>`}
+  else body=`<div class="warmfix"><div><b>${r}</b><small>reps</small></div><span>×</span><div><b>${fmtN(x)}</b><small>${u}${db}</small></div></div>
+    ${load?`<div class="muted" style="text-align:center;font-size:14px">${esc(load)}</div>`:""}
+    <div class="spacer"></div><button class="go warmgo" id="warm-ok">${ICON.check.replace('stroke-width="3.2"','stroke-width="3"')} Listo</button>`;
+  paint(el,`<div class="in">${head(`Ejercicio ${s.ei+1} de ${P.ex.length}`)}
+    <div class="exhero warm"><div class="p-set">Aproximación ${ws.i+1} de ${n}${pct?` · ${pct} %`:""}</div><div class="p-name">${esc(e.name)}</div>
+    <div class="warmnote">No cuenta para tu rutina: es para preparar el peso de tu primera serie.</div></div>
+    ${ws.ph==="set"&&e.img?`<div class="pmedia">${animOf(e.img)?animFrame(animOf(e.img),e.name,false,discOf(e,s.ei),""):`<img src="${esc(e.img)}" alt="${esc(e.name)}">`}</div>`:""}
+    ${body}
+    <div class="row" style="justify-content:space-between"><button class="btn ghost" id="p-prev" ${P.i?"":"disabled"}>← Anterior</button><button class="btn ghost" id="p-skip" style="color:var(--muted)">Saltar ejercicio</button><button class="btn ghost" id="p-next" ${nextNavK(P.i+1)<0?"disabled":""}>Siguiente →</button></div></div>`);
+  if(ws.ph==="rest"){let lastS=-1;tick=setInterval(()=>{const w=P&&P.wi;if(!P||P.phase!=="set"||!w||w.ph!=="rest"||w.ei!==stepNow().ei)return clearInterval(tick);
+    const left=Math.max(0,Math.ceil((w.end-Date.now())/1000)),l=$("#wr-left");if(l)l.textContent="0:"+String(left).padStart(2,"0");$("#wr-ring")?.setAttribute("stroke-dashoffset",String(RING*(1-left/WREST)));
+    if(left<=3&&left>0&&left!==lastS){lastS=left;try{beep(660,.09,.2)}catch(x){}}
+    if(left>0)return;clearInterval(tick);try{beep(880,.2,.3);navigator.vibrate?.(300)}catch(x){}P.wi={ei:w.ei,i:w.i+1,ph:"set"};draw()},200)}}
+function warmAct(v){const s=stepNow(),w=P.wi&&P.wi.ei===s.ei?P.wi:{ei:s.ei,i:0,ph:"set",n:1};unlockAudio();clearInterval(tick);
+  if(v==="ok"){if(w.ph!=="set")return;if(w.i+1<(w.n||1)){keepAwake();P.wi={ei:s.ei,i:w.i,n:w.n,ph:"rest",end:Date.now()+WREST*1000};try{beep(880,.12,.2)}catch(x){}return draw()}
+    (P.warm??={})[s.ei]=true;P.wi=null;toast("Aproximaciones listas: ahora tu serie 1");return draw()}
+  if(v==="go"&&w.ph==="rest"){P.wi={ei:s.ei,i:w.i+1,n:w.n,ph:"set"};return draw()}}
 /* ===== Ejercicios por tiempo (intervalos): trabajo → descanso → siguiente ronda, todo solo.
    El tiempo se calcula con la hora real (no contando segundos), así no se atrasa si el cel congela la app. */
 const RING=326.7,mmss=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
@@ -1958,7 +1994,8 @@ $("#player").addEventListener("click",e=>{
   if(t.dataset.bar!=null){P.bars[stepNow().ei]=+t.dataset.bar;return redrawKeep()}
   if(t.id==="p-prev"){let k=P.i-1;while(k>=0&&P.skip?.[P.plan[k].ei])k--;if(k<0)return;P.i=k;P.draft=null;const s=stepNow();const own=P.res[s.ei][s.si];if(own?.plates){P.plates[s.ei]=[...own.plates];P.bars[s.ei]=own.bar??P.bars[s.ei]}P.phase="set";return draw()}
   if(t.dataset.jump!=null){if(bursting)return;const k=+t.dataset.jump,s=P.plan[k];if(!s)return;if(P.skip?.[s.ei])delete P.skip[s.ei];P.i=k;P.draft=null;const own=P.res[s.ei][s.si];if(own?.plates){P.plates[s.ei]=[...own.plates];P.bars[s.ei]=own.bar??P.bars[s.ei]}P.phase="set";$("#player").scrollTop=0;return draw()}
-  if(t.id==="warm-ok"){(P.warm??={})[stepNow().ei]=true;return redrawKeep()}
+  if(t.id==="warm-ok")return warmAct("ok");
+  if(t.dataset.wa)return warmAct(t.dataset.wa);
   if(t.id==="p-cur"){const k=frontierK();P.draft=null;if(k<0)setsOver();else{P.i=k;P.phase="set"}return draw()}
   if(t.id==="p-sskip"){const s=stepNow();(P.sskip??={})[skey(s)]=true;P.res[s.ei][s.si]=null;toast(`Serie ${s.si+1} saltada`);return advance({noRest:true})}
   if(t.id==="p-notes"){NOTES_OPEN=!NOTES_OPEN;const ae=document.activeElement;drawUI();return}
