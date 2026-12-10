@@ -360,6 +360,10 @@ h1{font-size:34px;font-weight:800}h2{font-size:24px;font-weight:700}h3{font-size
 .why svg{width:16px;height:16px;flex:none;margin-top:1px} .whys{width:100%;text-align:left;font:inherit;font-size:13.5px;cursor:pointer;min-height:44px;align-items:center} .whys .whyd{display:none} .whys.open .whyd{display:block;margin-top:4px;color:var(--muted);font-weight:400}
 .why.peso{color:var(--ink);border-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,var(--surface))}.why.peso svg{color:var(--ok)}
 .warmbar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface);border:1.5px dashed var(--line);border-radius:12px;padding:9px 12px;font-size:14px}.warmbar b{font-weight:700}.warmbar small{display:block;color:var(--muted);font-size:12px}
+.mobl{display:flex;flex-direction:column;gap:8px}.mobl button{display:flex;align-items:center;gap:12px;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 12px;color:inherit;font:inherit}
+.mobl .ck{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);flex:none;display:grid;place-items:center;font-size:13px;font-weight:800}
+.mobl button.on .ck{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}.mobl button.on b{opacity:.55}
+.mobl b{display:block;font-weight:700}.mobl small{display:block;color:var(--muted);font-size:12.5px;line-height:1.3}.mobl em{font-style:normal;color:var(--accent);font-weight:700;white-space:nowrap;margin-left:auto}
 .dlbar{background:color-mix(in srgb,var(--warn) 16%,var(--surface));border:1.5px solid var(--warn);border-radius:12px;padding:9px 12px;font-size:14px;font-weight:600}
 .nextbox{display:flex;flex-direction:column;gap:8px}.nx{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.35}
 .nx i{width:26px;height:26px;border-radius:50%;flex:none;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:14px;background:var(--surface2);color:var(--muted)}
@@ -1165,6 +1169,35 @@ function warmSets(ei,w){const e=P.ex[ei],r=warmReg(e),W=num(w);if(!r||W<25||(P.w
   const a=Math.max(lo,roundStep(W*.5,e)),b=Math.max(lo,roundStep(W*.75,e));
   const out=[[10,a],[5,b]].filter(([,x])=>x>0&&x<W);if(out.length===2&&out[0][1]===out[1][1])out.shift();
   return out.length?out:null}
+/* v166: calentamiento con movilidad. Entre la energía y la primera serie: 5 o 6 movimientos (unos 5 min) elegidos por las zonas
+   que se entrenan hoy. Se pueden palomear o saltar. No cuenta como serie ni se guarda en la sesión. */
+const MOB={
+  gato:["Gato-vaca","En cuatro puntos, arquea y redondea la espalda despacio","8"],
+  brazos:["Círculos de brazos","Brazos estirados, círculos chicos a grandes, adelante y atrás","10 por lado"],
+  cadera:["Círculos de cadera","De pie, manos en la cintura, círculos amplios con la cadera","8 por lado"],
+  balanceo:["Balanceo de pierna","Agárrate de algo y balancea la pierna adelante y atrás, sin forzar","10 por pierna"],
+  tobillo:["Rodilla a la pared","Pie a un palmo de la pared, lleva la rodilla a tocarla sin despegar el talón","8 por lado"],
+  sentprof:["Sentadilla profunda con pausa","Sin peso, baja lo más que puedas con la espalda recta y aguanta 2 segundos","6"],
+  puente:["Puente de glúteo","Acostado boca arriba, sube la cadera apretando glúteos y baja lento","10"],
+  toracica:["Rotación de espalda en cuatro puntos","Mano en la nuca, gira el codo hacia el techo siguiendo con la mirada","6 por lado"],
+  escap:["Lagartija escapular","En plancha con brazos estirados, junta y separa los omóplatos sin doblar codos","10"],
+  angeles:["Ángeles en la pared","Espalda y brazos pegados a la pared, sube y baja los brazos despacio","10"],
+  munecas:["Círculos de muñecas","Entrelaza los dedos y gira las muñecas en ambos sentidos","10 por lado"]};
+function mobZones(){const z=new Set();P.ex.forEach((e,i)=>{if(P.skip?.[i])return;const r=warmReg({...e,band:0,tWork:0}),p=e.pattern||"",n=e.name||"";
+  if(r)z.add(r);if(/abd_cadera|pantorrilla|femoral|cuadriceps/.test(p)||/pierna|femoral|cu[aá]driceps|gl[uú]teo|pantorrilla|abducci|aducci/i.test(n))z.add("pierna");
+  if(/hombro_lat|triceps/.test(p)||!p&&!r&&/hombro|pecho|tr[ií]ceps|fondos|lateral/i.test(n))z.add("empuje");if(/hombro_post|biceps/.test(p)||/b[ií]ceps|face pull|posterior/i.test(n))z.add("jalon")});return z}
+function mobList(){const z=mobZones(),L=["gato"];
+  if(z.has("pierna"))L.push("cadera","balanceo","tobillo","sentprof",z.size===1?"puente":"");
+  if(z.has("empuje")||z.has("jalon"))L.push("brazos","toracica","escap",z.has("jalon")?"angeles":"",z.has("empuje")&&!z.has("pierna")?"munecas":"");
+  if(!z.size)L.push("brazos","cadera","toracica","sentprof","balanceo");
+  return [...new Set(L.filter(Boolean))].slice(0,7)}
+function drawMob(el){const L=P.mobL||(P.mobL=mobList()),dn=P.mobDone||{},n=L.filter(k=>dn[k]).length;
+  el.innerHTML=`<div class="in">${head("Calentamiento")}<div style="margin-top:6px"><div class="p-set">Movilidad · unos 5 min</div><div class="p-name">Prepara las articulaciones</div></div>
+    <p class="muted" style="margin:0">Movimientos suaves, sin dolor. Toca cada uno al terminarlo.</p>
+    <div class="mobl">${L.map(k=>{const [t,h,d]=MOB[k];return `<button data-mob="${k}" class="${dn[k]?"on":""}"><span class="ck">${dn[k]?"✓":""}</span><span><b>${t}</b><small>${h}</small></span><em>${d}</em></button>`}).join("")}</div>
+    <div class="spacer"></div><button class="btn primary block" id="mob-go">${n===L.length?"Empezar entreno":"Listo, a entrenar"}</button>
+    <button class="btn ghost" id="mob-skip" style="align-self:center">Saltar calentamiento</button></div>`}
+function afterEnergy(){P.phase=P.ex.length?"mob":"set"}
 function warmHTML(ei,w){const ws=warmSets(ei,w);if(!ws)return"";const e=P.ex[ei],u=uOf(e)+(e.equip==="db"?" c/u":"");
   return `<div class="warmbar"><span><b>Aproximación</b> ${ws.map(([r,x])=>`${r} × ${fmtN(x)} ${u}`).join(" · ")}<small>Antes de tu primera serie, con 1 min entre ellas</small></span><button class="btn ghost" id="warm-ok">Listo</button></div>`}
 const dropW=(w,e)=>e.band?Math.max(1,w-1):w>0?Math.min(w-(progInc(e)||5),roundStep(w*DROP,e)):0;     // 20% menos, al paso de la máquina (y al menos un paso)
@@ -1462,6 +1495,7 @@ function drawUI0(){
   if(P.phase==="energy"){el.innerHTML=`<div class="in">${head("Antes de empezar")}<div style="margin-top:6px"><div class="p-set">Nivel de energía</div><div class="p-name">¿Cómo te sientes hoy?</div></div>
     <p class="muted" style="margin:0">Piensa en cómo dormiste, comiste y tu estrés. Así ${esc(ME.trainer)} sabe si hoy empujar o cuidarte.</p><div class="spacer"></div>${energyBtns("data-en","")}
     <button class="btn ghost" id="en-skip" style="align-self:center">Saltar</button></div>`;return}
+  if(P.phase==="mob")return drawMob(el);
   if(P.phase==="cardio")return drawCardio();
   if(P.phase==="done")return drawDone();
   if(P.phase==="alarm"){paint(el,`<div class="in" style="padding:0;max-width:none">${alarmHTML()}${hold3d(P.ex[stepNow().ei])}</div>`);bindSlider();return}
@@ -1641,7 +1675,7 @@ function toLiveC(p){
     res[ei+"-"+si]={reps:String(x.reps),w:x.w||0,unit:u,weight:x.w?`${x.w} ${u}`:"",...(x.feel?{feel:x.feel}:{}),...(x.plates?{plates:x.plates,bar:x.bar??0,load:e.load}:{}),...(x.xp?{xp:x.xp,base:x.base}:{}),...(x.t?{t:x.t}:{}),...(x.tgt?{tgt:x.tgt}:{})}}));
   return cleanJ({draft:p.draft||null,sskip:p.sskip||{},clientId:CID,day:p.k,title:p.title,startedAt:p.startedAt,startedBy:p.startedBy||"cliente",
     exercises:p.ex.map(e=>({name:e.name,sets:e.sets,reps:e.reps||"",weight:e.weight||0,unit:uOf(e),load:e.load||"",bar:e.bar||0,rest:e.rest||0,notes:e.notes||"",img:e.imgRef||"",noImg:!!e.noImg,ss:!!e.ss,equip:e.equip||"",uni:!!e.uni,barType:e.barType||"",plates:e.plates||null,...(e.pattern?{pattern:e.pattern}:{}),...(e.swapFrom?{swapFrom:e.swapFrom}:{}),...xf(e)})),
-    plan:p.plan,k:p.i,skipped:p.skip||{},results:res,phase:p.phase==="alarm"?"set":p.phase==="cardio"?"done":p.phase,restEnd:p.restEnd||0,restTotal:p.restTotal||0,
+    plan:p.plan,k:p.i,skipped:p.skip||{},results:res,phase:p.phase==="alarm"?"set":p.phase==="cardio"?"done":p.phase==="mob"?"energy":p.phase,restEnd:p.restEnd||0,restTotal:p.restTotal||0,
     energyStart:p.energyStart||"",energyEnd:p.energyEnd||"",cardio:p.cardio||{machine:"",min:"",km:""},cardioPlan:p.cardioPlan||null,notes:p.notes||"",
     plates:p.plates||{},bars:p.bars||{},xp:p.xp||{},ack:p.ack||"",dl:!!p.dl,pl:p.pl||{},lastFeel:p.lastFeel||null,lastAt:p.lastAt||0,hurt:p.hurt||[]})}
 function fromLiveC(d){
@@ -1662,6 +1696,7 @@ function adopt(d){
   const sameStep=prev&&prev.i===n.i;
   const keepAlarm=sameStep&&prev.phase==="alarm"&&n.phase==="set";
   if(prev?.phase==="cardio"&&n.phase==="done"){n.phase="cardio";n.cardioStart=prev.cardioStart;n.cardioEnd=prev.cardioEnd}
+  if(prev?.phase==="mob"&&n.phase==="energy"){n.phase="mob";n.mobL=prev.mobL;n.mobDone=prev.mobDone}
   const restOver=sameStep&&prev.phase==="rest"&&n.phase==="set"&&d.restEnd&&Date.now()>=d.restEnd-3000;
   if(keepAlarm){n.phase="alarm";n.alarmAt=prev.alarmAt}
   P=n;lastSig=liveSig(toLiveC(P));
@@ -1826,8 +1861,10 @@ $("#player").addEventListener("click",e=>{
   if(t.id==="p-min"){minimize();return}
   if(t.id==="p-exit"){if(t.dataset.armed){exitWorkout();return}
     t.dataset.armed="1";toast(linked()?`Toca otra vez para terminar. También se cierra en el teléfono de ${ME.trainer}.`:"Toca otra vez para salir. Lo que no guardes se pierde.");setTimeout(()=>{if(t.isConnected)delete t.dataset.armed},3000);return}
-  if(t.dataset.en){if(bursting)return;const k=t.dataset.en;return burstWith(t,ENERGY[k].c,"Energía "+ENERGY[k].t.toLowerCase(),"¡A darle!",()=>{P.energyStart=k;P.phase="set";draw()})}
-  if(t.id==="en-skip"){P.phase="set";return draw()}
+  if(t.dataset.en){if(bursting)return;const k=t.dataset.en;return burstWith(t,ENERGY[k].c,"Energía "+ENERGY[k].t.toLowerCase(),"¡A darle!",()=>{P.energyStart=k;afterEnergy();draw()})}
+  if(t.id==="en-skip"){afterEnergy();return draw()}
+  if(t.dataset.mob){const k=t.dataset.mob;(P.mobDone??={})[k]=!P.mobDone[k];return draw()}
+  if(t.id==="mob-go"||t.id==="mob-skip"){P.mobSkip=t.id==="mob-skip";P.phase="set";return draw()}
   if(t.dataset.st){const inp=$(t.dataset.st==="r"?"#in-r":"#in-w");inp.value=String(Math.max(0,Math.round((num(inp.value)+ +t.dataset.d)*10)/10));if(t.dataset.st==="w"){const be=P.ex[stepNow().ei];if(be&&be.band){const v=Math.max(1,Math.min(5,num(inp.value)||1));inp.value=String(v);const lv=$("#ligav"),n=ligaN(be,v);if(lv)lv.innerHTML=`<i style="background:${LIGAC[n]}"></i><b>${n}</b><small>${v} de 5</small>`;document.querySelectorAll("iframe.anim3d").forEach(f=>{try{f.contentWindow.postMessage({t:"liga",v:n},"*")}catch(e){}});setDraft();return}}if(t.dataset.st==="w"){const ex=P.ex[stepNow().ei];refreshEq(ex,uOf(ex))}setDraft();
     if(t.dataset.st==="w"){const ex=P.ex[stepNow().ei],MX=num(ex.maxW);if(MX>0&&!ex.load&&!!$("#xp-on")!==(num(inp.value)>=MX))redrawKeep()}return}
   if(t.dataset.feel)return logSet(t.dataset.feel,t);
@@ -1911,7 +1948,7 @@ function mergeP(newEx){const old=P.ex,used=new Set(),map={};
     Object.keys(P.sskip||{}).forEach(k=>{const[a,b]=k.split("-").map(Number);if(a===oi&&b<res[ni].length)sskip[ni+"-"+b]=true})});
   P.ex=newEx;P.res=res;P.plates=plates;P.bars=bars;P.xp=xp;P.skip=skip;P.sskip=sskip;P.plan=buildPlan(newEx);P.draft=null;
   const nci=cur&&map[cur.ei];let k=nci!=null?P.plan.findIndex(x=>x.ei===nci&&x.si===cur.si):-1;if(k<0||!pendingK(k))k=frontierK();
-  if(k<0){if(P.phase!=="energy"&&P.phase!=="done"&&P.phase!=="cardio")setsOver();P.i=Math.max(0,P.plan.length-1)}else{P.i=k;if(P.phase==="done"||P.phase==="cardio")P.phase="set"}}
+  if(k<0){if(P.phase!=="energy"&&P.phase!=="mob"&&P.phase!=="done"&&P.phase!=="cardio")setsOver();P.i=Math.max(0,P.plan.length-1)}else{P.i=k;if(P.phase==="done"||P.phase==="cardio")P.phase="set"}}
 /* v147: cambiar de máquina. Si la máquina no está o está ocupada, quien entrena cambia el ejercicio por otro del mismo patrón
    de movimiento de la biblioteca. Solo vale para este entreno (la rutina no cambia); el registro guarda swapFrom para el coach. */
 const libArr=()=>Object.entries(LIB).map(([id,x])=>({id,...x}));

@@ -2407,7 +2407,7 @@ function doneSets(p){return p.results.reduce((a,r)=>a+r.filter(Boolean).length,0
 function restLeft(p){return Math.max(0,Math.ceil((p.restEnd-Date.now())/1000))}
 function statusOf(p){
   if(p.phase==="done")return{t:"Terminada",cls:"fin"};
-  if(p.phase==="energy")return{t:"Energía inicial",cls:"go"};
+  if(p.phase==="energy")return{t:p.energyStart?"Calentando":"Energía inicial",cls:"go"};
   if(p.phase==="rest")return{t:"Descanso "+mmss(restLeft(p)),cls:"rest"};
   if(p.ready)return{t:"¡Le toca!",cls:"go"};
   const s=step(p),e=p.exercises[s.ei];
