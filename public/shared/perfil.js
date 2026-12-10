@@ -66,8 +66,17 @@
     {id:"exp",sec:"Sobre ti",t:"¿Cuánto tiempo llevas entrenando con pesas?",o:[["0","Nunca o casi nunca"],["1","Menos de 6 meses"],["2","De 6 meses a 2 años"],["3","Más de 2 años"]]},
     {id:"act",sec:"Sobre ti",t:"¿Cómo es tu día normal?",h:"Fuera del gym.",o:[["sentado","Sentado casi todo el día","Oficina, escuela, manejar"],["pie","De pie o caminando buena parte","Tienda, mesero, maestro"],["fisico","Trabajo físico pesado","Cargar, construcción, almacén"]]},
     {id:"lugar",sec:"Dónde y con qué",t:"¿Dónde vas a entrenar?",o:[["gym","En el gym","Con máquinas, poleas y pesos libres"],["casa","En casa"],["ambos","Las dos","Unos días gym y otros en casa"]]},
-    {id:"equipo",sec:"Dónde y con qué",t:"¿Qué tienes en casa?",h:"Elige todo lo que tengas.",multi:1,none:"nada",when:function(a){return a.lugar&&a.lugar!=="gym"},o:[["manc","Mancuernas"],["ligas","Ligas de resistencia"],["barra","Barra de dominadas"],["banco","Banco o silla firme"],["nada","Nada, solo mi cuerpo"]]},
+    {id:"equipo",sec:"Dónde y con qué",t:"¿Qué material tienes en casa?",h:"Elige todo lo que tengas. Con eso armamos tu rutina.",multi:1,none:"nada",when:function(a){return a.lugar&&a.lugar!=="gym"},o:[["manc","Mancuernas básicas"],["ligasC","Ligas cortas"],["ligasL","Ligas largas"],["tapete","Tapete"],["nada","Nada, solo mi cuerpo"]]},
     {id:"manc",sec:"Dónde y con qué",t:"¿Cómo son tus mancuernas?",when:function(a){return a.lugar!=="gym"&&(a.equipo||[]).indexOf("manc")>=0},o:[["par","Un solo par","Mismo peso para todo"],["varias","Dos o tres pares","Ligeras, medianas y pesadas"],["ajus","Ajustables","Puedo cambiar el peso"]]},
+    /* v164: qué puede hacer hoy con su propio peso. De aquí arranca la escalera de cada patrón en casa
+       (lagartija: pared → sillón → rodillas → completa → con mochila; sentadilla: a la silla → mochila al pecho → mochila en la espalda;
+       búlgara y peso muerto: sin peso o pie atrás → con mochila o a una pierna). */
+    {id:"lagart",sec:"Tu nivel",t:"¿Hasta dónde llegas en lagartijas?",h:"Elige la más difícil que puedes hacer 10 veces seguidas. De ahí arranca tu progresión.",when:function(a){return a.lugar&&a.lugar!=="gym"},
+      o:[["1","En la pared","O todavía ninguna"],["2","Manos en el sillón","Inclinado, más fácil que en el piso"],["3","Con las rodillas apoyadas"],["4","Completas","En el piso, 10 seguidas"],["5","Completas, 15 o más fácil","Ya necesito peso extra"]]},
+    {id:"sentad",sec:"Tu nivel",t:"¿Puedes hacer sentadillas sin peso?",h:"Bajando hasta que los muslos queden paralelos al piso.",when:function(a){return a.lugar&&a.lugar!=="gym"},
+      o:[["0","Me cuesta","Me apoyo para pararme de una silla"],["1","Sí, 10 o más","Sin apoyarme"],["2","Sí, 20 o más fácil","Necesito peso para que me cueste"]]},
+    {id:"equil",sec:"Tu nivel",t:"¿Puedes hacer zancadas sin perder el equilibrio?",h:"Un paso largo hacia adelante y bajar la rodilla de atrás.",when:function(a){return a.lugar&&a.lugar!=="gym"},
+      o:[["1","Me tambaleo","Necesito apoyarme"],["2","Sí, sin problema","Firme con las dos piernas"]]},
     {id:"dias",sec:"Tu tiempo",t:"¿Cuántos días a la semana?",g:1,hf:function(a){return +a.exp<=1?"Para empezar, hasta 4 días: así te recuperas bien entre sesiones.":""},
       ofilter:function(a,o){return +a.exp>1||+o[0]<=4},o:[["2","2 días"],["3","3 días"],["4","4 días"],["5","5 días"],["6","6 días"]]},
     {id:"dur",sec:"Tu tiempo",t:"¿Cuánto tiempo tienes por sesión?",o:[["20","Express · 20–30 min","4 ejercicios básicos"],["45","Normal · 45–60 min","6 ejercicios en biseries"],["60","Completa · 60 min o más","6 ejercicios, más pesado y con calma"]]},
@@ -179,6 +188,7 @@
     var s=(name?name+": ":"")+(a.pers==="mujer"?"mujer ":a.pers==="hombre"?"hombre ":"persona ")+(a.edadN?"de "+a.edadN:ed)+" años "+ex+". Quiere "+ob+". Entrena "+diasOk(a)+" días a la semana "+lug+(dur?", con "+dur:"")+".";
     if(a.act)s+={sentado:" Pasa casi todo el día sentado.",pie:" Pasa buena parte del día de pie o caminando.",fisico:" Tiene un trabajo físico pesado."}[a.act]||"";
     if(a.lugar!=="gym"){var eq=a.equipo||[];s+=eq.indexOf("nada")>=0||!eq.length?" En casa solo usa su peso corporal.":" En casa tiene "+eq.map(function(x){return lab("equipo",x).toLowerCase()}).join(", ")+"."}
+    if(a.lugar!=="gym"&&(a.lagart||a.sentad)){var nv=[];if(a.lagart)nv.push("lagartijas: "+lab("lagart",a.lagart).toLowerCase());if(a.sentad)nv.push("sentadilla sin peso: "+lab("sentad",a.sentad).toLowerCase());if(a.equil)nv.push("zancadas: "+lab("equil",a.equil).toLowerCase());s+=" Su nivel hoy, "+nv.join("; ")+"."}
     var pr=(a.prio||[]).filter(function(p){return p!=="ning"});if(pr.length)s+=" Quiere trabajar más "+pr.map(function(p){return lab("prio",p).toLowerCase()}).join(" y ")+".";
     var cp=cardioPlan(a);if(cp)s+=" Cardio al final: "+cp.min+" min"+(cp.machine?" en "+cp.machine.toLowerCase():"")+".";
     var z=zonas(a);s+=z.length?" Tiene molestias en "+z.map(function(x){var sd=(a.lado||{})[x];return ZN[x].toLowerCase()+(sd==="izq"||sd==="der"?" ("+ladoTxt(x,sd).trim()+")":"")}).join(", ")+", así que su rutina se adapta para proteger esas zonas.":" No reporta lesiones.";

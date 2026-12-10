@@ -396,6 +396,7 @@ textarea.inp{min-height:76px;resize:vertical}
 .ct-mach{font-weight:700;font-size:15px}
 .cd-real{display:flex;flex-direction:column;gap:10px;border-top:1px dashed var(--line);padding-top:12px}
 .alarm{position:relative;min-height:100vh;min-height:100dvh;background:var(--accent);color:var(--accent-ink);display:flex;flex-direction:column;align-items:center;gap:10px;padding:calc(18px + env(safe-area-inset-top,0px)) 20px calc(22px + env(safe-area-inset-bottom,0px));text-align:center;overflow:hidden}
+.ligav{display:flex;align-items:center;gap:8px;min-height:44px;font-size:17px}.ligav i{width:26px;height:26px;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(255,255,255,.25)}.ligav small{color:var(--mut,#888);font-size:12px}
 .alarm::before{content:"";position:absolute;inset:-20%;background:radial-gradient(circle at 50% 30%,rgba(255,255,255,.28),transparent 55%);pointer-events:none}
 .al-head{width:100%;display:flex;justify-content:space-between;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;opacity:.9;position:relative}
 .al-over{font-variant-numeric:tabular-nums}
@@ -603,6 +604,7 @@ html.bigtext .line,html.bigtext .card,html.bigtext .ex,html.bigtext .day,html.bi
 .qo[aria-pressed="true"] .qt-ck{opacity:1;transform:none}
 .qt-i[aria-pressed="true"]{background:linear-gradient(225deg,color-mix(in srgb,var(--accent) 34%,var(--surface)),var(--accent-soft) 60%)}
 .qt-i[aria-pressed="true"] .qt-ic{background:var(--accent);color:#fff;transform:scale(1.06)}
+.qpx{display:block;width:100%;height:92px;border-radius:12px;background:#1A1D24 center/cover no-repeat}.qt.odd .qt-i:last-child:nth-child(odd) .qpx{width:92px;height:72px;flex:none}
 .qt-body{display:block;height:92px;align-self:center}.qt-body .bd{height:100%;width:auto}
 /* rueda de edad */
 .wheel{position:relative;height:280px;width:min(240px,70vw);margin:8px auto 0;border-radius:28px;background:var(--surface);border:1px solid var(--line);box-shadow:0 18px 40px -22px rgba(0,0,0,.5);padding:0 18px;box-sizing:border-box}
@@ -1066,6 +1068,9 @@ function loaderHTML(p,ei){
 }
 /* ===== Máquinas con peso máximo: al llegar al tope se suman discos extra en el cuerno/pin (un solo punto de carga) ===== */
 function xpTotal(e,arr){return Math.round((num(e.maxW)+(arr||[]).reduce((a,b)=>a+b,0))*10)/10}
+/* v163: la liga se elige por color (de la más suave a la más fuerte) */
+function ligaBoxHTML(e,w){const v=Math.max(1,Math.min(5,Math.round(num(w))||1)),n=ligaN(e,v);
+  return `<div class="stepper"><label>Liga ${e.band==="corta"?"corta":"larga"}</label><div class="ligav" id="ligav"><i style="background:${LIGAC[n]}"></i><b>${n}</b><small>${v} de 5</small></div><input type="hidden" id="in-w" value="${v}"><div class="pm"><button data-st="w" data-d="-1" aria-label="Más suave">−</button><button data-st="w" data-d="1" aria-label="Más fuerte">+</button></div></div>`}
 function xpBoxHTML(e,arr){const t=xpTotal(e,arr);return `<div class="stepper"><label>Peso total</label><div class="totbig">${fmtN(t)}<small>lb</small></div><input type="hidden" id="in-w" value="${t}"></div>`}
 function xpPanelHTML(e,arr){const MX=num(e.maxW);
   return `<div class="card loader xp"><div class="row" style="justify-content:space-between;gap:8px"><div class="eyebrow">Máquina al máximo · discos extra</div><button class="btn ghost" id="xp-undo" ${arr.length?"":"disabled"}>Quitar último</button></div>
@@ -1116,7 +1121,13 @@ function buildPlan(ex){const plan=[];groupsOf(ex).forEach((g,gi)=>{const r=Math.
 const UPSVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
 function repTop(r){const s=String(r||"").toLowerCase();if(/\d\s*(s|seg|segundos|min|minutos)\b/.test(s))return 0;const n=(s.match(/\d+/g)||[]).map(Number);return n.length?Math.max(...n):0}
 function progAt(e){return parseInt(e.progAt,10)||repTop(e.reps)}
-function progInc(e){const v=num(e.progInc);return v>0?v:e.load==="plates1"?5:e.load?10:5}
+function progInc(e){if(e.band)return 1;const v=num(e.progInc);return v>0?v:e.load==="plates1"?5:e.load?10:5}
+/* v163: ejercicios con liga: el "peso" es el nivel de la liga (1-5) y la progresión es por color */
+const LIGAS={larga:["amarilla","roja","negra","morada","verde"],corta:["verde","azul","amarilla","roja","negra"]};
+const LIGAC={amarilla:"#F2C12E",roja:"#D23A2E",negra:"#26282C",morada:"#7B4BB3",verde:"#3B9C4E",azul:"#2F6ECF"};
+const ligaN=(e,v)=>{const L=LIGAS[e.band]||LIGAS.larga,i=Math.max(1,Math.min(5,Math.round(num(v))||1));return L[i-1]};
+const ligaTxt=(e,v)=>"liga "+ligaN(e,v);
+const wFmt=(e,v)=>e&&e.band?ligaTxt(e,v):fmtN(v)+" lb";
 function wLb(r){return r?num(r.w??String(r.weight||"").match(/\d+(?:[.,]\d+)?/)?.[0]??0):0}
 /* ===== Progresión v58: lo primordial es la SERIE ANTERIOR (misma lógica en Reps Coach y Reps) =====
    Dentro de la sesión, cada serie sale de cómo fue la serie anterior:
@@ -1140,7 +1151,7 @@ const roundDl=w=>Math.max(0,Math.round(w*0.8/5)*5);
 const baseW=e=>num(String(e.weight??"").match(/\d+(?:[.,]\d+)?/)?.[0]||0);
 const LOWREPS=6,DROP=.8;
 function roundStep(w,e){const st=progInc(e)||5;return Math.max(st,Math.round(w/st)*st)}
-const dropW=(w,e)=>w>0?Math.min(w-(progInc(e)||5),roundStep(w*DROP,e)):0;     // 20% menos, al paso de la máquina (y al menos un paso)
+const dropW=(w,e)=>e.band?Math.max(1,w-1):w>0?Math.min(w-(progInc(e)||5),roundStep(w*DROP,e)):0;     // 20% menos, al paso de la máquina (y al menos un paso)
 const topR=cap=>({lo:Math.max(1,cap-2),hi:cap});
 function bandOf(rp,cap){let hi=Math.max(8,rp+(rp%2));hi=Math.min(hi,cap);return{lo:Math.max(LOWREPS,hi-2),hi}}   // 6-7 → 6-8 · 8 → 6-8 · 9 → 8-10
 const feelOf=r=>FEEL[r?.feel]?r.feel:"media";
@@ -1148,8 +1159,9 @@ const feelOf=r=>FEEL[r?.feel]?r.feel:"media";
    o.same: dentro de la misma sesión · o.frozen: energía baja/descarga · o.age */
 function nextFrom(e,r,o={}){
   const base=parseRange(e.reps);if(!base||!r)return null;
-  const t=parseRange(r.tgt)||base,rp=num(r.reps),W=wLb(r),f=feelOf(r),cap=capOf(e),inc=progInc(e),fl=FEEL[f].t.toLowerCase(),wt=v=>fmtN(v)+" lb";
-  const out=(w,range,why,kind)=>({w,range:typeof range==="string"?range:rStr(range),why,kind});
+  const t=parseRange(r.tgt)||base,rp=num(r.reps),W=wLb(r),f=feelOf(r),cap=capOf(e),inc=progInc(e),fl=FEEL[f].t.toLowerCase(),wt=v=>wFmt(e,v);
+  const out0=(w,range,why,kind)=>({w,range:typeof range==="string"?range:rStr(range),why,kind}),
+    out=(w,range,why,kind)=>e.band&&w>5?out0(W,range,"ya usas la liga más fuerte ("+ligaN(e,5)+"): más reps o más lento","igual"):out0(w,range,why,kind);
   if(rp<LOWREPS){if(W>0){const w=dropW(W,e);return out(w,topR(cap),`${rp} reps con ${wt(W)} → baja 20% a ${wt(w)}, meta ${rStr(topR(cap))}`,"baja")}
     return out(0,bandOf(LOWREPS,cap),`${rp} reps → meta ${rStr(bandOf(LOWREPS,cap))}`,"ajuste")}
   if(rp<t.lo){const b=bandOf(rp,cap);return out(W,b,`${rp} de ${rStr(t)} → mismo peso, meta ${rStr(b)}`,"ajuste")}
@@ -1177,10 +1189,10 @@ function planFor(e,ctx){
   const def=out(pw,base?rStr(base):String(e.reps||""),"","rutina");
   const L=ctx.last,sets=(L?.sets||[]).filter(Boolean);
   const fresh=!base||num(e.tWork)>0||e.progOff||!sets.length||(L.base&&(num(L.base.w)!==pw||String(L.base.reps??"")!==String(e.reps??"")));
-  if(fresh){if(ctx.deload&&pw)return out(roundDl(pw),def.ranges[0],"Semana de recuperación: 20% menos peso","descarga");
+  if(fresh){if(ctx.deload&&pw)return out(e.band?Math.max(1,pw-1):roundDl(pw),def.ranges[0],"Semana de recuperación: 20% menos peso","descarga");
     if(sets.length&&L.base&&base&&!e.progOff&&!num(e.tWork))return{...def,why:"Tu entrenador ajustó esta rutina: arrancamos desde ahí",whys:["Tu entrenador ajustó esta rutina: arrancamos desde ahí"]};return def}
   const R=refSet(sets),rt=parseRange(R.tgt)||base,W=wLb(R);
-  if(ctx.deload)return out(W?roundDl(W):0,rStr(rt),"Semana de recuperación: 20% menos peso","descarga");
+  if(ctx.deload)return out(e.band?Math.max(1,W-1):W?roundDl(W):0,rStr(rt),"Semana de recuperación: 20% menos peso","descarga");
   if(ctx.energy==="bajo")return out(W,rStr(rt),"Llegaste con energía baja: hoy repetimos lo de la vez pasada","igual");
   if(L.en==="bajo")return out(W,rStr(rt),"La vez pasada llegaste con energía baja: repetimos ese peso","igual");
   const nx=nextFrom(e,{...R,tgt:rStr(rt)},{age:ctx.age});
@@ -1251,14 +1263,14 @@ function nextOfEx(e,res,o){const d=(res||[]).filter(Boolean);if(!d.length||!auto
   const R=refSet(sets);let cond=why.split(" → ")[0];if(!/lb/.test(cond))cond+=` con ${fmtN(wLb(R))} lb`;cond=/energía baja|recuperación/.test(why)?why:"serie más pesada: "+cond;
   const ap=o.c?.progMode==="aprobar"&&nx.kind==="peso"?" · tu coach aprueba la subida":"";
   return{ex:e.name,kind:nx.kind==="rutina"?"igual":nx.kind,to:nx.w,from:wLb(R),range:nx.ranges[0],cause:cond,
-    t:`Serie 1: <b>${nx.w?fmtN(nx.w)+" lb":"—"}</b> · meta <b>${esc(nx.ranges[0])}</b> <span class="muted">(${esc(cond)}${ap})</span>${intra?`<br><span class="muted">Hoy: ${esc(intra)}</span>`:""}`}}
+    t:`Serie 1: <b>${nx.w?wFmt(e,nx.w):"—"}</b> · meta <b>${esc(nx.ranges[0])}</b> <span class="muted">(${esc(cond)}${ap})</span>${intra?`<br><span class="muted">Hoy: ${esc(intra)}</span>`:""}`}}
 const autoOnE=e=>!!parseRange(e.reps)&&!num(e.tWork)&&!e.progOff;
 function nextSummary(){const out=[];P.ex.forEach((e,i)=>{const x=nextOfEx(e,P.res[i],{dl:P.dl,en:P.energyStart,age:CLIENT?.age,c:CLIENT});if(x)out.push(x)});return out}
 function nextHTML(list,dlNext){if(!list.length&&!dlNext)return"";const ic={peso:"↑",rango:"↗",igual:"=",descarga:"↻",baja:"↓",ajuste:"↘"};
   return `<div class="card stack"><div class="eyebrow">Para tu próxima sesión</div><div class="nextbox">${list.map(x=>`<div class="nx ${x.kind}"><i>${ic[x.kind]}</i><div><div style="font-weight:700">${esc(x.ex)}</div><div>${x.t}</div></div></div>`).join("")}
     ${dlNext?`<div class="nx descarga"><i>↻</i><div><div style="font-weight:700">La próxima semana es de recuperación</div><div>Juntaste los días cansados de esta semana: peso 20% menor para que te recuperes.</div></div></div>`:""}</div></div>`}
 /* campos extra del ejercicio que viajan de Reps Coach a Reps (progreso, máximo de la máquina, intervalos) */
-const XF=["progAt","progInc","progOff","maxW","tWork","tRest"];
+const XF=["progAt","progInc","progOff","maxW","tWork","tRest","band"];
 function xf(e){const o={};XF.forEach(k=>{if(e&&e[k]!=null&&e[k]!=="")o[k]=e[k]});return o}
 function lastTime(name){const l=LOGS.filter(x=>exKey(x.exName)===exKey(name)&&!x.dl).sort((a,b)=>b.date.localeCompare(a.date))[0];return l?{date:l.date,sets:l.sets}:null}
 /* ===== Alarma de fin de descanso ===== */
@@ -1441,7 +1453,7 @@ function drawUI0(){
     const lk=[...P.plan.keys()].slice(0,P.i).reverse().find(k=>P.res[P.plan[k].ei]?.[P.plan[k].si]),lr=lk!=null?P.res[P.plan[lk].ei][P.plan[lk].si]:null,le=lk!=null?P.ex[P.plan[lk].ei]:null;
     paint(el,`<div class="in restv">${head("Descanso")}${hold3d(e)}
       <div class="card restcard"><div class="rt"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--line)" stroke-width="9"/><circle id="ring" cx="60" cy="60" r="52" fill="none" stroke="${P.lastFeel?FEEL[P.lastFeel].c:"var(--accent)"}" stroke-width="9" stroke-linecap="round" stroke-dasharray="326.7"/></svg><div class="t" id="t-left"></div></div>
-        <div class="rs">${lr?`<div style="font-size:13px" class="muted">Última serie: <b style="color:var(--ink)">${esc(lr.reps)} × ${fmtN(lr.w)} ${uOf(le)}</b>${lr.feel&&FEEL[lr.feel]?` · ${FEEL[lr.feel].t.toLowerCase()}`:""}</div>`:""}
+        <div class="rs">${lr?`<div style="font-size:13px" class="muted">Última serie: <b style="color:var(--ink)">${esc(lr.reps)} × ${le&&le.band?esc(ligaTxt(le,lr.w)):fmtN(lr.w)+" "+uOf(le)}</b>${lr.feel&&FEEL[lr.feel]?` · ${FEEL[lr.feel].t.toLowerCase()}`:""}</div>`:""}
           <div class="row" style="gap:8px"><button class="btn" data-rest="-15">−15 s</button><button class="btn" data-rest="15">+15 s</button></div>
           <button class="mini-link" id="snd" style="align-self:flex-start">${ICON.bell} Alarma ${SOUND?"con sonido":"solo vibración"}</button></div></div>
       ${nextCardC(s,trans,true)}
@@ -1473,12 +1485,12 @@ function drawUI0(){
     <div class="goal"><span>Meta <b>${esc(tgt)}</b> reps</span>${num(w)||pw||e.weight?`<span><b>${fmtN(num(w)||pw||e.weight)} ${u}${e.equip==="db"?" c/u":""}</b></span>`:""}${e.load?`<span>${LOADNAME[e.load]}</span>`:""}${e.equip&&!(e.equip==="db"&&!e.uni)?`<span>${eqCaption(e)}</span>`:""}</div>
     <div class="hbtns">${!P.res[s.ei].some(Boolean)&&altsFor(e).length?`<button class="swapm" id="p-swap">⇄ Cambiar máquina</button>`:e.swapFrom?`<span style="font-size:12.5px;opacity:.9">En lugar de ${esc(e.swapFrom)}</span>`:""}<button class="swapm hurtm${hurtOf(e.name)?" on":""}" id="p-hurt">${hurtOf(e.name)?"Molestia: "+esc(PERFIL.ZN[hurtOf(e.name).zona]||""):"Me molesta"}</button></div>
     <div class="sdots">${Array.from({length:e.sets},(_,i)=>{const r=P.res[s.ei][i];const k=P.plan.findIndex(x=>x.ei===s.ei&&x.si===i);return r&&i!==s.si&&k>=0?`<button class="sdv" data-jump="${k}" style="--fc:${FEEL[r.feel]?.c||"#fff"}" aria-label="Corregir serie ${i+1}">${esc(r.reps)}×${fmtN(r.w)}</button>`:`<i class="${r?"done":i===s.si?"cur":""}"></i>`}).join("")}</div>${P.res[s.ei].some((r,i)=>r&&i!==s.si)?`<div class="sdhint">Toca una serie hecha para corregirla</div>`:""}</div>
-    ${e.img?`<div class="pmedia">${animOf(e.img)?animFrame(animOf(e.img),e.name,false,discOf(e,s.ei)):`<img src="${esc(e.img)}" alt="${esc(e.name)}">`}</div>`:""}
+    ${e.img?`<div class="pmedia">${animOf(e.img)?animFrame(animOf(e.img),e.name,false,discOf(e,s.ei),e.band?ligaN(e,w):""):`<img src="${esc(e.img)}" alt="${esc(e.name)}">`}</div>`:""}
     ${P.dl?`<div class="dlbar">↻ Semana de recuperación: 20% menos peso. Que todo se sienta Fácil.</div>`:""}
     ${whyChip(cp.kind,whyT,lastTxt?lastTxt+(act?(act.startsWith("→")?" ":". ")+act:""):"")}
     ${e.notes?`<div class="card" style="padding:10px 12px;font-size:14px"><b>${esc(ME.trainer)}:</b> ${esc(e.notes)}</div>`:""}
     <div class="big-in"><div class="stepper"><label for="in-r">Reps hechas</label><input id="in-r" inputmode="numeric" value="${esc(reps)}"><div class="pm"><button data-st="r" data-d="-1" aria-label="Menos">−</button><button data-st="r" data-d="1" aria-label="Más">+</button></div></div>
-      ${e.load?totalBoxHTML(P,s.ei):xpOn?xpBoxHTML(e,P.xp[s.ei]):`<div class="stepper"><label for="in-w">${e.equip==="db"?"Lb c/mancuerna":"Peso (lb)"}</label><input id="in-w" inputmode="decimal" value="${esc(w)}" placeholder="—"><div class="pm"><button data-st="w" data-d="-${u==="lb"?5:2.5}" aria-label="Menos">−</button><button data-st="w" data-d="${u==="lb"?5:2.5}" aria-label="Más">+</button></div></div>`}</div>
+      ${e.load?totalBoxHTML(P,s.ei):e.band?ligaBoxHTML(e,w):xpOn?xpBoxHTML(e,P.xp[s.ei]):`<div class="stepper"><label for="in-w">${e.equip==="db"?"Lb c/mancuerna":"Peso (lb)"}</label><input id="in-w" inputmode="decimal" value="${esc(w)}" placeholder="—"><div class="pm"><button data-st="w" data-d="-${u==="lb"?5:2.5}" aria-label="Menos">−</button><button data-st="w" data-d="${u==="lb"?5:2.5}" aria-label="Más">+</button></div></div>`}</div>
     ${!e.load&&e.equip?eqBoxHTML(e,num(w),u):""}
     ${xpOn?xpPanelHTML(e,P.xp[s.ei]):MX>0&&num(w)>=MX?xpBtnHTML(e):""}
     ${e.load?loaderHTML(P,s.ei):""}
@@ -1546,7 +1558,7 @@ function logSet(feel,btn){if(bursting)return;const reps=$("#in-r").value.trim();
   const wasDone=!!P.res[s.ei][s.si]||!!P.sskip?.[skey(s)]||P.plan.some((x,i)=>i>P.i&&stepDone(x));
   const prevBest=Math.max(0,...hist.map(x=>x.maxW));const sessBest=Math.max(0,...P.res[s.ei].filter((r,i)=>r&&i!==s.si).map(r=>num(r.w)));
   const isPR=!wasDone&&w>0&&prevBest>0&&w>prevBest&&w>sessBest;
-  burstWith(btn,isPR?"#C8961E":FEEL[feel].c,isPR?"¡Nuevo récord!":FEEL[feel].t,isPR?`${esc(e.name)} · ${fmtN(w)} ${uOf(e)} (antes ${fmtN(prevBest)})`:`Serie ${s.si+1} de ${esc(e.name)}`,()=>{if(P.sskip)delete P.sskip[skey(s)];P.lastAt=Date.now();P.res[s.ei][s.si]={reps,w,feel,tgt:P.res[s.ei][s.si]?.tgt||tgtOf(s.ei,s.si),...(e.load?{plates:[...(P.plates[s.ei]||[])],bar:P.bars[s.ei]}:{}),...(Array.isArray(P.xp?.[s.ei])?{xp:[...P.xp[s.ei]],base:num(e.maxW)}:{})};P.lastFeel=feel;
+  burstWith(btn,isPR?"#C8961E":FEEL[feel].c,isPR?"¡Nuevo récord!":FEEL[feel].t,isPR?`${esc(e.name)} · ${e.band?esc(ligaTxt(e,w)):fmtN(w)+" "+uOf(e)} (antes ${e.band?esc(ligaN(e,prevBest)):fmtN(prevBest)})`:`Serie ${s.si+1} de ${esc(e.name)}`,()=>{if(P.sskip)delete P.sskip[skey(s)];P.lastAt=Date.now();P.res[s.ei][s.si]={reps,w,feel,tgt:P.res[s.ei][s.si]?.tgt||tgtOf(s.ei,s.si),...(e.load?{plates:[...(P.plates[s.ei]||[])],bar:P.bars[s.ei]}:{}),...(Array.isArray(P.xp?.[s.ei])?{xp:[...P.xp[s.ei]],base:num(e.maxW)}:{})};P.lastFeel=feel;
     const nsi=P.res[s.ei].findIndex((x,i)=>i>s.si&&!x);
     if(!wasDone&&nsi>0&&autoOn(e)){const cp=curPlan(s.ei,nsi),to=cp.w,from=wLb(P.res[s.ei][s.si]);
       if(to>0&&Math.abs(to-from)>.01){if(e.load)P.plates[s.ei]=greedyPlates(to,P.bars[s.ei]||0,multOf(e));
@@ -1799,7 +1811,7 @@ $("#player").addEventListener("click",e=>{
     t.dataset.armed="1";toast(linked()?`Toca otra vez para terminar. También se cierra en el teléfono de ${ME.trainer}.`:"Toca otra vez para salir. Lo que no guardes se pierde.");setTimeout(()=>{if(t.isConnected)delete t.dataset.armed},3000);return}
   if(t.dataset.en){if(bursting)return;const k=t.dataset.en;return burstWith(t,ENERGY[k].c,"Energía "+ENERGY[k].t.toLowerCase(),"¡A darle!",()=>{P.energyStart=k;P.phase="set";draw()})}
   if(t.id==="en-skip"){P.phase="set";return draw()}
-  if(t.dataset.st){const inp=$(t.dataset.st==="r"?"#in-r":"#in-w");inp.value=String(Math.max(0,Math.round((num(inp.value)+ +t.dataset.d)*10)/10));if(t.dataset.st==="w"){const ex=P.ex[stepNow().ei];refreshEq(ex,uOf(ex))}setDraft();
+  if(t.dataset.st){const inp=$(t.dataset.st==="r"?"#in-r":"#in-w");inp.value=String(Math.max(0,Math.round((num(inp.value)+ +t.dataset.d)*10)/10));if(t.dataset.st==="w"){const be=P.ex[stepNow().ei];if(be&&be.band){const v=Math.max(1,Math.min(5,num(inp.value)||1));inp.value=String(v);const lv=$("#ligav"),n=ligaN(be,v);if(lv)lv.innerHTML=`<i style="background:${LIGAC[n]}"></i><b>${n}</b><small>${v} de 5</small>`;document.querySelectorAll("iframe.anim3d").forEach(f=>{try{f.contentWindow.postMessage({t:"liga",v:n},"*")}catch(e){}});setDraft();return}}if(t.dataset.st==="w"){const ex=P.ex[stepNow().ei];refreshEq(ex,uOf(ex))}setDraft();
     if(t.dataset.st==="w"){const ex=P.ex[stepNow().ei],MX=num(ex.maxW);if(MX>0&&!ex.load&&!!$("#xp-on")!==(num(inp.value)>=MX))redrawKeep()}return}
   if(t.dataset.feel)return logSet(t.dataset.feel,t);
   if(t.dataset.iv)return ivAction(t.dataset.iv);
@@ -1846,14 +1858,14 @@ const params=new URLSearchParams(location.search);let AUTOJOIN=!!params.get("joi
 function gate(html){document.querySelector(".tabs").hidden=true;$("#app").innerHTML=`<div class="card" style="margin-top:10vh;padding:22px;display:flex;flex-direction:column;gap:12px">${html}</div>`}
 function toLbW(e){const w=num(String(e.weight||"").match(/\d+(?:[.,]\d+)?/)?.[0]||0);return e.unit==="kg"&&!/lb/i.test(e.weight||"")&&!e.load?Math.round(w/LB/2.5)*2.5:w}
 function eqFrom(e){const L=e.equip===undefined?Object.values(LIB).find(x=>exKey(x.name)===exKey(e.name)):null;const src=L||e;return{equip:src.equip||"",uni:!!src.uni,barType:src.barType||""}}
-let MEDIA={};const ANIMS={"elevacion-frontal-polea": "Elevación frontal en polea con grillete", "press-pecho-maquina": "Press de pecho en máquina", "press-pecho-mancuernas": "Press de pecho con mancuernas", "press-pecho-barra": "Press de pecho con barra", "pec-fly-maquina": "Pec fly en máquina", "fondos-maquina-hammer": "Fondos en máquina tipo Hammer", "cruce-poleas-abajo": "Cruce de poleas desde abajo", "extension-triceps-maquina": "Extensión de tríceps en máquina", "deltoides-posterior-polea": "Deltoides posterior unilateral en polea con grillete", "elevacion-frontal-mancuernas": "Elevación frontal con mancuernas", "elevacion-frontal-barra-fija": "Elevación frontal con barra fija", "press-hombro-maquina-hammer": "Press de hombro Hammer Strength (Iso-Lateral)", "press-hombro-mancuernas-banco": "Press de hombro con mancuernas en banco", "face-pull-polea": "Face pull en polea", "apertura-posterior-maquina": "Apertura posterior en máquina pec fly", "elevacion-lateral-mancuernas": "Elevación lateral con mancuernas", "elevacion-lateral-polea-grillete": "Elevación lateral con grillete en polea", "elevacion-lateral-maquina": "Elevación lateral en máquina", "extension-triceps-polea-soga": "Extensión de tríceps en polea con soga", "extension-triceps-polea-barra": "Extensión de tríceps en polea con barra", "jalon-pecho-abierto-barra": "Jalón al pecho con agarre abierto", "jalon-pecho-cerrado-triangulo": "Jalón al pecho con agarre cerrado (triángulo)", "remo-t": "Remo T con soporte de pecho", "jalon-nautilus": "Jalón unilateral en máquina Nautilus", "sentadilla-smith": "Sentadilla en Smith", "sentadilla-libre": "Sentadilla libre con barra", "sentadilla-hack": "Sentadilla en máquina hack", "prensa-inclinada": "Prensa inclinada 45°", "prensa-horizontal": "Prensa horizontal (asiento en riel, peso integrado)", "sentadilla-goblet": "Sentadilla goblet con mancuerna", "extension-cuadriceps": "Extensión de cuádriceps en máquina", "aductores-maquina": "Aductores en máquina (hacia adentro)", "abductores-maquina": "Abductores en máquina (hacia afuera)", "pantorrilla-de-pie": "Pantorrilla de pie en máquina", "pantorrilla-sentado": "Pantorrilla sentado (costurera)", "pantorrilla-prensa": "Pantorrilla en prensa horizontal", "curl-femoral-acostado": "Curl femoral acostado", "curl-femoral-sentado": "Curl femoral sentado", "peso-muerto-mancuernas": "Peso muerto rumano con mancuernas", "peso-muerto-barra": "Peso muerto rumano con barra", "hip-thrust": "Hip thrust con barra", "bulgara-mancuernas": "Sentadilla búlgara con mancuernas", "prensa-una-pierna": "Prensa horizontal a una pierna", "curl-biceps-barra-z": "Curl de bíceps con barra Z", "curl-martillo-alterno": "Curl martillo alternado con mancuernas", "curl-martillo": "Curl martillo con mancuernas", "curl-predicador-maquina": "Curl de bíceps predicador en máquina", "curl-martillo-polea-soga": "Curl martillo en polea con soga", "plancha": "Plancha (posición de plancha para abdomen)", "plancha-lateral-derecha": "Plancha lateral derecha", "plancha-lateral-izquierda": "Plancha lateral izquierda", "elevacion-piernas-acostado": "Elevación de piernas estiradas acostado", "elevacion-piernas-maquina": "Elevación de piernas estiradas en máquina (silla de capitán)", "elevacion-piernas-colgado": "Elevación de piernas estiradas colgado de barra alta", "ab-coaster": "Ab Coaster de frente", "elevacion-lateral-mancuernas-sentado": "Elevación lateral con mancuernas sentado", "curl-martillo-scott-invertido": "Curl martillo sentado en banco Scott (al revés)", "apertura-unilateral-pec-fly": "Apertura posterior unilateral en pec fly", "face-pull-sentado": "Face pull sentado en polea", "remo-abierto-polea-sentado": "Remo abierto sentado en polea con agarres D largos", "press-pecho-nautilus": "Press de pecho en máquina Nautilus con agarre abierto", "press-pecho-nautilus-cerrado": "Press de pecho en máquina Nautilus con agarre cerrado", "jalon-pecho-w-ancha": "Jalón al pecho con barra W ancha", "jalon-pecho-w-media": "Jalón al pecho con barra W media", "jalon-pecho-w-cerrada": "Jalón al pecho con barra W cerrada", "jalon-pecho-cerrado-neutro": "Jalón al pecho con agarre cerrado neutro", "jalon-pecho-cerrado-prono": "Jalón al pecho con agarre cerrado prono", "jalon-pecho-doble-d": "Jalón al pecho con agarre doble D", "extension-triceps-polea-neutro": "Extensión de tríceps en polea con agarre neutro", "extension-triceps-polea-prono": "Extensión de tríceps en polea con agarre prono", "extension-triceps-polea-doble-d": "Extensión de tríceps en polea con doble D", "remo-polea-w-ancha": "Remo sentado en polea con barra W ancha", "remo-polea-w-media": "Remo sentado en polea con barra W media", "remo-polea-w-cerrada": "Remo sentado en polea con barra W cerrada", "remo-polea-cerrado-neutro": "Remo sentado en polea con agarre cerrado neutro", "remo-polea-cerrado-prono": "Remo sentado en polea con agarre cerrado prono", "remo-polea-doble-d": "Remo sentado en polea con agarre doble D", "remo-polea-soga": "Remo sentado en polea con soga", "remo-polea-barra": "Remo sentado en polea con barra larga", "remo-t-cerrado": "Remo T con apoyo de pecho, agarre cerrado", "jalon-nautilus-dos": "Jalón en máquina Nautilus a dos manos", "curl-predicador-tko": "Curl de bíceps predicador en máquina TKO", "curl-biceps-nautilus": "Curl de bíceps en máquina Nautilus Nitro", "extension-triceps-hammer": "Extensión de tríceps en máquina Hammer Strength", "extension-triceps-tko": "Extensión de tríceps en máquina TKO", "extension-triceps-nautilus": "Extensión de tríceps en máquina Nautilus Nitro"};
+let MEDIA={};const ANIMS={"elevacion-frontal-polea": "Elevación frontal en polea con grillete", "press-pecho-maquina": "Press de pecho en máquina", "press-pecho-mancuernas": "Press de pecho con mancuernas", "press-pecho-barra": "Press de pecho con barra", "pec-fly-maquina": "Pec fly en máquina", "fondos-maquina-hammer": "Fondos en máquina tipo Hammer", "cruce-poleas-abajo": "Cruce de poleas desde abajo", "extension-triceps-maquina": "Extensión de tríceps en máquina", "deltoides-posterior-polea": "Deltoides posterior unilateral en polea con grillete", "elevacion-frontal-mancuernas": "Elevación frontal con mancuernas", "elevacion-frontal-barra-fija": "Elevación frontal con barra fija", "press-hombro-maquina-hammer": "Press de hombro Hammer Strength (Iso-Lateral)", "press-hombro-mancuernas-banco": "Press de hombro con mancuernas en banco", "face-pull-polea": "Face pull en polea", "apertura-posterior-maquina": "Apertura posterior en máquina pec fly", "elevacion-lateral-mancuernas": "Elevación lateral con mancuernas", "elevacion-lateral-polea-grillete": "Elevación lateral con grillete en polea", "elevacion-lateral-maquina": "Elevación lateral en máquina", "extension-triceps-polea-soga": "Extensión de tríceps en polea con soga", "extension-triceps-polea-barra": "Extensión de tríceps en polea con barra", "jalon-pecho-abierto-barra": "Jalón al pecho con agarre abierto", "jalon-pecho-cerrado-triangulo": "Jalón al pecho con agarre cerrado (triángulo)", "remo-t": "Remo T con soporte de pecho", "jalon-nautilus": "Jalón unilateral en máquina Nautilus", "sentadilla-smith": "Sentadilla en Smith", "sentadilla-libre": "Sentadilla libre con barra", "sentadilla-hack": "Sentadilla en máquina hack", "prensa-inclinada": "Prensa inclinada 45°", "prensa-horizontal": "Prensa horizontal (asiento en riel, peso integrado)", "sentadilla-goblet": "Sentadilla goblet con mancuerna", "extension-cuadriceps": "Extensión de cuádriceps en máquina", "aductores-maquina": "Aductores en máquina (hacia adentro)", "abductores-maquina": "Abductores en máquina (hacia afuera)", "pantorrilla-de-pie": "Pantorrilla de pie en máquina", "pantorrilla-sentado": "Pantorrilla sentado (costurera)", "pantorrilla-prensa": "Pantorrilla en prensa horizontal", "curl-femoral-acostado": "Curl femoral acostado", "curl-femoral-sentado": "Curl femoral sentado", "peso-muerto-mancuernas": "Peso muerto rumano con mancuernas", "peso-muerto-barra": "Peso muerto rumano con barra", "hip-thrust": "Hip thrust con barra", "bulgara-mancuernas": "Sentadilla búlgara con mancuernas", "prensa-una-pierna": "Prensa horizontal a una pierna", "curl-biceps-barra-z": "Curl de bíceps con barra Z", "curl-martillo-alterno": "Curl martillo alternado con mancuernas", "curl-martillo": "Curl martillo con mancuernas", "curl-predicador-maquina": "Curl de bíceps predicador en máquina", "curl-martillo-polea-soga": "Curl martillo en polea con soga", "plancha": "Plancha (posición de plancha para abdomen)", "plancha-lateral-derecha": "Plancha lateral derecha", "plancha-lateral-izquierda": "Plancha lateral izquierda", "elevacion-piernas-acostado": "Elevación de piernas estiradas acostado", "elevacion-piernas-maquina": "Elevación de piernas estiradas en máquina (silla de capitán)", "elevacion-piernas-colgado": "Elevación de piernas estiradas colgado de barra alta", "ab-coaster": "Ab Coaster de frente", "elevacion-lateral-mancuernas-sentado": "Elevación lateral con mancuernas sentado", "curl-martillo-scott-invertido": "Curl martillo sentado en banco Scott (al revés)", "apertura-unilateral-pec-fly": "Apertura posterior unilateral en pec fly", "face-pull-sentado": "Face pull sentado en polea", "remo-abierto-polea-sentado": "Remo abierto sentado en polea con agarres D largos", "press-pecho-nautilus": "Press de pecho en máquina Nautilus con agarre abierto", "press-pecho-nautilus-cerrado": "Press de pecho en máquina Nautilus con agarre cerrado", "jalon-pecho-w-ancha": "Jalón al pecho con barra W ancha", "jalon-pecho-w-media": "Jalón al pecho con barra W media", "jalon-pecho-w-cerrada": "Jalón al pecho con barra W cerrada", "jalon-pecho-cerrado-neutro": "Jalón al pecho con agarre cerrado neutro", "jalon-pecho-cerrado-prono": "Jalón al pecho con agarre cerrado prono", "jalon-pecho-doble-d": "Jalón al pecho con agarre doble D", "extension-triceps-polea-neutro": "Extensión de tríceps en polea con agarre neutro", "extension-triceps-polea-prono": "Extensión de tríceps en polea con agarre prono", "extension-triceps-polea-doble-d": "Extensión de tríceps en polea con doble D", "remo-polea-w-ancha": "Remo sentado en polea con barra W ancha", "remo-polea-w-media": "Remo sentado en polea con barra W media", "remo-polea-w-cerrada": "Remo sentado en polea con barra W cerrada", "remo-polea-cerrado-neutro": "Remo sentado en polea con agarre cerrado neutro", "remo-polea-cerrado-prono": "Remo sentado en polea con agarre cerrado prono", "remo-polea-doble-d": "Remo sentado en polea con agarre doble D", "remo-polea-soga": "Remo sentado en polea con soga", "remo-polea-barra": "Remo sentado en polea con barra larga", "remo-t-cerrado": "Remo T con apoyo de pecho, agarre cerrado", "jalon-nautilus-dos": "Jalón en máquina Nautilus a dos manos", "curl-predicador-tko": "Curl de bíceps predicador en máquina TKO", "curl-biceps-nautilus": "Curl de bíceps en máquina Nautilus Nitro", "extension-triceps-hammer": "Extensión de tríceps en máquina Hammer Strength", "extension-triceps-tko": "Extensión de tríceps en máquina TKO", "extension-triceps-nautilus": "Extensión de tríceps en máquina Nautilus Nitro", "press-pecho-piso-mancuernas": "Press de pecho en el piso con mancuernas", "press-cerrado-piso-mancuernas": "Press cerrado en el piso con mancuernas (agarre neutro)", "aperturas-piso-mancuernas": "Aperturas en el piso con mancuernas", "pullover-piso-mancuernas": "Pullover en el piso con mancuernas", "press-frances-piso-mancuernas": "Press francés en el piso con mancuernas", "press-hombro-mancuernas-de-pie": "Press de hombro de pie con mancuernas", "curl-biceps-mancuernas": "Curl de bíceps alternado con mancuernas", "pajaros-mancuernas": "Pájaros (apertura posterior inclinado) con mancuernas", "crunch-mancuerna": "Crunch con mancuerna en el pecho", "curl-femoral-mancuerna": "Curl femoral boca abajo con mancuerna", "pantorrilla-escalon-mancuernas": "Pantorrilla de pie en escalón con mancuernas", "marcha-maleta-mancuerna": "Marcha con mancuerna de un lado (tipo maleta)", "abduccion-lado-mancuerna": "Abducción de cadera acostado de lado con mancuerna", "hip-thrust-sillon-mancuerna": "Hip thrust en el sillón con mancuerna", "press-inclinado-sillon-mancuernas": "Press inclinado en el sillón con mancuernas", "remo-mancuerna-cama": "Remo a una mano con mancuerna apoyado en la cama", "sissy-squat-silla-mancuerna": "Sissy squat agarrado de una silla con mancuerna al pecho", "plancha-mochila": "Plancha con mochila en la espalda", "lagartijas-mochila": "Lagartijas con mochila en la espalda", "sentadilla-mochila": "Sentadilla con mochila abrazada al pecho", "elevacion-lateral-garrafones": "Elevación lateral con garrafones de agua", "curl-mochila": "Curl de bíceps con la mochila tomada de los tirantes", "elevacion-frontal-mochila": "Elevación frontal con la mochila tomada de los tirantes", "peso-muerto-una-pierna-mochila": "Peso muerto rumano a una pierna con mochila", "bulgara-sillon-mochila": "Sentadilla búlgara con mochila y el pie atrás en el sillón", "extension-rodilla-mesa-mochila": "Extensión de rodilla sentado en la mesa con la mochila en el tobillo", "curl-femoral-toalla": "Curl femoral deslizando los talones sobre una toalla", "hip-thrust-sillon-mochila": "Hip thrust en el sillón con la mochila sobre la cadera", "caminata-lateral-mochila": "Caminata lateral en media sentadilla con mochila", "pantorrilla-escalon-mochila": "Pantorrilla a una pierna en escalón con mochila", "lagartijas-pies-sillon": "Lagartijas con los pies arriba en el sillón", "aperturas-toallas": "Aperturas deslizando las manos sobre toallas (en rodillas)", "fondos-silla": "Fondos de tríceps en una silla", "lagartija-pike": "Lagartija pike (cadera arriba)", "elevacion-t-boca-abajo": "Elevación en T boca abajo", "jalon-toalla-boca-abajo": "Jalón boca abajo con toalla", "remo-invertido-mesa": "Remo invertido bajo una mesa", "extension-triceps-mesa": "Extensión de tríceps con peso corporal en la orilla de la mesa", "crunch-inverso": "Crunch inverso", "lagartija-pared": "Lagartija en la pared", "lagartija-sillon-manos": "Lagartija con las manos en el sillón", "lagartija-rodillas": "Lagartija con las rodillas apoyadas", "lagartijas": "Lagartijas", "sentadilla-mochila-espalda": "Sentadilla con mochila en la espalda", "bulgara-sillon": "Sentadilla búlgara con el pie atrás en el sillón", "peso-muerto-pie-atras-mancuernas": "Peso muerto con el pie de apoyo atrás y mancuernas", "peso-muerto-pie-atras-mochila": "Peso muerto con el pie de apoyo atrás y mochila", "curl-liga-larga": "Curl de bíceps con liga larga", "elevacion-lateral-liga": "Elevación lateral con liga larga a una mano", "press-hombro-liga": "Press de hombro con liga larga a una mano", "pull-apart-liga": "Separación de liga larga al frente (pull-apart)", "remo-liga-sentado": "Remo sentado con liga larga", "caminata-lateral-liga": "Caminata lateral con liga corta", "patada-gluteo-liga": "Patada de glúteo en cuadrupedia con liga corta", "puente-liga": "Puente de glúteo con liga corta", "almeja-liga": "Almeja acostado de lado con liga corta"};
 /* Animaciones 3D: el ejercicio guarda "anim:{id}"; en miniaturas se ve un póster y en el entrenamiento el visor 3D */
 function resolveImg(src){if(!src)return"";if(String(src).startsWith("media:"))return MEDIA[src.slice(6)]||"";if(String(src).startsWith("anim:"))return ANIMS[src.slice(5)]?"../anim/posters/"+src.slice(5)+".svg":"";return String(src).replace(/(^|\/)gifs\/([a-z0-9-]+)\.gif$/,"$1gifs/$2.webp")}   // GIFs servidos como WebP animado (≈85% menos peso)
 function animOf(src){const m=/anim\/posters\/([a-z0-9-]+)\.svg$/.exec(src||"");return m?m[1]:""}
 /* visor 3D: abre directo la página correcta (sin redirección) y muestra el póster mientras carga */
 const animSrc=id=>(id==="elevacion-frontal-polea"?"../anim/visor.html":"../anim/visor-ejercicios.html")+"?ej="+encodeURIComponent(id);
 const animBg=id=>/^[a-z0-9-]+$/.test(id)?`background:#15181E url(../anim/posters/${id}.svg) center/cover no-repeat`:"background:#15181E";
-function animFrame(id,name,eager,disc){const mo=CLIENT&&CLIENT.anim==="mujer"?"mujer":"hombre";return `<iframe class="anim3d"${eager?"":' loading="lazy"'} style="${animBg(id)}" src="${animSrc(id)}&modelo=${mo}&compact=1"${disc!=null?` data-discos="${esc(disc)}" onload="sendDiscos(this)"`:""} title="Técnica 3D: ${esc(name||"")}"></iframe>`}
+function animFrame(id,name,eager,disc,liga){const mo=CLIENT&&CLIENT.anim==="mujer"?"mujer":"hombre";return `<iframe class="anim3d"${eager?"":' loading="lazy"'} style="${animBg(id)}" src="${animSrc(id)}&modelo=${mo}&compact=1${liga?"&liga="+liga:""}"${disc!=null?` data-discos="${esc(disc)}" onload="sendDiscos(this)"`:""} title="Técnica 3D: ${esc(name||"")}"></iframe>`}
 /* v106: el visor carga en la máquina los discos por lado de la serie actual (tamaño y color de la app) */
 function sendDiscos(f){try{if(f&&f.contentWindow&&f.dataset.discos!=null)f.contentWindow.postMessage({t:"discos",d:f.dataset.discos},"*")}catch(e){}}
 const discOf=(e,ei)=>e&&e.load&&P&&P.plates?(P.plates[ei]||[]).join(","):null;
@@ -2093,11 +2105,13 @@ function viewMas(){const it=(attr,ic,t,s)=>`<button class="mrow" ${attr}><span c
     ${it('data-cgo="plantillas"','<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',"Rutinas","Plantillas para armar semanas")}
     ${it('data-cgo="biblioteca"','<path d="M2 12h3M19 12h3M5 8v8M19 8v8M8 6v12M16 6v12M8 12h8"/>',"Biblioteca","Ejercicios, fotos y 3D")}
     ${it('data-cgo="progreso"','<path d="M3 20h18M5 16l4-5 4 3 6-8"/>',"Progreso de clientes","Gráficas por cliente y ejercicio")}
+    ${it('id="demo-new"','<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/><path d="M19 3v6M16 6h6"/>',"Cliente de ejemplo","Contesta el cuestionario y prueba su rutina")}
     ${it('data-cgo="settings"','<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',"Ajustes del panel","Tu nombre, teléfono y avisos")}</div>
     ${WAIT.length?`<div class="eyebrow" style="margin:18px 0 8px">Coaches en espera · ${WAIT.length}</div><div class="card mlist">${WAIT.map(w=>`<a class="mrow" style="text-decoration:none;color:inherit" ${w.phone?`href="https://wa.me/${esc(String(w.phone).replace(/\D/g,""))}" target="_blank"`:w.email?`href="mailto:${esc(w.email)}"`:""}><span class="grow"><b>${esc(w.name||"Coach")}</b><small>${esc([w.clients?w.clients+" clientes":"",w.phone||w.email||""].filter(Boolean).join(" · "))}</small></span>${w.phone||w.email?'<span class="mch">›</span>':""}</a>`).join("")}</div>`:""}
     <div class="card mlist" style="margin-top:18px">${it('id="profile"','<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/>',"Perfil y avisos","Tema, letra grande y cerrar sesión")}</div>`}
 document.addEventListener("click",e=>{
   const ccl=e.target.closest("[data-cli]");if(ccl){coachGo({tab:"clientes",clientId:ccl.dataset.cli,cf:"cliente"});return}
+  if(e.target.closest("#demo-new")&&COACH){qzOpen("solo",{u:FB.auth.user,name:"Ejemplo casa",blank:true,demo:true});return}
   const cgo=e.target.closest("[data-cgo]");if(cgo){const v=cgo.dataset.cgo;coachGo(v==="settings"?{tab:"clientes",settings:true,cf:"settings"}:{tab:v});return}
   if(e.target.closest("[data-appback]")){window.__appBack();return}
   if(e.target.closest("#c-new")){coachGo({tab:"clientes",newClient:true,cf:"nuevo"});return}
@@ -2173,6 +2187,9 @@ const QI={"obj:grasa":'<path d="M12 2c2 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 3-7 1 
   "act:fisico":'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
   "equipo:manc":'<path d="M3 9v6M6 7v10M18 7v10M21 9v6M6 12h12"/>',
   "equipo:ligas":'<path d="M4 12c0-4 4-6 8-6s8 2 8 6-4 6-8 6-8-2-8-6z"/><path d="M9 12c0-1.5 1.5-2.5 3-2.5s3 1 3 2.5-1.5 2.5-3 2.5-3-1-3-2.5z"/>',
+  "equipo:ligasC":'<path d="M4 12c0-3 3.6-5 8-5s8 2 8 5-3.6 5-8 5-8-2-8-5z"/><path d="M4 12v2c0 3 3.6 5 8 5s8-2 8-5v-2"/>',
+  "equipo:ligasL":'<path d="M7 3c-2 0-3 1.5-3 3.5v11C4 19.5 5 21 7 21s3-1.5 3-3.5v-11C10 4.5 9 3 7 3zM17 3c-2 0-3 1.5-3 3.5v11c0 2 1 3.5 3 3.5s3-1.5 3-3.5v-11C20 4.5 19 3 17 3z"/>',
+  "equipo:tapete":'<path d="M3 15l4-6h14l-4 6z"/><path d="M3 15v2h14l4-6v-2"/>',
   "equipo:barra":'<path d="M2 5h20M6 5v3M18 5v3M9 8v5l3 3 3-3V8"/>',
   "equipo:banco":'<path d="M3 11h18M6 11v6M18 11v6M4 17h4M16 17h4"/>',
   "equipo:nada":'<circle cx="12" cy="4" r="2"/><path d="M12 8v6M7 10h10M9 21l3-7 3 7"/>',
@@ -2223,6 +2240,10 @@ const QUI={
     return `<div class="qz-opts qlug">${o.filter(x=>x[0]!=="ambos").map(card).join("")}
       <button class="qo ql2" aria-pressed="${qOn(q,a,"ambos")}" data-qv="ambos" style="--k:2"><span class="ql2-th"><i style="background-image:url(../img/lugar-gym.jpg)"></i><i style="background-image:url(../img/lugar-casa.jpg)"></i></span><span><b>Las dos</b><small>Unos días gym y otros en casa</small></span>${QCK2}</button></div>`},
   equipo:(q,a)=>qzTiles(q,a,{cls:"odd",nosub:1}),
+  /* v164: qué puede hacer hoy: cada opción con la foto de su ejercicio; de ahí arranca su escalera */
+  lagart:(q,a)=>qzTiles(q,a,{cls:"odd",art:x=>`<span class="qpx" style="background-image:url(../anim/posters/${QLAG[x[0]]}.svg)"></span>`}),
+  sentad:(q,a)=>qzLevels(q,a),
+  equil:(q,a)=>qzLevels(q,a),
   manc:(q,a)=>qzTiles(q,a,{cols:3}),
   dias:(q,a)=>{const n=a.dias?PERFIL.diasOk(a):0,on=new Set(n?diasK(a,n):[]);
     return `<div class="qz-opts qdn" style="grid-template-columns:repeat(${qOpts(q,a).length},minmax(0,1fr))">${qOpts(q,a).map((x,k)=>`<button class="qo qd" aria-pressed="${qOn(q,a,x[0])}" data-qv="${x[0]}" style="--k:${k}" aria-label="${x[1]}">${x[0]}</button>`).join("")}</div>
@@ -2234,6 +2255,8 @@ const QUI={
   cmaq:(q,a)=>qzTiles(q,a,{cls:"odd",nosub:1}),
   zonas:()=>qzBody("zonas")};
 const QREDRAW=new Set(["dias","exp"]);
+const QLAG={1:"lagartija-pared",2:"lagartija-sillon-manos",3:"lagartija-rodillas",4:"lagartijas",5:"lagartijas-mochila"};
+function qzLevels(q,a){const o=qOpts(q,a);return `<div class="qz-opts">${o.map((x,k)=>`<button class="qo qlv" aria-pressed="${qOn(q,a,x[0])}" data-qv="${x[0]}" style="--k:${k}"><span class="lv">${o.map((_,i)=>`<i class="${i<=k?"f":""}"></i>`).join("")}</span><span><b>${x[1]}</b>${x[2]?`<small>${x[2]}</small>`:""}</span></button>`).join("")}</div>`}
 /* v161: días elegidos en la semana (a.diasSem); si no coinciden con el número, los de siempre */
 function diasK(a,n){const ord=DLET.map(d=>d[0]),s=(a.diasSem||[]).filter(d=>ord.includes(d));return s.length===n?ord.filter(d=>s.includes(d)):SDAYS[n]}
 function wdTap(k){const a=QF.a,ord=DLET.map(d=>d[0]),max=+a.exp<=1?4:6;let s=new Set(a.dias?diasK(a,PERFIL.diasOk(a)):[]);
@@ -2255,9 +2278,9 @@ function wheelInit(){const w=$("#qz-wheel");if(!w)return;const items=[...w.query
   w.addEventListener("keydown",e=>{if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();w.scrollBy({top:e.key==="ArrowDown"?EH:-EH,behavior:"smooth"})}});
   items.forEach((el,i)=>el.onclick=()=>w.scrollTo({top:i*EH,behavior:"smooth"}))}
 function qzOpen(mode,o={}){
-  const old=CLIENT?.perfil?.a||PERF.doc?.a||{};
-  const ageOld=+(CLIENT?.age||0),edad=ageOld?(ageOld<30?"18":ageOld<40?"30":ageOld<50?"40":ageOld<60?"50":"60"):"";
-  QF={open:true,a:{...(edad?{edad}:{}),...(CLIENT?.anim?{pers:CLIENT.anim==="mujer"?"mujer":"hombre"}:{}),...structuredClone(old)},i:0,dir:1,stage:mode==="solo"&&!o.existing?"name":"q",mode,u:o.u||null,existing:!!o.existing,
+  const old=o.blank?{}:CLIENT?.perfil?.a||PERF.doc?.a||{};
+  const ageOld=o.blank?0:+(CLIENT?.age||0),edad=ageOld?(ageOld<30?"18":ageOld<40?"30":ageOld<50?"40":ageOld<60?"50":"60"):"";
+  QF={open:true,demo:!!o.demo,a:{...(edad?{edad}:{}),...(CLIENT?.anim&&!o.blank?{pers:CLIENT.anim==="mujer"?"mujer":"hombre"}:{}),...structuredClone(old)},i:0,dir:1,stage:mode==="solo"&&!o.existing?"name":"q",mode,u:o.u||null,existing:!!o.existing,
     name:o.name||CLIENT?.name||"",fromEdit:false};
   document.querySelector(".tabs").hidden=true;qzDraw();scrollTo(0,0)}
 function qzClose(){QF.open=false;document.querySelector(".tabs").hidden=false;render()}
@@ -2315,7 +2338,7 @@ function qzNext(){
 function qzBack(){QF.dir=-1;
   if(QF.stage==="e"){QF.stage="s";return qzDraw()}
   if(QF.stage==="s"){QF.stage="q";QF.i=qVis().length-1;return qzDraw()}
-  if(QF.stage==="name"){QF.open=false;return newUser()}
+  if(QF.stage==="name"){if(QF.demo)return qzClose();QF.open=false;return newUser()}
   if(QF.fromEdit){QF.fromEdit=false;QF.stage="e";return qzDraw()}
   if(QF.i>0){QF.i--;return qzDraw()}
   if(QF.mode==="solo"&&!QF.existing){QF.stage="name";return qzDraw()}
@@ -2371,7 +2394,29 @@ async function qzAccept(){
     const rk=PERFIL.riesgo(QF.a),zs=PERFIL.zonas(QF.a);
     if(rk.length||zs.length)notifyTrainer(`${QF.name||ME.name||"Tu cliente"}: revisa su perfil`,[rk.length?"Salud: "+rk.map(r=>PERFIL.lab("parq",r).toLowerCase()).join(", "):"",zs.length?"Molestias: "+zs.map(z=>PERFIL.ZN[z].toLowerCase()).join(", "):""].filter(Boolean).join(" · "),"entrenador/");
     qzThanks("¡Gracias!",`${esc(ME.trainer||"Tu entrenador")} ya tiene tu perfil.`);setTimeout(qzClose,1600);return}
+  if(QF.demo)return buildDemo();
   return buildSolo()}
+/* ===== v164: cliente de ejemplo (Más → Cliente de ejemplo). El coach contesta el cuestionario como si fuera alguien nuevo
+   y Reps arma la semana igual que para quien entrena solo, en un cliente "demo-casa" con su código, para abrirlo
+   en otro teléfono o en una ventana de incógnito. Se puede rehacer cuantas veces quieras: siempre es el mismo cliente y el mismo código. */
+async function buildDemo(){
+  const a=QF.a,id="demo-casa";qzThanks("Armando la semana de ejemplo…","Un momento.");
+  try{const prev=await FB.db.doc("clients/"+id).get().catch(()=>null),code=prev?.code||newCodeC();
+    const goal={musculo:"Ganar músculo",grasa:"Bajar grasa",fuerza:"Ganar fuerza",salud:"Salud y condición",volver:"Volver a entrenar"}[a.obj]||"",perfil=perfilData();
+    await casaCat();const week=makeWeek(await libOnce(),a);
+    await FB.db.doc("clients/"+id).set({name:(QF.name||"").trim()||"Ejemplo casa",goal,note:"",anim:a.pers||"hombre",age:PERFIL.edadNum(a),code,routine:week,
+      createdAt:prev?.createdAt||Date.now(),progMode:"auto",quiz:a,perfil,demo:true},{confirm:true});
+    await FB.db.doc("codes/"+code).set({clientId:id,at:Date.now()},{confirm:true});
+    await savePerfil(id,perfil);
+    const url=new URL("../cliente/?id="+encodeURIComponent(id),location.href).href,dias=Object.keys(week).length;
+    QF.stage="done";
+    qzShell(`<p class="qz-sec">Cliente de ejemplo</p><h1>Listo para probar</h1><p class="qz-help">${dias} días por semana${a.lugar==="casa"?" en casa":""}. Ábrelo en otro teléfono o en una ventana de incógnito y entra con este código:</p>
+      <div class="card" style="padding:16px;text-align:center;font-size:30px;font-weight:800;letter-spacing:.18em">${esc(code)}</div>
+      <p class="qz-help" style="word-break:break-all">${esc(url)}</p>`,
+      `<button class="go" id="demo-copy">Copiar link y código</button><button class="btn ghost" id="demo-close" style="align-self:center">Cerrar</button>`,{count:"Listo"});
+    $("#demo-copy").onclick=async()=>{try{await navigator.clipboard.writeText(url+"\nCódigo: "+code);toast("Copiado")}catch(e){toast("Mantén presionado el link para copiarlo")}};
+    $("#demo-close").onclick=()=>qzClose()}
+  catch(e){QF.stage="s";qzShell(`<p class="qz-sec">Cliente de ejemplo</p><h1>No se pudo crear</h1><p class="qz-help">Revisa tu internet e intenta otra vez.<br><small>${esc(e?.code||e?.message||"")}</small></p>`,`<button class="go" id="qz-yes">Reintentar</button>`,{count:"Error"})}}
 function maybeQuiz(){
   if(QF.open||!CLIENT||!PERF.loaded||selfMode()||COACH)return;
   if((PERF.doc?.v||0)>=PERFIL.V||(CLIENT.perfil?.v||0)>=PERFIL.V)return;
@@ -2416,6 +2461,18 @@ function homeOK(L,eq){const n=L.name||"";if(/dominadas|colgado de barra/i.test(n
 const HOMEFB={sentadilla:"Sentadilla con peso corporal",zancada:"Zancadas alternas sin peso",bisagra:"Peso muerto a una pierna sin peso",ext_cadera:"Puente de glúteo",curl_fem:"Curl femoral deslizando los pies (toalla)",
   pantorrilla:"Elevación de talones en escalón",empuje_h:"Flexiones (lagartijas)",empuje_v:"Flexiones pica",remo:"Superman con jalón de brazos",jalon_v:"Superman en Y",ext_codo:"Flexiones diamante",
   abd_cadera:"Abducción de cadera acostado de lado",hombro_post:"Superman en T",core_estab:"Plancha",core_flex:"Crunch abdominal"};
+/* v163: en casa la rutina sale de la Biblioteca 3D según el material: mancuernas básicas, ligas cortas, ligas largas y tapete.
+   Lagartijas en escalera (pared → sillón → rodillas → completa → con mochila) y pasos previos en sentadilla, búlgara y peso muerto. */
+let CASA_CAT=null;
+const CASA_EXTRA=new Set(["elevacion-lateral-mancuernas","peso-muerto-mancuernas","elevacion-frontal-mancuernas","sentadilla-goblet"]);
+async function casaCat(){if(CASA_CAT)return CASA_CAT;try{const r=await fetch("../anim/catalogo.json",{cache:"no-cache"}),j=await r.json();CASA_CAT=(j.ejercicios||[]).filter(e=>/^Casa ·/.test(e.var||"")||CASA_EXTRA.has(e.id))}catch(e){CASA_CAT=[]}return CASA_CAT}
+const LIGA_L=/^(curl-liga-larga|elevacion-lateral-liga|press-hombro-liga|pull-apart-liga|remo-liga-sentado)$/,LIGA_C=/^(caminata-lateral-liga|patada-gluteo-liga|puente-liga|almeja-liga)$/;
+const PISO=/^lagartijas(-mochila)?$|lagartija-rodillas|lagartija-pike|plancha|crunch|puente|almeja|patada|piso|boca-abajo|toalla|remo-liga-sentado|abduccion-lado|curl-femoral/;
+const LADDER={"lagartija-pared":1,"lagartija-sillon-manos":2,"lagartija-rodillas":3,"lagartijas":4,"lagartijas-mochila":5,"sentadilla-mochila":1,"sentadilla-mochila-espalda":2,
+  "bulgara-sillon":1,"bulgara-sillon-mochila":2,"peso-muerto-pie-atras-mochila":1,"peso-muerto-pie-atras-mancuernas":1,"peso-muerto-una-pierna-mochila":2};
+const casaNeed=id=>LIGA_L.test(id)?"ligasL":LIGA_C.test(id)?"ligasC":/mancuerna|goblet/.test(id)?"manc":"";
+function casaList(eq){return(CASA_CAT||[]).map(e=>{const need=casaNeed(e.id);return{id:"casa_"+e.id,anim:e.id,name:e.nombre,pattern:e.lib?.pattern||"",img:"anim:"+e.id,casa:true,need,
+  floor:PISO.test(e.id),lvl:LADDER[e.id]||0,band:need==="ligasL"?"larga":need==="ligasC"?"corta":"",notes:""}}).filter(x=>x.pattern&&(!x.need||eq.has(x.need)))}
 function libOnce(){return new Promise(r=>{let un=null,done=false;const fin=v=>{if(done)return;done=true;try{un&&un()}catch(e){}r(v)};
   un=FB.db.collection("library").onSnapshot(sn=>{const o={};sn.docs.forEach(d=>o[d.id]={id:d.id,...d.data()});if(Object.keys(o).length)fin(o)},()=>fin({}));setTimeout(()=>fin({}),12000)})}
 /* v159: express — cuerpo completo cada día y solo básicos, en parejas pierna + empuje y bisagra/glúteo + jalón */
@@ -2451,6 +2508,22 @@ function makeWeek(lib,a){
      v159: formato por tiempo (PERFIL.formato), mínimo 4 ejercicios por día, sin repetir el patrón de una zona
      lastimada, reps mínimas 8–10 donde hay molestia, principiantes hasta 4 días y cardio en días alternos con trabajo pesado. */
   const all=Object.values(lib),exp=+a.exp||0,nuevo=exp<=1,risk=PERFIL.riesgo(a).length>0,eq=new Set(a.equipo||[]),R=PERFIL.reglas(a),used=new Set(),week={};
+  if(eq.has("ligas")){eq.add("ligasC");eq.add("ligasL")}   // respuesta vieja: "ligas de resistencia" = las dos
+  if(eq.has("ligasC")||eq.has("ligasL"))eq.add("ligas");    // v164: los ejercicios de liga de la biblioteca también cuentan
+  const casaL=casaList(eq),old=+PERFIL.edadNum(a)>=60;
+  // nivel de la escalera de cada patrón: lagartijas 1-5 según experiencia (un paso menos a los 60+); los demás 1-2
+  // v164: si contestó qué puede hacer hoy (lagartijas, sentadilla, zancadas), la escalera arranca ahí
+  const lvlT=x=>x.pattern==="empuje_h"?(+a.lagart||Math.max(1,[2,3,4,5][Math.min(3,exp)]-(old?1:0))):
+    x.pattern==="sentadilla"&&a.sentad!=null&&a.sentad!==""?Math.max(1,+a.sentad):
+    /^(zancada|bisagra)$/.test(x.pattern)&&a.equil?(+a.equil===2&&a.sentad!=="0"?2:1):(exp>=2&&!old?2:1);
+  // la lagartija de su nivel va primero (aunque tenga mancuernas): es la progresión que eligió en el cuestionario
+  const homeRank=x=>(x.casa?4:0)+(x.need==="manc"?2:x.need?1.5:0)-(x.lvl?Math.abs(x.lvl-lvlT(x))*1.2:0)+(a.lagart&&x.pattern==="empuje_h"&&x.lvl===lvlT(x)?3:0);
+  const chair=a.sentad==="0";
+  // en casa: la segunda vez que sale un patrón en la semana se cambia de material (mancuernas ↔ ligas) para variar;
+  // la liga va primero en apertura posterior y abductores. El ejercicio de su escalón sí se repite: es su progresión.
+  const usedNeed={},atLvl=x=>x.lvl&&x.lvl===lvlT(x),
+    homeRank2=x=>homeRank(x)-((usedNeed[x.pattern]||new Set()).has(x.need||"bw")?1:0)+(x.band&&/hombro_post|abd_cadera/.test(x.pattern)?1:0),
+    usedK=(x,home)=>used.has(x.id)&&!(home&&atLvl(x))?1:0;   // le cuesta pararse de una silla: su sentadilla es a la silla, sin peso
   const F=PERFIL.formato(a),reps=PERFIL.reps(a),pesado=a.act==="fisico";
   const prio=(a.prio||[]).filter(p=>PERFIL.PRIO[p]),prioPats=new Set(prio.flatMap(p=>PERFIL.PRIO[p]));
   const absMode=prio.includes("abdomen")?"si":a.abs;
@@ -2460,8 +2533,11 @@ function makeWeek(lib,a){
   const cp=PERFIL.cardioPlan(a);
   const pick=(pats,home,day,strict)=>{const dayP=new Set(day.map(e=>e.pattern)),dayN=new Set(day.map(e=>exKey(e.name)));
     for(const pat of pats.split("|")){if(R.bannedPat(pat))continue;if(dayP.has(pat)&&(strict||hurtPat(pat)))continue;const uni=R.wantsUni(pat);
-      const o=all.filter(x=>x.pattern===pat&&!R.banned(x)&&!dayN.has(exKey(x.name||""))&&(!home||homeOK(x,eq)));
-      if(o.length){o.sort((p,q)=>(used.has(p.id)-used.has(q.id))||(uni?(isUni(q)*2+/mancuerna/i.test(q.name||"")-isUni(p)*2-/mancuerna/i.test(p.name||"")):0)||(nuevo&&!home?(machine(q)-machine(p)):0)||(p.name||"").localeCompare(q.name||""));return o[0]}
+      if(home&&chair&&pat==="sentadilla"&&!dayN.has(exKey("Sentadilla a la silla"))&&!R.banned({pattern:pat,name:"Sentadilla a la silla"}))
+        return{id:"fb_silla"+(used.has("fb_silla")?"2":""),name:"Sentadilla a la silla",pattern:pat,bw:true,lvl:0,
+          notes:"Siéntate despacio en la orilla de una silla y párate sin impulsarte con las manos"};
+      const o=(home?[...casaL,...all.filter(x=>homeOK(x,eq)&&!casaL.some(c=>exKey(c.name)===exKey(x.name||"")))]:all).filter(x=>x.pattern===pat&&!R.banned(x)&&!dayN.has(exKey(x.name||"")));
+      if(o.length){o.sort((p,q)=>(usedK(p,home)-usedK(q,home))||(home?homeRank2(q)-homeRank2(p):0)||(uni?(isUni(q)*2+/mancuerna/i.test(q.name||"")-isUni(p)*2-/mancuerna/i.test(p.name||"")):0)||(nuevo&&!home?(machine(q)-machine(p)):0)||(p.name||"").localeCompare(q.name||""));return o[0]}
       if(home&&HOMEFB[pat]){let nm=HOMEFB[pat];if(pat==="ext_codo"&&eq.has("banco"))nm="Fondos en banco o silla";if(pat==="empuje_h"&&exp===0)nm="Flexiones con rodillas apoyadas";if(pat==="jalon_v"&&eq.has("barra"))continue;
         if(R.banned({pattern:pat,name:nm})||dayN.has(exKey(nm)))continue;
         return{id:"fb_"+pat+(used.has("fb_"+pat)?"2":""),name:nm,pattern:pat,bw:true}}}return null};
@@ -2469,7 +2545,7 @@ function makeWeek(lib,a){
   const plan=a.dur==="20"?DK.map((_,i)=>XPRESS[i%2]):SPLITS[n];
   plan.forEach(([title,pats],di)=>{
     const home=a.lugar==="casa"||(a.lugar==="ambos"&&di%2===1);let ex=[];const cap=F.nEx;
-    const add=(pt,strict)=>{const L=pick(pt,home,ex,strict);if(!L)return false;used.add(L.id);ex.push(mk(L,false));return true};
+    const add=(pt,strict)=>{const L=pick(pt,home,ex,strict);if(!L)return false;used.add(L.id);if(home)(usedNeed[L.pattern]=usedNeed[L.pattern]||new Set()).add(L.need||"bw");ex.push(mk(L,false));return true};
     for(const pt of pats){if(ex.length>=cap)break;add(pt)}
     /* músculo prioritario: un ejercicio más de ese grupo si el día lo trabaja (no en express ni en biseries; ahí solo +1 serie) */
     if(prio.length&&!F.ss&&a.dur!=="20"){const dayP=new Set(pats.flatMap(x=>x.split("|")));
@@ -2492,11 +2568,15 @@ function makeWeek(lib,a){
     else{if(nuevo&&iso&&!risk)sets=Math.max(2,sets-1);
       if(pesado&&a.dur==="60"&&!iso&&!risk)sets=Math.max(2,sets-1);   // trabajo físico pesado: una serie menos en los básicos (solo en 60+)
       if(prioPats.has(L.pattern)&&!risk)sets=Math.min(4,sets+1)}
-    let rp=/core_estab/.test(L.pattern)?(L.reps||"30"):core?"15":L.bw&&!risk?"12-15":reps;
+    const bwC=L.bw||(L.casa&&!L.need);   // en casa sin mancuernas ni ligas: peso corporal o mochila
+    let rp=/core_estab/.test(L.pattern)?(L.reps||"30"):core?"15":bwC&&!risk?"12-15":reps;
     if(rp==="6-8"&&hurtPat(L.pattern))rp="8-10";                   // nada pesado donde hay molestia
-    const nt=[L.notes||"",R.note(L.pattern||"")].filter(Boolean).map(x=>/[.!?]$/.test(x.trim())?x.trim():x.trim()+".").join(" ");
-    return{name:L.name,pattern:L.pattern||"",...(L.bw?{}:{libId:L.id}),sets:String(sets),reps:rp,rest:String(iso||core?F.restIso:F.rest),
-      weight:"",unit:"lb",media:L.media||"",notes:nt,...(L.img?{img:L.img}:{}),load:L.load||"",bar:L.bar??"",equip:L.equip||"",uni:!!L.uni,barType:L.barType||"",ss:false}}
+    const nxL=/^fb_silla/.test(L.id||"")?casaL.find(x=>x.pattern==="sentadilla"&&x.lvl===1):L.lvl?(casaL.find(x=>x.pattern===L.pattern&&x.lvl===L.lvl+1&&x.need===L.need)||casaL.find(x=>x.pattern===L.pattern&&x.lvl===L.lvl+1)):null,
+      extra=[L.band?"Sube al siguiente color de liga cuando llegues al tope de repeticiones.":"",nxL?"Cuando hagas 15 fácil, pasa a: "+nxL.name:"",L.floor&&!eq.has("tapete")?"Sin tapete: pon una toalla doblada debajo.":""];
+    const nt=[L.notes||"",R.note(L.pattern||""),...extra].filter(Boolean).map(x=>/[.!?]$/.test(x.trim())?x.trim():x.trim()+".").join(" ");
+    const bandW=L.band?String(exp<=0?1:L.band==="corta"&&exp>=2?3:2):"";
+    return{name:L.name,pattern:L.pattern||"",...(L.bw||L.casa?{}:{libId:L.id}),sets:String(sets),reps:rp,rest:String(iso||core?F.restIso:F.rest),
+      weight:bandW,unit:L.band?"liga":"lb",...(L.band?{band:L.band}:{}),media:L.media||"",notes:nt,...(L.img?{img:L.img}:{}),load:L.load||"",bar:L.bar??"",equip:L.equip||"",uni:!!L.uni,barType:L.barType||"",ss:false}}
   return week}
 async function buildSolo(){
   const a=QF.a,existing=QF.existing;qzThanks("Armando tu semana…","Un momento.");
@@ -2507,7 +2587,7 @@ async function buildSolo(){
     if(!existing){const code=newCodeC();
       await FB.db.doc("clients/"+id).set({name:QF.name,goal,note:"",anim:a.pers||"hombre",age:PERFIL.edadNum(a),code,routine:{},createdAt:Date.now(),self:u.uid,solo:true,quiz:a,perfil,email:u.email||""},{confirm:true});
       await FB.db.doc("links/"+u.uid).set({clientId:id,code,at:Date.now()},{confirm:true})}
-    const week=makeWeek(await libOnce(),a);
+    await casaCat();const week=makeWeek(await libOnce(),a);
     await FB.db.doc("clients/"+id).update({routine:week,goal,anim:a.pers||"hombre",age:PERFIL.edadNum(a),quiz:a,perfil},{confirm:true});
     savePerfil(id,perfil);
     setIntent("");try{localStorage.setItem("mi-entreno",JSON.stringify({clientId:id}))}catch(e){}
