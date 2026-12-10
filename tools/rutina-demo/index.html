@@ -41,14 +41,14 @@ ol.steps span{color:var(--muted);font-size:13.5px}
 <div class="page">
   <div class="info">
     <h1>Así se ve una rutina en Reps</h1>
-    <p class="lead">Es la app de verdad (versión 170) con un cliente de ejemplo. Tócala como en el cel: empieza en <b>Hoy</b> con el botón Empezar.</p>
+    <p class="lead">Es la app de verdad (versión 171) con un cliente de ejemplo. Tócala como en el cel: empieza en <b>Hoy</b> con el botón Empezar.</p>
     <div class="seg" role="tablist">
       <button class="on" data-id="pierna">Día de pierna<small>Laura, 45 años</small></button>
       <button data-id="alta">Día de parte alta<small>Marco, 28 años</small></button>
     </div>
     <div class="who" id="who"></div>
     <ol class="steps" id="steps"></ol>
-    <p class="tip">Para llegar rápido a los estiramientos, toca cómo se sintió cada serie y luego “Saltar descanso”. Al final, “Enviar a Diego” solo guarda dentro de este ejemplo y se borra al volver a empezar.</p>
+    <p class="tip">Para llegar rápido al final, toca cómo se sintió cada serie y luego “Saltar descanso”. Al final, “Enviar a Diego” solo guarda dentro de este ejemplo y se borra al volver a empezar.</p>
   </div>
   <div class="phone"><div class="bar" hidden></div><iframe id="app" title="Reps" allow="autoplay"></iframe></div>
 </div>
@@ -57,15 +57,15 @@ const X={
   pierna:{who:"<b>Laura, 45 años, gym.</b> Día de pierna: sentadilla con barra, peso muerto rumano, curl femoral y pantorrilla.",
     steps:[["Energía","¿Cómo te sientes hoy? Bajo, medio o alto."],
       ["Calentamiento · parte baja · 2:50","Obligatorio por su edad. Siete movimientos sin peso en 3D con la articulación en verde. Cada uno se descarta con una estela verde al acabar su tiempo y al final aparece Iniciar rutina.",1],
-      ["Aproximación","El recuadro de la sentadilla se pone verde y dice que no cuentan para la rutina: 10 × 50 lb y 5 × 70 lb. El peso muerto ya no la pide porque es la misma zona."],
+      ["Aproximación","El recuadro de la sentadilla se pone verde y dice que no cuentan para la rutina: 8 × 50 lb, unos 15 s de descanso y 3 × 70 lb. El peso muerto ya no la pide porque es la misma zona."],
       ["Series y descansos","Reps hechas, peso, discos de la barra y cómo se sintió cada serie."],
-      ["Estiramientos","Al terminar: cuádriceps, femoral, glúteo, flexor de cadera, pantorrilla y postura del niño.",1]]},
+      ["Fin","Resumen del entreno, energía al terminar y Enviar a Diego."]]},
   alta:{who:"<b>Marco, 28 años, gym.</b> Día de parte alta: press con barra, jalón, press de hombro, laterales y tríceps.",
     steps:[["Energía","¿Cómo te sientes hoy? Bajo, medio o alto."],
       ["Calentamiento · parte alta · 1:30","Opcional porque es joven y sin molestias: puede ir directo al entreno o hacerlo. Cierra con laterales con 3 lb, el 10 % de su máximo en laterales.",1],
-      ["Aproximación","Recuadro verde antes del press con barra: 10 × 80 lb y 5 × 120 lb. Otra vez antes del jalón, porque es otra zona: 10 × 65 lb y 5 × 100 lb."],
+      ["Aproximación","Recuadro verde antes del press con barra: 8 × 80 lb, 15 s y 3 × 110 lb. Otra vez antes del jalón, porque es otra zona: 8 × 65 lb, 15 s y 3 × 90 lb."],
       ["Series y descansos","Reps hechas, peso, discos de la barra y cómo se sintió cada serie."],
-      ["Estiramientos","Al terminar: pecho, hombro, dorsal y postura del niño.",1]]}};
+      ["Fin","Resumen del entreno, energía al terminar y Enviar a Diego."]]}};
 const fr=document.getElementById("app");
 function go(id){document.querySelectorAll(".seg button").forEach(b=>b.classList.toggle("on",b.dataset.id===id));
   const x=X[id];document.getElementById("who").innerHTML=x.who;
