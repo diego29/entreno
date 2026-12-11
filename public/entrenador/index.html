@@ -863,13 +863,12 @@ async function boot(){
   if(!FB.configured&&FB.error){gate(`<h1>Sin conexión</h1><p class="muted">No pude cargar Firebase. Revisa tu internet.<br><small>${esc(FB.error)}</small></p><button class="btn primary block" onclick="location.reload()">Reintentar</button>`);return}
   if(!FB.configured){gate(`<h1>Falta configurar</h1><p class="muted">Pega la configuración de tu proyecto de Firebase en <b>shared/firebase-config.js</b> y vuelve a cargar.${FB.error?`<br><small>${esc(FB.error)}</small>`:""}</p>`);return}
   FB.auth.onUser(async u=>{
-    if(!u||u.isAnonymous){gate(`<div class="eyebrow">Reps Coach · Panel del entrenador</div><h1>Bienvenido</h1><p class="muted">Entra con tu cuenta de Google. La primera cuenta que entre quedará como la del entrenador.</p><button class="btn primary block" id="g-in">Entrar con Google</button>`);return}
+    if(!u||u.isAnonymous){gate(`<div class="eyebrow">Reps Coach · Panel del entrenador</div><h1>Bienvenido</h1><p class="muted">Entra con tu cuenta de Google autorizada.</p><button class="btn primary block" id="g-in">Entrar con Google</button>`);return}
     gate(`<div class="eyebrow">Conectando</div><h1>Un momento…</h1><p class="muted">Revisando tu cuenta en la base de datos.</p>`);
     let t=null;
     try{t=await FB.db.doc("meta/trainer").get()}
     catch(e){return diag("No pude leer la base de datos",e,u)}
-    if(!t){try{await FB.db.doc("meta/trainer").set({uid:u.uid,since:Date.now()},{confirm:true});t={uid:u.uid}}
-      catch(e){return diag("No pude registrarte como entrenador",e,u)}}
+    if(!t){gate(`<h1>Acceso pendiente</h1><p class="muted">El administrador debe autorizar una cuenta de entrenador.</p><button class="btn block" id="g-out">Cerrar sesión</button>`);return}
     if(t.uid!==u.uid){gate(`<h1>Cuenta sin acceso</h1><p class="muted">Esta app ya tiene entrenador registrado con otra cuenta de Google.</p><button class="btn block" id="g-out">Cerrar sesión</button>`);return}
     startData();
   });
