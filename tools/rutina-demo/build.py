@@ -10,7 +10,7 @@ a='<script type="module" src="../shared/fb.js"></script>';assert c.count(a)==1;c
 c=re.sub(r'<script>if\("serviceWorker" in navigator\).*?</script>','',c);assert 'serviceWorker" in navigator)addEventListener' not in c
 c=re.sub(r'<link rel="manifest"[^>]*>','',c)
 open(O+'/cliente/index.html','w').write(c);shutil.copy(SRC+'/demo.js',O+'/cliente/demo.js')
-for f in ('liquid.css','liquid.js','perfil.js','cuerpo.js'):shutil.copy(R+'/shared/'+f,O+'/shared/'+f)
+for f in ('liquid.css','liquid.js','perfil.js','armar.js','cuerpo.js'):shutil.copy(R+'/shared/'+f,O+'/shared/'+f)
 shutil.copy(R+'/anim/catalogo.json',O+'/anim/catalogo.json')
 KEEP=re.findall(r'E\("[^"]+","([a-z0-9-]+)"',open(SRC+'/demo.js').read())
 for f in os.listdir(R+'/anim/posters'):

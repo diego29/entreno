@@ -710,6 +710,7 @@ body.dragmode{user-select:none;-webkit-user-select:none}
 </div></nav>
 <script src="../shared/liquid.js" defer></script>
 <script src="../shared/perfil.js?v=160"></script>
+<script src="../shared/armar.js?v=173"></script>
 <div id="player" class="player" hidden></div>
 <div id="layer"></div>
 
@@ -2157,8 +2158,38 @@ function hurtTxt(h){return (h||[]).map(x=>(window.PERFIL?.ZN[x.zona]||x.zona)+" 
 function perfilCardHTML(cid){const pf=S.perfiles?.[cid];if(!pf?.a||!window.PERFIL)return"";const a=pf.a,cu=PERFIL.cuidados(a),risk=PERFIL.riesgo(a),open=S.pfOpen===cid;
   return `<div class="card pfcard"><button class="pfhead" data-pf="${esc(cid)}" aria-expanded="${open}"><span class="grow"><span class="eyebrow">Perfil del cuestionario${risk.length?' · <b style="color:var(--warn)">revisar salud</b>':""}${cu.length?` · ${cu.length} lesión${cu.length===1?"":"es"}`:""}</span><b>${esc(PERFIL.lab("obj",a.obj))} · ${esc(a.dias)} días · ${esc(PERFIL.lab("dur",a.dur).split(" · ")[0])}</b></span><span class="pfch">${open?"−":"+"}</span></button>
     ${open?`<p class="pfdesc">${esc(PERFIL.desc(a))}</p>${risk.length?`<div class="pfrisk"><b>Marcó en seguridad:</b> ${esc(risk.map(r=>PERFIL.lab("parq",r).toLowerCase()).join(", "))}. Pídele valoración médica antes de subir la intensidad.</div>`:""}
-    ${cu.map(x=>`<div class="pfinj"><b>${esc(x.zona)} <em>${esc(x.nivel)}</em></b><span>${esc(x.txt)}</span></div>`).join("")}<small class="muted">Contestado el ${esc(new Date(pf.at||Date.now()).toLocaleDateString("es-MX",{day:"numeric",month:"short",year:"numeric"}))}</small>`:""}</div>`}
-document.addEventListener("click",e=>{const b=e.target.closest("[data-pf]");if(!b)return;S.pfOpen=S.pfOpen===b.dataset.pf?null:b.dataset.pf;render()});
+    ${cu.map(x=>`<div class="pfinj"><b>${esc(x.zona)} <em>${esc(x.nivel)}</em></b><span>${esc(x.txt)}</span></div>`).join("")}<small class="muted">Contestado el ${esc(new Date(pf.at||Date.now()).toLocaleDateString("es-MX",{day:"numeric",month:"short",year:"numeric"}))}</small>`:""}
+    ${window.ARMAR?`<button class="btn" data-qweek="${esc(cid)}" style="align-self:flex-start">Armar semana con su cuestionario</button>`:""}</div>${clashCardHTML(cid)}`}
+/* v173: lo que choca entre la rutina que armaste y su cuestionario (ejercicio que le duele, más días o más tiempo del que tiene).
+   Solo avisa: tú decides qué cambiar. */
+const DURMAX={20:30,45:60,60:90};
+function dayMinutes(d){let sec=0;const ex=d?.exercises||[];
+  ex.forEach((e,i)=>{const n=Math.max(1,parseInt(e.sets,10)||3),rp=String(e.reps||""),hi=Math.max(...(rp.match(/\d+/g)||["10"]).map(Number)),
+    work=/core_estab/.test(e.pattern||"")||/\bs(eg)?\b|seg/i.test(rp)?hi:hi*3,rest=e.ss&&i<ex.length-1?0:(num(e.rest)||90);sec+=n*(work+rest)});
+  return Math.round(sec/60)+3+(num(d?.cardio?.min)||0)}
+function clashes(cid){const c=S.clients[cid],a=S.perfiles?.[cid]?.a;if(!c||!a||!window.PERFIL)return[];const out=[],R=PERFIL.reglas(a),r=routineOf(c);
+  const days=DAYS.filter(([k])=>(r[k]?.exercises||[]).length),okD=PERFIL.diasOk(a);
+  if(days.length>okD)out.push(`Tiene ${days.length} días de rutina y su cuestionario da para ${okD}.`);
+  const seen=new Set();days.forEach(([k,,nm])=>{const d=r[k];
+    d.exercises.forEach(e=>{const L={name:e.name,pattern:patternOf(e)};if(!R.banned(L)||seen.has(exKey(e.name)))return;seen.add(exKey(e.name));
+      out.push(`${e.name}: su cuestionario dice que eso le duele o no le conviene.`)});
+    const mx=DURMAX[a.dur],m=dayMinutes(d);if(mx&&m>mx)out.push(`${nm}: dura unos ${m} min y su tiempo por sesión es ${PERFIL.lab("dur",a.dur).split(" · ")[1]||"menor"}.`)});
+  return out}
+function clashCardHTML(cid){const l=clashes(cid);if(!l.length)return"";
+  return `<div class="dlbar clash" style="flex-direction:column;align-items:stretch;gap:4px"><b>⚠ Choca con su cuestionario</b>${l.slice(0,6).map(x=>`<span>${esc(x)}</span>`).join("")}${l.length>6?`<span class="muted">y ${l.length-6} más</span>`:""}</div>`}
+/* v173: arma un borrador de la semana con las reglas del cuestionario (las mismas que usa Reps para quien entrena solo) */
+async function quizWeekSheet(cid){const c=S.clients[cid],a=S.perfiles?.[cid]?.a;if(!c||!a)return;
+  if(PERFIL.riesgoAlto(a).length&&!confirm("Marcó algo de salud que pide visto bueno médico. ¿Armar el borrador de todos modos?"))return;
+  if(a.lugar!=="gym")await ARMAR.casaCat();
+  const week=ARMAR.makeWeek(S.library,a),ks=DAYS.filter(([k])=>week[k]),have=dayCount(c);
+  openSheet(`<h2>Borrador con su cuestionario</h2><p class="muted" style="margin:0 0 8px">${esc(PERFIL.formato(a).txt)} · reps ${esc(PERFIL.reps(a))}${PERFIL.cardioPlan(a)?" · cardio "+PERFIL.cardioPlan(a).min+" min":""}</p>
+    ${ks.map(([k,,nm])=>{const d=week[k];return `<div class="card" style="padding:10px 12px;margin-bottom:8px"><b>${esc(nm)} · ${esc(d.title)}</b> <span class="muted">· unos ${dayMinutes(d)} min</span>${d.exercises.map(e=>`<div style="font-size:14px">${esc(e.name)} <span class="muted">${esc(e.sets)} × ${esc(e.reps)}${e.ss?" · biserie":""}</span></div>`).join("")}${d.cardio?`<div style="font-size:14px" class="muted">Cardio ${esc(d.cardio.min)} min${d.cardio.machine?" en "+esc(d.cardio.machine.toLowerCase()):""}</div>`:""}</div>`}).join("")}
+    ${have?`<p class="muted" style="font-size:13.5px">Reemplaza su rutina actual de ${have} día${have===1?"":"s"}. Después puedes editar cada día como siempre.</p>`:`<p class="muted" style="font-size:13.5px">Después puedes editar cada día como siempre.</p>`}
+    <button class="btn primary" id="qw-use" style="width:100%">Usar este borrador</button>`,()=>{
+    $("#qw-use").addEventListener("click",async e=>{e.target.disabled=true;e.target.textContent="Guardando…";c.routine=week;c.moves=null;
+      if(await save("clients/"+c.id,{routine:week,moves:null},true)){setTimeout(syncActiveSessions,0);SHEET_SNAP=null;closeSheet();render();toast("Borrador puesto: edítalo día por día")}
+      else{e.target.disabled=false;e.target.textContent="Reintentar"}})})}
+document.addEventListener("click",e=>{const q=e.target.closest("[data-qweek]");if(q){e.stopPropagation();quizWeekSheet(q.dataset.qweek);return}const b=e.target.closest("[data-pf]");if(!b)return;S.pfOpen=S.pfOpen===b.dataset.pf?null:b.dataset.pf;render()});
 function progCardHTML(cid){const it=progItems(cid);if(!it.length)return"";
   const askOf=x=>x.fin.when==="sesion"&&x.fin.to>x.fin.from&&S.clients[x.cid]?.progMode==="aprobar";const nAsk=it.filter(askOf).length;
   return `<div class="progcard"><div class="pc-h"><span class="pc-ic">${UPSVG}</span><b class="grow">${nAsk?`Progresiones por aprobar`:`Progreso automático · cambios de peso`}</b><span class="tag">${nAsk||it.length}</span></div>
