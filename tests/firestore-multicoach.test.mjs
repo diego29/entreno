@@ -1,7 +1,7 @@
 import { before, after, beforeEach, test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, Timestamp, updateDoc } from 'firebase/firestore';
 
 let env;
 before(async () => {
@@ -18,13 +18,14 @@ const noAuth = () => env.unauthenticatedContext().firestore();
 const docAt = (db, path) => doc(db, path);
 const ids = {
   admin: 'admin-synthetic', coachA: 'coach-a', coachB: 'coach-b', suspended: 'coach-suspended',
-  personA: 'person-a', personB: 'person-b', suspendedPerson: 'person-suspended',
+  expired: 'coach-expired', personA: 'person-a', personB: 'person-b', suspendedPerson: 'person-suspended', expiredPerson: 'person-expired',
   googleUid: 'client-google', anonUid: 'client-anonymous', suspendedClientUid: 'client-suspended'
 };
 
 async function seed() {
   await env.withSecurityRulesDisabled(async context => {
     const db = context.firestore();
+    const future = Timestamp.fromMillis(Date.now() + 30 * 24 * 60 * 60 * 1000);
     await setDoc(docAt(db, 'meta/trainer'), { uid: 'legacy-trainer' });
     await setDoc(docAt(db, `platformAdmins/${ids.admin}`), { active: true, role: 'platform-admin' });
     for (const coachUid of [ids.coachA, ids.coachB]) {
@@ -33,18 +34,24 @@ async function seed() {
     }
     await setDoc(docAt(db, `coachAccounts/${ids.suspended}`), { accountStatus: 'suspended' });
     await setDoc(docAt(db, `coachTenants/${ids.suspended}`), { displayName: 'Synthetic suspended tenant' });
-    await setDoc(docAt(db, `subscriptions/${ids.coachA}`), { status: 'trialing', trialDays: 30, activeClientLimit: 5 });
-    await setDoc(docAt(db, `subscriptions/${ids.coachB}`), { status: 'active', plan: 'synthetic-tier' });
-    await setDoc(docAt(db, `subscriptions/${ids.suspended}`), { status: 'active', plan: 'synthetic-tier' });
+    await setDoc(docAt(db, `subscriptions/${ids.coachA}`), { status: 'trialing', trialDays: 30, trialEndsAt: future, activeClientLimit: 5 });
+    await setDoc(docAt(db, `subscriptions/${ids.coachB}`), { status: 'active', periodEndsAt: future, plan: 'synthetic-tier' });
+    await setDoc(docAt(db, `subscriptions/${ids.suspended}`), { status: 'active', periodEndsAt: future, plan: 'synthetic-tier' });
+    await setDoc(docAt(db, `coachAccounts/${ids.expired}`), { accountStatus: 'active' });
+    await setDoc(docAt(db, `coachTenants/${ids.expired}`), { displayName: 'Synthetic expired tenant' });
+    await setDoc(docAt(db, `subscriptions/${ids.expired}`), { status: 'trialing', trialEndsAt: Timestamp.fromMillis(Date.now() - 1000) });
     await setDoc(docAt(db, `coachTenants/${ids.coachA}/memberships/${ids.personA}`), { personId: ids.personA, status: 'active' });
     await setDoc(docAt(db, `coachTenants/${ids.coachB}/memberships/${ids.personB}`), { personId: ids.personB, status: 'active' });
     await setDoc(docAt(db, `coachTenants/${ids.suspended}/memberships/${ids.suspendedPerson}`), { personId: ids.suspendedPerson, status: 'active' });
+    await setDoc(docAt(db, `coachTenants/${ids.expired}/memberships/${ids.expiredPerson}`), { personId: ids.expiredPerson, status: 'active' });
     await setDoc(docAt(db, `people/${ids.personA}`), { createdAt: 1, status: 'active' });
     await setDoc(docAt(db, `people/${ids.personB}`), { createdAt: 2, status: 'active' });
     await setDoc(docAt(db, `people/${ids.suspendedPerson}`), { createdAt: 3, status: 'active' });
+    await setDoc(docAt(db, `people/${ids.expiredPerson}`), { createdAt: 4, status: 'active' });
     await setDoc(docAt(db, `authIdentityMap/${ids.googleUid}`), { personId: ids.personA, status: 'active', provider: 'google.com' });
     await setDoc(docAt(db, `authIdentityMap/${ids.anonUid}`), { personId: ids.personB, status: 'active', provider: 'anonymous' });
     await setDoc(docAt(db, `authIdentityMap/${ids.suspendedClientUid}`), { personId: ids.suspendedPerson, status: 'active', provider: 'google.com' });
+    await setDoc(docAt(db, 'authIdentityMap/client-expired'), { personId: ids.expiredPerson, status: 'active', provider: 'google.com' });
     await setDoc(docAt(db, `authIdentityMap/${ids.admin}`), { personId: ids.personA, status: 'active', provider: 'google.com' });
     await setDoc(docAt(db, `legacyIdentityMap/legacy-client-without-auth`), { personId: ids.personA, initialCoachUid: ids.coachA });
     await setDoc(docAt(db, `clientIdentities/${ids.personA}`), { displayName: 'Synthetic Client A' });
@@ -56,6 +63,7 @@ async function seed() {
     await setDoc(docAt(db, `trainingRecords/${ids.personA}/logs/log-a1`), { sessionId: 'session-a1', repetitions: 8 });
     await setDoc(docAt(db, `trainingRecords/${ids.personB}/sessions/session-b1`), { sessionId: 'session-b1', exerciseCount: 2 });
     await setDoc(docAt(db, `trainingRecords/${ids.suspendedPerson}/sessions/session-s1`), { sessionId: 'session-s1', exerciseCount: 1 });
+    await setDoc(docAt(db, `trainingRecords/${ids.expiredPerson}/sessions/session-e1`), { sessionId: 'session-e1', exerciseCount: 1 });
     await setDoc(docAt(db, `coachTenants/${ids.coachA}/clientPlans/${ids.personA}`), { revision: 1, plan: 'synthetic-plan-a' });
     await setDoc(docAt(db, `invitations/invite-synthetic`), { coachUid: ids.coachA, tokenHash: 'synthetic-hash', status: 'pending' });
     await setDoc(docAt(db, `adminAudit/audit-synthetic`), { action: 'coach-created', subjectUid: ids.coachA });
@@ -121,6 +129,27 @@ test('a suspended coach loses access even with an active subscription; client re
   await assertFails(getDoc(docAt(store(ids.suspended), `trainingRecords/${ids.suspendedPerson}/sessions/session-s1`)));
   await assertSucceeds(getDoc(docAt(store(ids.suspendedClientUid), `trainingRecords/${ids.suspendedPerson}/sessions/session-s1`)));
   await assertFails(setDoc(docAt(store(ids.suspended), `coachTenants/${ids.suspended}/clientPlans/${ids.suspendedPerson}`), { plan: 'changed' }));
+});
+
+test('a coach with an expired subscription loses direct sports access while the client retains history', async () => {
+  await seed();
+  const coach = store(ids.expired);
+  const client = store('client-expired');
+  await assertFails(getDoc(docAt(coach, `trainingRecords/${ids.expiredPerson}/sessions/session-e1`)));
+  await assertFails(getDoc(docAt(coach, `coachTenants/${ids.expired}/memberships/${ids.expiredPerson}`)));
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(docAt(context.firestore(), `subscriptions/${ids.expired}`), {
+      status: 'past_due', graceEndsAt: Timestamp.fromMillis(Date.now() + 60_000)
+    }, { merge: true });
+  });
+  await assertSucceeds(getDoc(docAt(coach, `trainingRecords/${ids.expiredPerson}/sessions/session-e1`)));
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(docAt(context.firestore(), `subscriptions/${ids.expired}`), {
+      graceEndsAt: Timestamp.fromMillis(Date.now() - 1000)
+    }, { merge: true });
+  });
+  await assertFails(getDoc(docAt(coach, `trainingRecords/${ids.expiredPerson}/sessions/session-e1`)));
+  await assertSucceeds(getDoc(docAt(client, `trainingRecords/${ids.expiredPerson}/sessions/session-e1`)));
 });
 
 test('no client can self-assign admin or coach privileges or mutate identity and membership', async () => {

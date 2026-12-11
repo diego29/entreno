@@ -1,6 +1,6 @@
 # Diseño P0-C: arquitectura multi-coach para Reps
 
-Estado: diseño de referencia. P0-C.1/C.2 agrega el esquema y reglas iniciales; P0-C.3 agrega callables administrativas, provisión inicial local y pruebas con Auth/Firestore/Functions Emulator. No implementa interfaz, migración ni cobros reales; no se consultaron datos reales.
+Estado: arquitectura incremental. P0-C.1/C.2 agrega el esquema y reglas; P0-C.3 agrega callables administrativas; P0-C.4/C.5/C.6 agrega invitaciones de clientes, límites comerciales transaccionales y transferencias. Validado solo con datos sintéticos en Auth/Firestore/Functions Emulator. No implementa interfaz ni cobros reales; no se consultaron datos reales.
 
 ## 1. Objetivos y decisiones
 
@@ -28,6 +28,9 @@ Los nombres son conceptuales y deben cerrarse junto con el diseño de reglas e �
 | `trainingRecords/{personUid}/logs/{logId}` | Registros por ejercicio, con `sessionId`, fecha y payload deportivo. Mismas condiciones que sesiones. |
 | `coachTenants/{coachUid}/clientPlans/{personUid}` | Plan y rutinas que administra ese coach. Coach activo escribe; el cliente propietario y vinculado lee. Al cambiar de coach se crea plan del nuevo tenant sin mover el historial. |
 | `invitations/{invitationId}` | Solo hash del secreto, `coachUid`, expiración, estado, uso, límites y auditoría. Sin código claro. Backend únicamente. |
+| `subscriptionPlans/{planKey}` | Límites y gracia configurables por administración, sin precios. Solo backend; la prueba conserva los valores fijos de 30 días y cinco clientes. |
+| `clientOperations/{operationId}` | Idempotencia de operaciones de invitación, membresía y transferencia; contiene solo hashes/IDs internos y estado. Backend únicamente. |
+| `invitationAttempts/{attemptId}` | Ventana y contador de intentos por UID con UID hasheado; no conserva tokens. Backend únicamente. |
 | `subscriptions/{coachUid}` | Estado comercial separado: `trialing/active/past_due/canceled/expired`, periodo, plan y referencia externa. Escritura solo backend/webhook verificado. |
 | `adminAudit/{eventId}` | Eventos administrativos/comerciales (provisión, suspensión, facturación y migración), sin payload deportivo. Backend escribe; administradores leen. |
 | `adminOperations/{operationId}` | Huellas idempotentes y respuestas administrativas sin tokens de invitación ni datos deportivos. Backend únicamente. |
@@ -64,7 +67,7 @@ Las reglas deben denegar por defecto. No usar un rol global `client` para conced
 
 No usar códigos de 6 caracteres como secreto de invitación de larga duración. El código actual puede seguir siendo un mecanismo de bootstrap legacy, pero la futura invitación debe tener alta entropía, caducidad corta y no enumerable.
 
-P0-C.3 implementa invitaciones administrativas para incorporar coaches. El flujo separado de invitación y aceptación de clientes aún no existe; las reglas siguen denegando las escrituras directas de membresías.
+P0-C.3 implementa invitaciones administrativas para incorporar coaches. P0-C.4 añade invitaciones de clientes: secreto de 256 bits, solo hash almacenado, caducidad predeterminada de 48 horas (configurable por emisión entre 1 y 48), revocación y canje de un solo uso. La invitación se puede entregar como enlace o QR en una futura interfaz; el backend solo recibe el token. La emisión no reserva cupo y el canje verifica de nuevo el cupo.
 
 P0-C.3 incorpora invitaciones de coach emitidas por callable administrativa: secreto aleatorio de 256 bits, guardado solo como hash y devuelto solo una vez. La aceptación verifica el correo Auth actual y crea la cuenta como `pending`; solo una callable administrativa la activa. Un token con el mismo UID puede reintentarse idempotentemente; otro UID no puede reutilizarlo.
 
@@ -84,9 +87,13 @@ P0-C.3 incorpora invitaciones de coach emitidas por callable administrativa: sec
 - Después de la prueba, entitlement refleja el plan y el límite pagado. Una tabla de planes define rangos por cantidad de clientes activos. El webhook de pagos verifica firma, idempotencia y orden de eventos. No confiar en el precio, conteo o plan enviado por el navegador.
 - Usuarios independientes son gratuitos inicialmente y no consumen cupo de coach. Una vinculación posterior requiere aceptación explícita y no cambia el propietario del historial.
 
-Las reglas iniciales mantienen `subscriptions/{coachUid}` backend-only y separan este estado de `coachAccounts/{coachUid}.accountStatus`. P0-C.3 inicia un periodo trial de 30 días y registra el límite de cinco clientes al activar la cuenta; la mutación de membresías/clientes todavía no está implementada, así que el límite debe comprobarse en la futura transacción de aceptación de invitación de cliente antes de poder afirmar que se hace cumplir.
+Las reglas mantienen `subscriptions/{coachUid}` backend-only y separan este estado de `coachAccounts/{coachUid}.accountStatus`. P0-C.3 inicia un periodo trial de 30 días al activar la cuenta. P0-C.5 aplica el límite fijo de cinco clientes durante el trial y límites configurables de planes sin precio definitivo; cada invitación y mutación de membresía valida cuenta, vigencia, gracia y cupo. Las mutaciones serializan mediante el contador `coachTenants/{coachUid}.activeClientCount`, que actualizan junto con la membresía en una transacción; tenants legacy sin contador se inicializan desde las membresías activas, y la operación administrativa permite reconciliarlo. Una suscripción `active` requiere una fecha futura `periodEndsAt`; `past_due` solo permite operaciones hasta `graceEndsAt`.
 
-Las funciones administrativas comprueban `platformAdmins/{uid}` en cada llamada (y de nuevo dentro de transacciones mutantes), contrastan su correo con Firebase Auth y revocan refresh tokens al suspender coaches o retirar administradores. Los estados de cuenta y comerciales siguen separados. El bootstrap inicial entregado está deliberadamente limitado a `demo-reps` con Auth y Firestore Emulator; provisionar el primer administrador de un entorno real requiere un procedimiento operativo separado y revisión explícita.
+El límite de intentos de canje es diez por UID por ventana fija de 15 minutos. Se almacena un único contador por UID hasheado; la respuesta de canje no revela si un token aleatorio existe, venció, fue revocado o ya se usó. Esto frena intentos repetidos por identidad, pero no reemplaza App Check ni mitigación distribuida por IP/abuso.
+
+P0-C.6 requiere consentimiento explícito `shareHistory: true` tanto al vincular como al cambiar de coach. En una sola transacción marca la membresía anterior `transferred`, crea la nueva relación y actualiza `people/{personId}.activeCoachUid`; los historiales permanecen en `trainingRecords/{personId}/...`. La conversión a independiente revoca la membresía, elimina el entrenador activo y conserva identidad e historial. Los clientes legacy se migran solo mediante mapeo confiable; no hay búsqueda ni fusión por nombre o correo.
+
+Las funciones administrativas comprueban `platformAdmins/{uid}` en cada llamada (y de nuevo dentro de transacciones mutantes), contrastan su correo con Firebase Auth y revocan refresh tokens al suspender coaches o retirar administradores. Los estados de cuenta y comerciales siguen separados. Los planes y periodos de gracia son configurables administrativamente; no se almacenan precios ni se invocan proveedores de cobro. `adminReconcileActiveClientCount` recalcula los contadores dentro de una transacción. El bootstrap inicial entregado está deliberadamente limitado a `demo-reps` con Auth y Firestore Emulator; provisionar el primer administrador de un entorno real requiere un procedimiento operativo separado y revisión explícita.
 
 ### Suspensión del coach
 

@@ -106,7 +106,24 @@ service cloud.firestore {
       return exists(/databases/$(database)/documents/coachAccounts/$(coachUid))
         && get(/databases/$(database)/documents/coachAccounts/$(coachUid)).data.accountStatus == 'active';
     }
-    function isActiveCoach(coachUid) { return signedIn() && request.auth.uid == coachUid && coachAccountActive(coachUid); }
+    function coachSubscriptionCurrent(coachUid) {
+      let subscriptionPath = /databases/$(database)/documents/subscriptions/$(coachUid);
+      return exists(subscriptionPath) && (
+        (get(subscriptionPath).data.status == 'trialing'
+          && get(subscriptionPath).data.trialEndsAt is timestamp
+          && get(subscriptionPath).data.trialEndsAt > request.time)
+        || (get(subscriptionPath).data.status == 'active'
+          && get(subscriptionPath).data.periodEndsAt is timestamp
+          && get(subscriptionPath).data.periodEndsAt > request.time)
+        || (get(subscriptionPath).data.status == 'past_due'
+          && get(subscriptionPath).data.graceEndsAt is timestamp
+          && get(subscriptionPath).data.graceEndsAt > request.time)
+      );
+    }
+    function isActiveCoach(coachUid) {
+      return signedIn() && request.auth.uid == coachUid
+        && coachAccountActive(coachUid) && coachSubscriptionCurrent(coachUid);
+    }
     function isPersonOwner(personId) {
       return signedIn()
         && exists(/databases/$(database)/documents/authIdentityMap/$(request.auth.uid))
@@ -181,6 +198,15 @@ service cloud.firestore {
     }
     // Invitation secrets are returned once by backend and never readable from Firestore.
     match /invitations/{invitationId} {
+      allow read, write: if false;
+    }
+    match /subscriptionPlans/{planKey} {
+      allow read, write: if false;
+    }
+    match /clientOperations/{operationId} {
+      allow read, write: if false;
+    }
+    match /invitationAttempts/{attemptId} {
       allow read, write: if false;
     }
     match /adminAudit/{eventId} {

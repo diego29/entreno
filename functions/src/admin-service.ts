@@ -229,13 +229,17 @@ export async function activateCoach(request: AdminRequest<{ coachUid: unknown; r
   return adminMutation(request, 'coach.activated', coachUid, key, { coachUid }, async tx => {
     const coachSnapshot = await tx.get(accountRef(coachUid));
     const subSnapshot = await tx.get(subscriptionRef(coachUid));
+    const tenantSnapshot = await tx.get(tenantRef(coachUid));
+    const activeMemberships = await tx.get(db.collection(`coachTenants/${coachUid}/memberships`).where('status', '==', 'active'));
     if (!coachSnapshot.exists) fail('not-found', 'No se encontró la cuenta de coach.');
+    if (!tenantSnapshot.exists) fail('failed-precondition', 'El tenant del coach no está inicializado.');
     const coach = coachSnapshot.data()!;
     if (coach.emailNormalized !== coachAuth.emailNormalized) fail('failed-precondition', 'La identidad del coach cambió desde la invitación.');
     if (!coach.invitationAcceptedAt) fail('failed-precondition', 'El coach debe aceptar una invitación antes de activarse.');
     if (coach.accountStatus === 'active' && subSnapshot.exists) {
       return { result: { coachUid, accountStatus: 'active', trialEndsAt: safeTimestamp(subSnapshot.data()?.trialEndsAt), alreadyActive: true } };
     }
+    if (activeMemberships.size > TRIAL_LIMIT) fail('failed-precondition', 'El coach supera el límite inicial de cinco clientes para la prueba.');
     if (coach.accountStatus !== 'pending') fail('failed-precondition', 'La cuenta no está pendiente de activación.');
     if (subSnapshot.exists) fail('failed-precondition', 'El periodo comercial ya fue inicializado; requiere revisión administrativa.');
     const now = Timestamp.now();
@@ -245,9 +249,10 @@ export async function activateCoach(request: AdminRequest<{ coachUid: unknown; r
     });
     tx.create(subscriptionRef(coachUid), {
       status: 'trialing', planKey: 'trial', activeClientLimit: TRIAL_LIMIT,
-      trialStartedAt: now, trialEndsAt,
+      activeClientCount: activeMemberships.size, trialStartedAt: now, trialEndsAt,
       createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()
     });
+    tx.set(tenantRef(coachUid), { activeClientCount: activeMemberships.size, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
     return { result: { coachUid, accountStatus: 'active', trialEndsAt: trialEndsAt.toDate().toISOString(), alreadyActive: false } };
   });
 }
@@ -305,22 +310,48 @@ export async function revokeAdministrator(request: AdminRequest<{ adminUid: unkn
 }
 
 export async function updateCommercialState(request: AdminRequest<{
-  coachUid: unknown; status: unknown; planKey: unknown; requestId: unknown
+  coachUid: unknown; status: unknown; planKey: unknown; validUntil?: unknown; requestId: unknown
 }>) {
   const coachUid = requiredString(request.data.coachUid, 'coachUid');
   const status = requiredString(request.data.status, 'status', 32);
   const planKey = requiredString(request.data.planKey, 'planKey', 32);
+  let periodEndsAt: Timestamp | undefined;
+  if (status === 'active') {
+    if (typeof request.data.validUntil !== 'string' || !Number.isFinite(Date.parse(request.data.validUntil))) {
+      fail('invalid-argument', 'validUntil ISO es obligatorio para activar una suscripción.');
+    }
+    const validUntil = Date.parse(request.data.validUntil);
+    if (validUntil <= Date.now() || validUntil > Date.now() + 5 * 365 * DAY_MS) {
+      fail('invalid-argument', 'validUntil debe estar en el futuro y dentro de cinco años.');
+    }
+    periodEndsAt = Timestamp.fromMillis(validUntil);
+  } else if (request.data.validUntil !== undefined) {
+    fail('invalid-argument', 'validUntil solo se usa con estado active.');
+  }
   const key = requestId(request.data.requestId);
-  if (!SUBSCRIPTION_STATUSES.has(status) || !Object.hasOwn(PLAN_LIMITS, planKey)) {
+  if (!SUBSCRIPTION_STATUSES.has(status) || !/^[a-z][a-z0-9_-]{0,31}$/.test(planKey)) {
     fail('invalid-argument', 'Estado comercial o plan inválido.');
   }
   if ((status === 'trialing') !== (planKey === 'trial')) {
     fail('failed-precondition', 'El plan trial solo corresponde al estado trialing.');
   }
-  return adminMutation(request, 'subscription.status.updated', coachUid, key, { status, planKey }, async tx => {
+  return adminMutation(request, 'subscription.status.updated', coachUid, key, { status, planKey, periodEndsAt: periodEndsAt?.toMillis() || null }, async tx => {
     const coachSnapshot = await tx.get(accountRef(coachUid));
     const subSnapshot = await tx.get(subscriptionRef(coachUid));
+    const planSnapshot = await tx.get(db.doc(`subscriptionPlans/${planKey}`));
+    const tenantSnapshot = await tx.get(tenantRef(coachUid));
+    const memberships = await tx.get(db.collection(`coachTenants/${coachUid}/memberships`).where('status', '==', 'active'));
     if (!coachSnapshot.exists) fail('not-found', 'No se encontró la cuenta de coach.');
+    const configuredLimit = planSnapshot.exists ? planSnapshot.data()?.maxActiveClients : PLAN_LIMITS[planKey];
+    const graceDays = planSnapshot.exists ? planSnapshot.data()?.graceDays : 7;
+    if (!Number.isSafeInteger(configuredLimit) || configuredLimit < 1 || configuredLimit > 100000
+      || !Number.isInteger(graceDays) || graceDays < 0 || graceDays > 60) {
+      fail('failed-precondition', 'El plan comercial no está configurado.');
+    }
+    const activeCount = memberships.size;
+    if (status !== 'trialing' && configuredLimit < activeCount) {
+      fail('failed-precondition', 'El límite solicitado es menor que los clientes activos actuales.');
+    }
     if (status === 'trialing' && !subSnapshot.exists) {
       fail('failed-precondition', 'El periodo de prueba solo se inicia al activar la cuenta del coach.');
     }
@@ -331,13 +362,58 @@ export async function updateCommercialState(request: AdminRequest<{
       }
     }
     const fields = {
-      status, planKey, activeClientLimit: PLAN_LIMITS[planKey],
+      status, planKey, activeClientLimit: configuredLimit, graceDays,
+      activeClientCount: activeCount,
+      ...(status === 'past_due' ? { graceEndsAt: Timestamp.fromMillis(Date.now() + graceDays * DAY_MS) } : {}),
+      ...(status === 'active' ? { periodEndsAt, graceEndsAt: FieldValue.delete() } : {}),
       updatedAt: FieldValue.serverTimestamp(), manuallyUpdatedBy: authenticatedUid(request)
     };
+    tx.set(tenantRef(coachUid), { activeClientCount: activeCount, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
     if (subSnapshot.exists) tx.update(subscriptionRef(coachUid), fields);
     else tx.create(subscriptionRef(coachUid), { ...fields, createdAt: FieldValue.serverTimestamp() });
-    return { result: { coachUid, status, planKey, activeClientLimit: PLAN_LIMITS[planKey] } };
+    return { result: { coachUid, status, planKey, activeClientLimit: configuredLimit } };
   });
+}
+
+export async function reconcileActiveClientCount(request: AdminRequest<{ coachUid: unknown; requestId: unknown }>) {
+  const coachUid = requiredString(request.data.coachUid, 'coachUid');
+  const key = requestId(request.data.requestId);
+  return adminMutation(request, 'subscription.client-count.reconciled', coachUid, key, { coachUid }, async tx => {
+    const [account, tenant, subscription, memberships] = await Promise.all([
+      tx.get(accountRef(coachUid)), tx.get(tenantRef(coachUid)), tx.get(subscriptionRef(coachUid)),
+      tx.get(db.collection(`coachTenants/${coachUid}/memberships`).where('status', '==', 'active'))
+    ]);
+    if (!account.exists || !tenant.exists || !subscription.exists) fail('not-found', 'No se encontró la cuenta comercial del coach.');
+    const activeClientCount = memberships.size;
+    tx.set(tenantRef(coachUid), { activeClientCount, countReconciledAt: FieldValue.serverTimestamp() }, { merge: true });
+    tx.set(subscriptionRef(coachUid), { activeClientCount, countReconciledAt: FieldValue.serverTimestamp() }, { merge: true });
+    return { result: { coachUid, activeClientCount } };
+  });
+}
+
+export async function configureSubscriptionPlan(request: AdminRequest<{
+  planKey: unknown; maxActiveClients: unknown; graceDays: unknown; enabled?: unknown; requestId: unknown
+}>) {
+  const planKey = requiredString(request.data.planKey, 'planKey', 32);
+  const maxActiveClients = Number(request.data.maxActiveClients);
+  const graceDays = Number(request.data.graceDays);
+  const enabled = request.data.enabled === undefined ? true : request.data.enabled;
+  const key = requestId(request.data.requestId);
+  if (!/^[a-z][a-z0-9_-]{0,31}$/.test(planKey)
+    || !Number.isSafeInteger(maxActiveClients) || maxActiveClients < 1 || maxActiveClients > 100000
+    || !Number.isInteger(graceDays) || graceDays < 0 || graceDays > 60 || typeof enabled !== 'boolean') {
+    fail('invalid-argument', 'Configuración de plan inválida.');
+  }
+  if (planKey === 'trial' && (maxActiveClients !== TRIAL_LIMIT || graceDays !== 0 || !enabled)) {
+    fail('failed-precondition', 'El plan de prueba conserva 30 días y cinco clientes.');
+  }
+  return adminMutation(request, 'subscription.plan.configured', planKey, key,
+    { planKey, maxActiveClients, graceDays, enabled }, async tx => {
+      const ref = db.doc(`subscriptionPlans/${planKey}`);
+      const previous = await tx.get(ref);
+      tx.set(ref, { planKey, maxActiveClients, graceDays, enabled, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+      return { result: { planKey, maxActiveClients, graceDays, enabled, created: !previous.exists } };
+    });
 }
 
 export async function listCoaches(request: AdminRequest<{ requestId: unknown; pageSize?: unknown; cursor?: unknown }>) {
