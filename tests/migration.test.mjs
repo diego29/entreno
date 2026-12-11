@@ -32,7 +32,8 @@ async function seed() {
   await rulesEnv.clearFirestore();
   await db.doc('meta/trainer').set({ uid: coach });
   await db.doc(`coachAccounts/${coach}`).set({ accountStatus: 'active' });
-  await db.doc(`coachTenants/${coach}`).set({ ownerUid: coach });
+  await db.doc(`coachTenants/${coach}`).set({ ownerUid: coach, activeClientCount: 0 });
+  await db.doc(`subscriptions/${coach}`).set({ status: 'trialing', activeClientLimit: 5, activeClientCount: 0 });
   const created = Timestamp.fromMillis(1700000000000);
   await db.doc('clients/legacy-client-synthetic').set({
     name: 'Cliente Sintético', code: 'code-synthetic-42', createdAt: created,
@@ -40,7 +41,9 @@ async function seed() {
     routine: [{ day: 'A', exercises: [{ id: 'squat-synthetic', sets: 3, reps: 8, weight: 42.5 }] }],
     progMode: 'double-progression', progDec: { 'squat-synthetic': { next: 45, unit: 'kg' } }
   });
-  await db.doc('clients/legacy-anonymous-client-synthetic').set({ name: 'Cliente anónimo sintético', code: 'anonymous-code-synthetic' });
+  await db.doc('clients/legacy-anonymous-client-synthetic').set({
+    name: 'Cliente anónimo sintético', note: 'Nota visible sintética', notes: { notes: 'Nota privada de fallback sintética' }, code: 'anonymous-code-synthetic'
+  });
   await db.doc('links/legacy-anonymous-auth-synthetic').set({ clientId: 'legacy-anonymous-client-synthetic', code: 'anonymous-code-synthetic' });
   await db.doc('clients/s_unresolved-synthetic').set({ self: 'unresolved-synthetic', solo: true, name: 'Independiente sin Auth' });
   await db.doc('perfiles/legacy-client-synthetic').set({ injuries: ['hombro-sintetico'], preferences: { unit: 'kg' } });
@@ -84,6 +87,9 @@ test('paginates, pauses and resumes while preserving history, plan, profile, ide
   assert.equal(first.status, 'paused');
   const resumed = await executeLegacyMigration({ legacyCoachUid: coach, runId: run, pageSize: 1 });
   assert.equal(resumed.status, 'completed-with-errors');
+  assert.equal(resumed.activeMembershipCount, 2);
+  assert.equal((await db.doc(`coachTenants/${coach}`).get()).data().activeClientCount, 2);
+  assert.equal((await db.doc(`subscriptions/${coach}`).get()).data().activeClientCount, 2);
 
   const plan = (await db.doc(`coachTenants/${coach}/clientPlans/${personId}`).get()).data();
   assert.equal(plan.routine[0].exercises[0].weight, 42.5);
@@ -97,6 +103,8 @@ test('paginates, pauses and resumes while preserving history, plan, profile, ide
   assert.equal((await db.doc(`authIdentityMap/${uid}`).get()).data().personId, personId);
   const anonymousPersonId = `p_${createHash('sha256').update('reps-legacy-person-v1:legacy-anonymous-client-synthetic').digest('hex').slice(0, 32)}`;
   assert.equal((await db.doc(`authIdentityMap/${anonymousUid}`).get()).data().personId, anonymousPersonId);
+  assert.equal((await db.doc(`clientIdentities/${anonymousPersonId}`).get()).data().note, 'Nota visible sintética');
+  assert.equal((await db.doc(`coachTenants/${coach}/privateNotes/${anonymousPersonId}`).get()).data().notes.notes, 'Nota privada de fallback sintética');
   const unresolvedPersonId = `p_${createHash('sha256').update('reps-legacy-person-v1:s_unresolved-synthetic').digest('hex').slice(0, 32)}`;
   assert.equal((await db.doc(`people/${unresolvedPersonId}`).get()).data().identityState, 'legacy-independent-unresolved');
   assert.equal((await db.doc(`authIdentityMap/unresolved-synthetic`).get()).exists, false);
@@ -135,12 +143,17 @@ test('same run is idempotent and completed run does not duplicate target records
 });
 
 test('rollback removes only unchanged targets created by the run and leaves originals intact', async () => {
+  await db.doc(`trainingProfiles/${personId}`).update({ addedAfterMigration: true });
   const result = await rollbackLegacyMigration(run, 2);
-  assert.equal(result.status, 'rolled-back');
-  assert.equal(result.conflicts, 0);
+  assert.equal(result.status, 'rollback-partial');
+  assert.equal(result.conflicts, 1);
   assert.equal((await db.doc('clients/legacy-client-synthetic').get()).exists, true);
   assert.equal((await db.doc('sessions/session-preserve-synthetic').get()).exists, true);
   assert.equal((await db.doc(`people/${personId}`).get()).exists, false);
+  assert.equal((await db.doc(`trainingProfiles/${personId}`).get()).data().addedAfterMigration, true);
+  assert.equal(result.activeMembershipCount, 0);
+  assert.equal((await db.doc(`coachTenants/${coach}`).get()).data().activeClientCount, 0);
+  assert.equal((await db.doc(`subscriptions/${coach}`).get()).data().activeClientCount, 0);
 });
 
 test('incorrect legacy link code never creates an auth identity mapping', async () => {

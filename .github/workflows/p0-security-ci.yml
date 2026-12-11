@@ -1,0 +1,55 @@
+name: P0 Security and Migration Tests
+
+on:
+  pull_request:
+    branches: [security/p0-firebase-bootstrap]
+  push:
+    branches: [feature/p0-multicoach-core]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: p0-security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Node 22 · Firebase demo emulators
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java for Firebase Emulator
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Verify Node runtime
+        run: node -e "if (process.versions.node.split('.')[0] !== '22') process.exit(1); console.log(process.version)"
+
+      - name: Install test dependencies
+        run: |
+          npm ci
+          npm ci --prefix functions
+
+      - name: Build TypeScript Functions
+        run: npm --prefix functions run build
+
+      - name: Dependency security audit (critical gate)
+        run: |
+          npm audit --audit-level=critical
+          npm --prefix functions audit --audit-level=critical
+
+      - name: Firestore rules, Functions and migration tests
+        run: npm run test:ci

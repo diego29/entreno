@@ -111,7 +111,7 @@ function profileFields(profile: DocumentData | undefined, client: DocumentData):
 
 function identityFields(client: DocumentData, legacyClientId: string): DocumentData {
   const result: DocumentData = { legacyClientId };
-  for (const key of ['name', 'age', 'anim', 'goal', 'createdAt']) {
+  for (const key of ['name', 'age', 'anim', 'goal', 'note', 'createdAt']) {
     if (client[key] !== undefined) result[key === 'name' ? 'displayName' : key] = client[key];
   }
   return result;
@@ -204,6 +204,7 @@ async function migrateClient(runId: string, coachUid: string, snap: DocumentSnap
   const effectiveCoachUid = solo ? null : coachUid;
   const profileSnapshot = await db.doc(`perfiles/${clientId}`).get();
   const profile = profileSnapshot.exists ? profileSnapshot.data() : undefined;
+  const privateNoteSnapshot = await db.doc(`privnotes/${clientId}`).get();
 
   await upsertTarget(runId, `clients/${clientId}`, `people/${personId}`, {
     ...(effectiveCoachUid ? { activeCoachUid: effectiveCoachUid } : {}),
@@ -212,6 +213,12 @@ async function migrateClient(runId: string, coachUid: string, snap: DocumentSnap
     legacyCreatedAt: client.createdAt ?? null
   }, sourceHash);
   await upsertTarget(runId, `clients/${clientId}`, `clientIdentities/${personId}`, identityFields(client, clientId), sourceHash);
+  // Older coach builds stored private notes directly on clients/{id}; move that
+  // fallback only when the dedicated privnotes document is absent.
+  if (!privateNoteSnapshot.exists && client.notes !== undefined) {
+    await upsertTarget(runId, `clients/${clientId}`, `coachTenants/${coachUid}/privateNotes/${personId}`,
+      { notes: client.notes, migratedFromEmbeddedClient: true }, sourceHash);
+  }
 
   const program = planFields(client);
   const destinationPlan = solo
@@ -420,6 +427,29 @@ async function initializeRun(options: Required<MigrationOptions>) {
   });
 }
 
+async function reconcileMigratedMembershipCount(runId: string, coachUid: string): Promise<number> {
+  const tenantRef = db.doc(`coachTenants/${coachUid}`);
+  const subscriptionRef = db.doc(`subscriptions/${coachUid}`);
+  const result = await db.runTransaction(async tx => {
+    const [tenant, subscription, memberships] = await Promise.all([
+      tx.get(tenantRef), tx.get(subscriptionRef),
+      tx.get(db.collection(`coachTenants/${coachUid}/memberships`).where('status', '==', 'active'))
+    ]);
+    if (!tenant.exists) fail('El tenant desapareció durante la migración.');
+    const activeClientCount = memberships.size;
+    tx.set(tenantRef, { activeClientCount, migrationCountReconciledAt: FieldValue.serverTimestamp() }, { merge: true });
+    if (subscription.exists) {
+      tx.update(subscriptionRef, { activeClientCount, migrationCountReconciledAt: FieldValue.serverTimestamp() });
+      const limit = subscription.data()?.activeClientLimit;
+      return { activeClientCount, limitExceeded: Number.isSafeInteger(limit) && activeClientCount > limit };
+    }
+    return { activeClientCount, limitExceeded: false };
+  });
+  if (result.limitExceeded) await recordError(runId, 'membershipCount', coachUid, 'legacy-memberships-exceed-current-plan-limit');
+  else await clearError(runId, 'membershipCount', coachUid);
+  return result.activeClientCount;
+}
+
 export async function executeLegacyMigration(input: MigrationOptions) {
   const options = validOptions(input);
   await initializeRun(options);
@@ -465,10 +495,11 @@ export async function executeLegacyMigration(input: MigrationOptions) {
       return { runId: options.runId, status: 'paused', phase, pagesThisCall, nextCursor: page.docs.at(-1)!.id, errors: errors.size };
     }
   }
+  const activeMembershipCount = await reconcileMigratedMembershipCount(options.runId, options.legacyCoachUid);
   const errors = await errorCollection(options.runId).get();
   const status = errors.empty ? 'completed' : 'completed-with-errors';
-  await ref.update({ status, phaseIndex: PHASES.length, errorsCount: errors.size, completedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
-  return { runId: options.runId, status, pagesThisCall, errors: errors.size };
+  await ref.update({ status, phaseIndex: PHASES.length, errorsCount: errors.size, activeMembershipCount, completedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+  return { runId: options.runId, status, pagesThisCall, errors: errors.size, activeMembershipCount };
 }
 
 function safeErrorCode(error: unknown): string {
@@ -530,9 +561,10 @@ export async function rollbackLegacyMigration(runIdInput: string, pageSize = DEF
     }
     cursor = page.docs.at(-1)!.id;
   }
+  const activeMembershipCount = await reconcileMigratedMembershipCount(runIdInput, run.data()!.legacyCoachUid);
   const status = conflicts ? 'rollback-partial' : 'rolled-back';
-  await runRef(runIdInput).update({ rollbackStatus: status, rollbackDeleted: deleted, rollbackPreserved: preserved, rollbackConflicts: conflicts, rolledBackAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
-  return { runId: runIdInput, status, deleted, preserved, conflicts };
+  await runRef(runIdInput).update({ rollbackStatus: status, rollbackDeleted: deleted, rollbackPreserved: preserved, rollbackConflicts: conflicts, rollbackActiveMembershipCount: activeMembershipCount, rolledBackAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+  return { runId: runIdInput, status, deleted, preserved, conflicts, activeMembershipCount };
 }
 
 export async function reconcileLegacyMigration(runIdInput: string, pageSize = DEFAULT_PAGE_SIZE) {

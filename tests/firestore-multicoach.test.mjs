@@ -87,27 +87,49 @@ test('coach A and coach B are isolated by tenant for memberships and sports data
   await assertFails(setDoc(docAt(coachA, `coachTenants/${ids.coachB}/clientPlans/${ids.personB}`), { plan: 'cross-tenant' }));
 });
 
-test('legacy trainer authorization does not grant access to multicoach collections', async () => {
+test('legacy trainer authorization does not grant multicoach access and suspension revokes legacy access', async () => {
   await seed();
   const legacyCoach = store('legacy-trainer');
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(docAt(context.firestore(), 'clients/legacy-only-synthetic'), { name: 'synthetic' });
+  });
+  await assertSucceeds(getDoc(docAt(legacyCoach, 'clients/legacy-only-synthetic')));
   await assertFails(getDoc(docAt(legacyCoach, `coachAccounts/${ids.coachA}`)));
   await assertFails(getDoc(docAt(legacyCoach, `trainingProfiles/${ids.personA}`)));
   await assertFails(getDoc(docAt(legacyCoach, 'adminAudit/audit-synthetic')));
   await assertFails(getDoc(docAt(legacyCoach, 'adminOperations/synthetic-operation')));
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(docAt(context.firestore(), 'coachAccounts/legacy-trainer'), { accountStatus: 'suspended' });
+  });
+  await assertFails(getDoc(docAt(legacyCoach, 'clients/legacy-only-synthetic')));
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(docAt(context.firestore(), 'coachAccounts/legacy-trainer'), { accountStatus: 'active' });
+    await setDoc(docAt(context.firestore(), 'subscriptions/legacy-trainer'), {
+      status: 'expired', trialEndsAt: Timestamp.fromMillis(Date.now() - 60_000)
+    });
+  });
+  await assertFails(getDoc(docAt(legacyCoach, 'clients/legacy-only-synthetic')));
 });
 
-test('platform administrators can read administrative records but never sports data', async () => {
+test('platform administrators with a client identity can access only their own sports data', async () => {
   await seed();
   const admin = store(ids.admin);
   await assertSucceeds(getDoc(docAt(admin, `platformAdmins/${ids.admin}`)));
   await assertSucceeds(getDoc(docAt(admin, `coachAccounts/${ids.coachA}`)));
   await assertSucceeds(getDoc(docAt(admin, `subscriptions/${ids.coachA}`)));
   await assertSucceeds(getDoc(docAt(admin, 'adminAudit/audit-synthetic')));
-  await assertFails(getDoc(docAt(admin, `people/${ids.personA}`)));
-  await assertFails(getDoc(docAt(admin, `clientIdentities/${ids.personA}`)));
-  await assertFails(getDoc(docAt(admin, `trainingProfiles/${ids.personA}`)));
-  await assertFails(getDoc(docAt(admin, `trainingRecords/${ids.personA}/sessions/session-a1`)));
-  await assertFails(getDoc(docAt(admin, `coachTenants/${ids.coachA}/clientPlans/${ids.personA}`)));
+  await assertSucceeds(getDoc(docAt(admin, `people/${ids.personA}`)));
+  await assertSucceeds(getDoc(docAt(admin, `clientIdentities/${ids.personA}`)));
+  await assertSucceeds(getDoc(docAt(admin, `trainingProfiles/${ids.personA}`)));
+  await assertSucceeds(getDoc(docAt(admin, `trainingRecords/${ids.personA}/sessions/session-a1`)));
+  await assertSucceeds(getDoc(docAt(admin, `coachTenants/${ids.coachA}/clientPlans/${ids.personA}`)));
+  await assertFails(getDoc(docAt(admin, `people/${ids.personB}`)));
+  await assertFails(getDoc(docAt(admin, `clientIdentities/${ids.personB}`)));
+  await assertFails(getDoc(docAt(admin, `trainingProfiles/${ids.personB}`)));
+  await assertFails(getDoc(docAt(admin, `trainingRecords/${ids.personB}/sessions/session-b1`)));
+  await assertFails(getDoc(docAt(admin, `coachTenants/${ids.coachB}/clientPlans/${ids.personB}`)));
+  await assertSucceeds(setDoc(docAt(admin, `trainingRecords/${ids.personA}/sessions/session-admin-client`), { synthetic: true }));
+  await assertFails(setDoc(docAt(admin, `trainingRecords/${ids.personB}/sessions/session-admin-cross-tenant`), { synthetic: true }));
 });
 
 test('clients retain their own history with Google or anonymous Auth and cannot read another person', async () => {
