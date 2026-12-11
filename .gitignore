@@ -6,3 +6,9 @@ android/*.apk
 android/*.aab
 android/*.idsig
 __pycache__/
+
+# Signing material (existing tracked files require separate removal)
+*.keystore
+*.jks
+*.p12
+*.pfx
