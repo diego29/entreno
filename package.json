@@ -6,7 +6,7 @@
     "test:rules": "firebase emulators:exec --only firestore --project demo-reps \"node --test --test-concurrency=1 tests/firestore.test.mjs tests/firestore-multicoach.test.mjs\"",
     "test:admin": "npm --prefix functions run build && firebase emulators:exec --only auth,firestore,functions --project demo-reps \"node --test --test-concurrency=1 tests/firestore.test.mjs tests/firestore-multicoach.test.mjs tests/admin-functions.test.mjs\"",
     "test:migration": "npm --prefix functions run build && firebase emulators:exec --only auth,firestore --project demo-reps \"node --test --test-concurrency=1 tests/migration.test.mjs\"",
-    "migration:dry-run": "npm --prefix functions run build && firebase emulators:exec --only auth,firestore --project demo-reps \"node functions/lib/scripts/migrate-legacy.js --dry-run --legacy-coach legacy-coach-synthetic\""
+    "migration:dry-run": "npm --prefix functions run build && firebase emulators:exec --only auth,firestore --project demo-reps \"node functions/lib/scripts/migrate-legacy.js --dry-run\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^4.0.1",

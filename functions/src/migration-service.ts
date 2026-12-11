@@ -351,12 +351,13 @@ async function pageFor(phase: Phase, cursor: string | null, pageSize: number) {
   return query.get();
 }
 
-export async function previewLegacyMigration(options: Pick<MigrationOptions, 'legacyCoachUid' | 'pageSize'>) {
+export async function previewLegacyMigration(options: { legacyCoachUid?: string; pageSize?: number }) {
   assertDemoMigrationEnvironment();
-  if (!/^[A-Za-z0-9_-]{1,128}$/.test(options.legacyCoachUid)) fail('legacyCoachUid inválido.');
+  const configuredCoach = options.legacyCoachUid || (await db.doc('meta/trainer').get()).data()?.uid;
+  if (typeof configuredCoach !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(configuredCoach)) fail('No hay un UID de entrenador legacy válido en meta/trainer.');
   const pageSize = options.pageSize ?? DEFAULT_PAGE_SIZE;
   if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > MAX_PAGE_SIZE) fail(`pageSize debe estar entre 1 y ${MAX_PAGE_SIZE}.`);
-  await ensureLegacyCoach(options.legacyCoachUid);
+  await ensureLegacyCoach(configuredCoach);
   const counts: Record<string, number> = {};
   let legacyClients = 0;
   for (const phase of PHASES) {
@@ -381,7 +382,7 @@ export async function previewLegacyMigration(options: Pick<MigrationOptions, 'le
     waitlist: (await db.collection('waitlist').count().get()).data().count
   };
   return {
-    mode: 'dry-run' as const, writes: 0, legacyCoachUid: options.legacyCoachUid,
+    mode: 'dry-run' as const, writes: 0, legacyCoachUid: configuredCoach,
     schemaVersion: MIGRATION_SCHEMA_VERSION, counts, skipped,
     warnings: [
       `${legacyClients} documentos clients serán clasificados por identidad y solo migrados a la membresía del coach indicado si el entrenador legacy coincide.`,

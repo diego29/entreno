@@ -20,8 +20,7 @@ async function main() {
   const pageSize = integer('--page-size', 40);
   let result: unknown;
   if (process.argv.includes('--dry-run')) {
-    if (!coachUid) throw new Error('--legacy-coach es obligatorio.');
-    result = await previewLegacyMigration({ legacyCoachUid: coachUid, pageSize });
+    result = await previewLegacyMigration({ ...(coachUid ? { legacyCoachUid: coachUid } : {}), pageSize });
   } else if (process.argv.includes('--apply') || process.argv.includes('--resume')) {
     if (!coachUid || !runId) throw new Error('--legacy-coach y --run-id son obligatorios.');
     result = await executeLegacyMigration({ legacyCoachUid: coachUid, runId, pageSize, maxPages: integer('--max-pages', 1000000) });

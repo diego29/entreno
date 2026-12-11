@@ -69,7 +69,7 @@ test('demo-reps guard rejects any non-emulator or non-demo project configuration
 
 test('dry-run is read-only and reports legacy records without copying credentials or push tokens', async () => {
   await seed();
-  const result = await previewLegacyMigration({ legacyCoachUid: coach, pageSize: 2 });
+  const result = await previewLegacyMigration({ pageSize: 2 });
   assert.equal(result.mode, 'dry-run');
   assert.equal(result.writes, 0);
   assert.equal((await db.doc(`people/${personId}`).get()).exists, false);
