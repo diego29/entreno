@@ -6,7 +6,7 @@ name: APK de Reps
 on:
   workflow_dispatch:
   push:
-    branches: [main, "reps-apk-*"]
+    branches: [main]
     paths: ["android-reps/**", ".github/workflows/apk-reps.yml"]
 permissions:
   contents: write
@@ -28,8 +28,8 @@ jobs:
             echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/reps.keystore"
             echo "KS_PASS=$KS_PASS_SECRET" >> $GITHUB_ENV; echo "SIGNED=1" >> $GITHUB_ENV
           else
-            cp android/prueba.keystore "$RUNNER_TEMP/reps.keystore"
-            echo "KS_PASS=prueba123" >> $GITHUB_ENV; echo "SIGNED=0" >> $GITHUB_ENV
+            echo "::error::Missing Android signing secrets"
+            exit 1
           fi
           echo "KS_FILE=$RUNNER_TEMP/reps.keystore" >> $GITHUB_ENV
       - name: Compilar
@@ -39,6 +39,7 @@ jobs:
           gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/build.log"
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/reps.apk"
       - name: Publicar en Releases
+        if: github.ref == 'refs/heads/main'
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           V=$(grep -m1 versionName android-reps/app/build.gradle | sed 's/[^0-9.]//g')
@@ -48,7 +49,7 @@ jobs:
           gh release delete $TAG -y --cleanup-tag 2>/dev/null || true
           gh release create $TAG "$RUNNER_TEMP/reps.apk" -t "$T" -n "APK de Reps $V (rama ${GITHUB_REF_NAME}). Avisa al terminar cada descanso aunque el cel esté bloqueado. En Android permite instalar apps de origen desconocido. Huella SHA-1 (para Firebase): $SHA1" --target "$GITHUB_SHA" $X
       - name: Guardar el registro si falla
-        if: failure()
+        if: failure() && github.ref == 'refs/heads/main'
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           gh release delete reps-apk-error -y --cleanup-tag 2>/dev/null || true
