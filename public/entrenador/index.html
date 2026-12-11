@@ -617,6 +617,16 @@ html.bigtext .line,html.bigtext .card,html.bigtext .ex,html.bigtext .day,html.bi
 .lgchips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
 .lgchips button{flex:none;border:1.5px solid var(--line);background:var(--surface);color:var(--muted);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600}
 .lgchips button.on{border-color:var(--accent);color:var(--ink);background:var(--accent-soft)}
+/* v178: día en casa */
+.casatog{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--line);background:var(--surface);color:var(--muted);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;margin-top:10px}
+.casatog svg{width:16px;height:16px}
+.casatog.on{border-color:var(--accent);background:var(--accent);color:#fff}
+.hcmat{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:4px 0 8px}
+.hcmat button{border:1.5px solid var(--line);background:var(--surface);color:var(--muted);border-radius:12px;padding:8px 2px;font-size:11.5px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:3px;line-height:1.1}
+.hcmat button b{font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums}
+.hcmat button.on{border-color:var(--accent);background:var(--accent-soft);color:var(--ink)}
+.hcrow .hcsub{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.hcbar{position:sticky;bottom:0;padding-top:10px;background:linear-gradient(transparent,var(--surface) 30%)}
 .picker.tall{max-height:min(46vh,420px)}
 .picker button.sel{background:var(--accent-soft)}
 .picker .pnum{width:26px;height:26px;border-radius:50%;flex:none;display:grid;place-items:center;border:1.5px solid var(--line);font-size:12px;font-weight:700;color:var(--muted)}
@@ -1124,7 +1134,8 @@ function viewClient(c){
   if(mv&&!S.week){const s=srcOf(c,S.day);const moved=s&&s!==S.day;
     h+=`<div class="banner row" style="gap:10px"><span class="grow">${free?`<b>Esta semana el ${dname.toLowerCase()} quedó libre</b> porque su rutina se movió. Si quieres, agrégale una rutina solo por esta semana.`:extra?`<b>Rutina extra</b> solo para este ${dname.toLowerCase()} (su rutina normal se movió).`:moved?`<b>Esta semana:</b> esta rutina se movió del ${dayName(s).toLowerCase()}.`:"Esta semana tiene rutinas movidas."}</span><button class="btn" id="mv-undo" style="padding:6px 10px;font-size:13px">Deshacer</button></div>`}
   h+=`<div class="card" style="margin-bottom:12px"><div class="eyebrow">${dname}</div>
-    ${d.templateId&&S.templates[d.templateId]?`<span class="tag" style="float:right">Rutina base</span>`:""}<input class="daytitle" id="day-title" placeholder="Nombre del día (ej. Pierna)" value="${esc(d.title||"")}" aria-label="Nombre del día"></div>`;
+    ${d.templateId&&S.templates[d.templateId]?`<span class="tag" style="float:right">Rutina base</span>`:""}<input class="daytitle" id="day-title" placeholder="Nombre del día (ej. Pierna)" value="${esc(d.title||"")}" aria-label="Nombre del día">
+    <button class="casatog ${isCasaDay(d)?"on":""}" id="casa-day" aria-pressed="${isCasaDay(d)}">${HOUSE_SVG} ${isCasaDay(d)?"Día en casa":"¿Entrena en casa este día?"}</button></div>`;
   if(ex.length){const tot=ex.reduce((a,e)=>a+setsOf(e),0);
     h+=W[c.id]?`<button class="btn primary play-btn" id="play" style="margin:0 0 12px">${ICON.play} Continuar rutina en curso</button><p class="muted livehint">En curso: lo que cambies aquí abajo le llega al momento, sin perder las series hechas.</p>${S.week?"":`<button class="btn block" id="mv-day" style="margin:0 0 12px">Mover a otro día</button>`}`:`${LIVE[c.id]?`<p class="muted livehint">${esc(c.name.split(" ")[0])} ya está entrenando desde su teléfono: lo que cambies aquí le llega al momento.</p>`:""}<button class="btn primary play-btn" id="play" style="margin:0 0 8px">${ICON.play} ${LIVE[c.id]?"Unirme a su rutina":"Iniciar rutina"} · ${ex.length} ejercicios · ${tot} series</button>
       ${S.week?"":`<button class="btn block" id="mv-day" style="margin:0 0 12px">Mover a otro día</button>`}`}
@@ -1150,8 +1161,8 @@ function viewClient(c){
       return body+(gi<groups.length-1?link(last,false):"")}).join("")+`</div>`;
   }
   if(ex.length)h+=cardioCardHTML(d.cardio);
-  h+=`<button class="btn primary block" id="add-ex" style="margin-top:12px">${ICON.plus} Agregar ejercicio</button>
-    <div class="dayacts ${ex.length?"":"two"}"><button class="btn" id="use-tpl">Usar rutina base</button>
+  h+=isCasaDay(d)?`<button class="btn primary block" id="add-casa" style="margin-top:12px">${HOUSE_SVG} Agregar ejercicios de casa</button><button class="btn block" id="add-ex" style="margin-top:8px">${ICON.plus} Otro ejercicio (escribir)</button>`:`<button class="btn primary block" id="add-ex" style="margin-top:12px">${ICON.plus} Agregar ejercicio</button>`;
+  h+=`<div class="dayacts ${ex.length?"":"two"}"><button class="btn" id="use-tpl">Usar rutina base</button>
      ${ex.length?`<button class="btn" id="clear-day">Vaciar día</button>`:""}
      <button class="btn" id="to-client">Pasar a otro cliente</button></div>`;
   return h+`</div>`;
@@ -1329,6 +1340,63 @@ function assignSheet(tid,cid,day){
         c.routine[key]={title:t.name,templateId:t.id,exercises:ex,...(old?.cardio?{cardio:old.cardio}:{})};c.tplPrefs=tp;
         if(await save("clients/"+c.id,{routine:c.routine,patternPrefs:prefs,tplPrefs:tp},true)){setTimeout(syncActiveSessions,0);closeSheet();S.tab="clientes";S.clientId=c.id;S.day=day;window.scrollTo(0,0);render();toast(`${t.name} asignada a ${c.name}`)}
         else b.disabled=false}};
+  });
+}
+/* v178: día en casa. El coach marca el día como "en casa" y agrega ejercicios del catálogo de casa de la Biblioteca 3D
+   (anim/catalogo.json: variantes "Casa ·" + básicos con mancuerna o sin equipo), filtrados por material:
+   solo mancuernas, peso corporal, mochila o ligas. En un día en casa, "Cambiar" también ofrece opciones de casa del mismo patrón. */
+const HOUSE_SVG=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;vertical-align:-3px"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>`;
+function isCasaDay(d){return !!(d&&(d.casa||/(·|en)\s*casa\b/i.test(d.title||"")))}
+async function toggleCasaDay(c){const k=dk(c);c.routine=c.routine||{};const d=c.routine[k]=c.routine[k]||{title:"",exercises:[]};
+  const on=!isCasaDay(d);d.casa=on;if(!on&&/\s*·\s*casa\b/i.test(d.title||""))d.title=d.title.replace(/\s*·\s*casa\b/i,"");
+  if(await saveRoutine(c)){render();toast(on?"Día en casa: agrega ejercicios del catálogo de casa":"Ya no es día en casa")}}
+const HC_EXTRA=new Set(["elevacion-lateral-mancuernas","elevacion-lateral-mancuernas-sentado","peso-muerto-mancuernas","elevacion-frontal-mancuernas","sentadilla-goblet","curl-martillo","curl-martillo-alterno","bulgara-mancuernas","plancha","plancha-lateral-derecha","plancha-lateral-izquierda","elevacion-piernas-acostado"]);
+const HC_MAT=[["todo","Todo"],["manc","Mancuernas"],["corp","Peso corporal"],["moch","Mochila"],["liga","Ligas"]];
+const hcMatOf=x=>/liga/.test(x.id)?"liga":/mochila|garrafon/.test(x.id)?"moch":/mancuerna|goblet|curl-martillo|bulgara-mancuernas|peso-muerto-mancuernas/.test(x.id)?"manc":"corp";
+const HC_MATN={manc:"Mancuernas",corp:"Peso corporal",moch:"Mochila",liga:"Ligas"};
+let HC_CAT=null;
+async function homeCat(){if(HC_CAT)return HC_CAT;try{const r=await fetch("../anim/catalogo.json",{cache:"no-cache"}),j=await r.json();
+  HC_CAT=(j.ejercicios||[]).filter(e=>(/^Casa ·/.test(e.var||"")||HC_EXTRA.has(e.id))&&e.lib?.pattern).map(e=>{const x={id:e.id,name:e.nombre,group:e.grupo||e.lib.group||"Otro",pattern:e.lib.pattern,
+    sets:String(e.lib.sets||"3"),reps:String(e.lib.reps||"10-12"),rest:String(e.lib.rest||"60"),
+    note:String(e.var||"").replace(/^Casa ·\s*/,"").replace(/^\d\s*·\s*/,""),musc:(e.musc||[]).filter(m=>m.p).map(m=>m.m).join(", ")};x.mat=hcMatOf(x);return x})}
+  catch(err){HC_CAT=null;toast("No se pudo cargar el catálogo de casa");return[]}return HC_CAT}
+function hcExercise(x){return{name:x.name,sets:x.sets,reps:x.reps,rest:x.rest,weight:"",unit:"lb",load:"",bar:"",equip:x.mat==="manc"?"db":"",uni:false,barType:"",
+  pattern:x.pattern,media:"",notes:"",img:"anim:"+x.id,casa:true}}
+async function homeCatSheet(c,{swap=null}={}){
+  const all=await homeCat();if(!all.length)return;
+  const k=dk(c);c.routine=c.routine||{};const d=c.routine[k]=c.routine[k]||{title:"",exercises:[]};d.exercises=d.exercises||[];
+  const old=swap!=null?d.exercises[swap]:null,pat=old?patternOf(old):"";
+  let mat="todo",grp="Todos",q="";const sel=[];
+  const have=new Set(d.exercises.map(e=>exKey(e.name)));
+  const base=pat?all.filter(x=>x.pattern===pat):all;
+  const groups=["Todos",...[...new Set(base.map(x=>x.group))].sort()];
+  const nrm=s=>(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
+  openSheet(`<h2 style="margin-bottom:4px">${old?"Cambiar "+esc(old.name):"Ejercicios en casa"}</h2>
+    <p class="muted" style="margin:0 0 10px;font-size:13px">${old?`Opciones en casa de ${esc(patName(pat).toLowerCase())}. Se conservan series, reps y descanso.`:`Elige el material que tiene ${esc(c.name.split(" ")[0])} y toca los ejercicios para agregarlos.`}</p>
+    <div class="hcmat" id="hc-m"></div><input class="inp" id="hc-q" placeholder="Buscar ejercicio…" autocomplete="off" style="margin-bottom:8px">
+    <div class="lgchips" id="hc-g" style="margin-bottom:8px"></div><div class="picker tall" id="hc-list"></div>
+    ${old?"":`<div class="hcbar"><button class="btn primary block" id="hc-add" disabled>Elige ejercicios</button></div>`}`,()=>{
+    const draw=()=>{
+      const byMat=base.filter(x=>(grp==="Todos"||x.group===grp)&&(!q||nrm(x.name).includes(nrm(q))));
+      $("#hc-m").innerHTML=HC_MAT.map(([v,l])=>`<button data-hm="${v}" class="${v===mat?"on":""}"><b>${v==="todo"?byMat.length:byMat.filter(x=>x.mat===v).length}</b>${l}</button>`).join("");
+      $("#hc-g").innerHTML=groups.map(g=>`<button data-hg="${esc(g)}" class="${g===grp?"on":""}">${esc(g)}</button>`).join("");
+      const f=byMat.filter(x=>mat==="todo"||x.mat===mat).sort((a,b)=>a.group.localeCompare(b.group)||patName(a.pattern).localeCompare(patName(b.pattern))||a.name.localeCompare(b.name));
+      $("#hc-list").innerHTML=f.length?f.map(x=>{const n=sel.indexOf(x.id),on=old&&exKey(old.name)===exKey(x.name);
+        return `<button class="hcrow ${n>=0||on?"sel":""}" data-hc="${esc(x.id)}"><span class="row" style="gap:10px;min-width:0">${thumb("anim:"+x.id,"pthumb",x.name)}<span style="min-width:0">${esc(x.name)}<span class="hcsub">${esc(HC_MATN[x.mat])} · ${esc(patName(x.pattern))}${have.has(exKey(x.name))&&!on?" · ya está en el día":""}</span></span></span>${old?"":`<span class="pnum">${n>=0?n+1:""}</span>`}</button>`}).join("")
+        :`<div class="muted" style="padding:10px 12px">No hay ejercicios con ese material${pat?" para este patrón":""}.</div>`;
+      const ab=$("#hc-add");if(ab){ab.disabled=!sel.length;ab.textContent=sel.length?`Agregar ${sel.length} ejercicio${sel.length>1?"s":""} al ${(DAYS.find(x=>x[0]===S.day)[2]).toLowerCase()}`:"Elige ejercicios"}};
+    draw();
+    $("#hc-m").onclick=ev=>{const b=ev.target.closest("[data-hm]");if(!b)return;mat=b.dataset.hm;draw()};
+    $("#hc-g").onclick=ev=>{const b=ev.target.closest("[data-hg]");if(!b)return;grp=b.dataset.hg;draw()};
+    $("#hc-q").oninput=ev=>{q=ev.target.value;draw()};
+    $("#hc-list").onclick=async ev=>{const b=ev.target.closest("[data-hc]");if(!b)return;const x=all.find(y=>y.id===b.dataset.hc);if(!x)return;
+      if(old){if(exKey(old.name)===exKey(x.name)){closeSheet();return}
+        d.exercises[swap]={...old,...hcExercise(x),sets:old.sets||x.sets,reps:old.reps||x.reps,rest:old.rest||x.rest,ss:!!old.ss};delete d.exercises[swap].libId;
+        if(await saveRoutine(c)){closeSheet();render();toast("Cambiado por "+x.name)}return}
+      const n=sel.indexOf(x.id);if(n>=0)sel.splice(n,1);else sel.push(x.id);draw()};
+    const ab=$("#hc-add");if(ab)ab.onclick=async()=>{if(!sel.length)return;ab.disabled=true;
+      sel.forEach(id=>{const x=all.find(y=>y.id===id);if(x)d.exercises.push(hcExercise(x))});d.casa=true;
+      if(await saveRoutine(c)){closeSheet();render();toast(sel.length>1?`${sel.length} ejercicios agregados`:"Ejercicio agregado")}else ab.disabled=false};
   });
 }
 function swapSheet(c,i){
@@ -3237,6 +3305,8 @@ document.addEventListener("click",e=>{
   if(t.id==="edit-client"&&c)return clientSheet(c);
   if(t.dataset.day){const ix=k=>DAYS.findIndex(x=>x[0]===k);const dir=ix(t.dataset.day)-ix(S.day);S.day=t.dataset.day;if(dir)NAV={t:"day",dir};render();return}
   if(t.id==="add-ex"&&c)return exerciseSheet(c);
+  if(t.id==="add-casa"&&c)return homeCatSheet(c);
+  if(t.id==="casa-day"&&c)return toggleCasaDay(c);
   if(t.id==="use-tpl"&&c)return pickTplSheet(c);
   if(t.id==="clear-day"&&c)return clearDaySheet(c);
   if(t.id==="settings")return settingsSheet();
@@ -3314,7 +3384,7 @@ document.addEventListener("click",e=>{
     const cd=d.cardio={machine:"",min:"",notes:"",...(d.cardio||{})};
     if(t.dataset.cdm){cd.machine=t.dataset.cdm;if(!cd.min)cd.min="20"}else cd.min=t.dataset.cdn;
     render();saveRoutine(c);return}
-  if(t.dataset.swap!=null&&c)return swapSheet(c,+t.dataset.swap);
+  if(t.dataset.swap!=null&&c){const dd=effRoutine(c)[S.day];if(isCasaDay(dd))return homeCatSheet(c,{swap:+t.dataset.swap});return swapSheet(c,+t.dataset.swap)}
   if(t.id==="new-tpl")return tplSheet();
   if(t.id==="new-pat"){promptPattern().then(p=>{if(p){render()}});return}
   if(t.dataset.patsheet)return patternsSheet();
