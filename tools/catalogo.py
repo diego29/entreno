@@ -22,7 +22,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(args=['--use-gl=swiftshader','--enable-webgl','--ignore-gpu-blocklist']);pg=b.new_page();pg.route('**/*',route)
     pg.goto(f'http://127.0.0.1:{PORT}/anim/visor-ejercicios.html?ej=press-pecho-maquina&compact=1')
     pg.wait_for_function("document.documentElement.classList.contains('ready')",timeout=90000)
-    ex=pg.evaluate("Object.entries(__EX).filter(([k,e])=>!e.soloEquipo&&!e.oculto).map(([k,e])=>({id:k,nombre:e.nombre,grupo:e.grupo,musc:Object.entries(e.musc||{}).sort((a,b)=>b[1]-a[1]).map(([m,v])=>({m:__MN[m]||m,p:v>=1?1:0,k:m})),est:e.est||[]}))")
+    ex=pg.evaluate("Object.entries(__EX).filter(([k,e])=>!e.soloEquipo&&!e.oculto&&!k.startsWith('mov-')).map(([k,e])=>({id:k,nombre:e.nombre,grupo:e.grupo,musc:Object.entries(e.musc||{}).sort((a,b)=>b[1]-a[1]).map(([m,v])=>({m:__MN[m]||m,p:v>=1?1:0,k:m})),est:e.est||[]}))")
     b.close()
 srv.shutdown()
 t=open(os.path.join(ROOT,'entrenador/index.html')).read();lib={}
@@ -95,7 +95,9 @@ PAT_DEF={'face-pull-polea':'hombro_post','elevacion-lateral-mancuernas':'hombro_
   'sentadilla-mochila-espalda':'sentadilla','bulgara-sillon':'zancada',
   'peso-muerto-pie-atras-mancuernas':'bisagra','peso-muerto-pie-atras-mochila':'bisagra',
   'curl-liga-larga':'flex_codo','elevacion-lateral-liga':'hombro_lat','press-hombro-liga':'empuje_v','pull-apart-liga':'hombro_post','remo-liga-sentado':'remo',
-  'caminata-lateral-liga':'abd_cadera','patada-gluteo-liga':'ext_cadera','puente-liga':'ext_cadera','almeja-liga':'abd_cadera'}
+  'caminata-lateral-liga':'abd_cadera','patada-gluteo-liga':'patada',
+  # v177: patrón nuevo de patada de glúteo
+  'patada-polea-grillete':'patada','patada-maquina':'patada','puente-liga':'ext_cadera','almeja-liga':'abd_cadera'}
 # v128: nombre corto de cada variante dentro de su patrón (lo que sale en los botones del ejercicio)
 VAR={'press-pecho-maquina':'Máquina Life Fitness','press-pecho-nautilus':'Nautilus agarre abierto','press-pecho-nautilus-cerrado':'Nautilus agarre cerrado','press-pecho-mancuernas':'Mancuernas','press-pecho-barra':'Barra','pec-fly-maquina':'Pec fly en máquina','cruce-poleas-abajo':'Poleas desde abajo',
   'fondos-maquina-hammer':'Máquina Hammer','elevacion-frontal-mancuernas':'Mancuernas','elevacion-frontal-barra-fija':'Barra fija','press-hombro-maquina-hammer':'Máquina Hammer',
@@ -142,6 +144,7 @@ VAR={'press-pecho-maquina':'Máquina Life Fitness','press-pecho-nautilus':'Nauti
   'curl-liga-larga':'Casa · Liga larga','elevacion-lateral-liga':'Casa · Liga larga','press-hombro-liga':'Casa · Liga larga','pull-apart-liga':'Casa · Liga larga',
   'remo-liga-sentado':'Casa · Liga larga','caminata-lateral-liga':'Casa · Liga corta','patada-gluteo-liga':'Casa · Liga corta','puente-liga':'Casa · Liga corta','almeja-liga':'Casa · Liga corta',
   'curl-mochila':'Casa · Curl con mochila',
+  'patada-polea-grillete':'Polea con grillete','patada-maquina':'Máquina Cybex',
   'elevacion-frontal-mochila':'Casa · Mochila',
   'peso-muerto-una-pierna-mochila':'Casa · A una pierna con mochila',
   'bulgara-sillon-mochila':'Casa · Sillón con mochila',
@@ -164,5 +167,9 @@ out=[]
 for e in ex:
     if not os.path.exists(os.path.join(ROOT,'anim/fotos',e['id']+'.jpg')):print('sin foto:',e['id'])
     out.append({**e,'var':VAR.get(e['id'],e['nombre']),'lib':lib.get(e['id']) or {'libId':'','name':e['nombre'],'group':e['grupo'],'sets':'3','reps':'10-12','rest':'90','notes':'','pattern':PAT_DEF.get(e['id'],'')}})
+# v177: en el patrón de patada van primero la polea y la máquina; la de liga (casa) al final
+_i=[o['id'] for o in out]
+if 'patada-gluteo-liga' in _i and 'patada-maquina' in _i:
+    _l=out.pop(_i.index('patada-gluteo-liga'));out.insert([o['id'] for o in out].index('patada-maquina')+1,_l)
 open(os.path.join(ROOT,'anim/catalogo.json'),'w').write(json.dumps({'patrones':json.loads(PATS),'ejercicios':out},ensure_ascii=False,separators=(',',':')))
 print(len(out),'ejercicios ·',sum(1 for o in out if o['lib']),'con valores sugeridos')

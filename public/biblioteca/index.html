@@ -171,7 +171,7 @@ const fmtD=t=>new Date(t).toLocaleDateString("es-MX",{day:"numeric",month:"short
 /* v128: la biblioteca se acomoda por PATRÓN: una tarjeta por patrón (press de pecho, jalón al pecho, tríceps…) y dentro se cambia
    de variante (máquina, mancuernas, agarre…) sin recargar el 3D. Cada variante conserva su id, sus valores y sus correcciones. */
 const PATN={sentadilla:"Sentadilla y prensa",bisagra:"Peso muerto rumano",zancada:"Pierna a una pierna",ext_rodilla:"Extensión de cuádriceps",curl_fem:"Curl femoral",
-  ext_cadera:"Hip thrust",abd_cadera:"Aductores y abductores",pantorrilla:"Pantorrilla",empuje_h:"Press de pecho",empuje_inc:"Press inclinado",apertura:"Aperturas de pecho",
+  ext_cadera:"Hip thrust",patada:"Patada de glúteo",abd_cadera:"Aductores y abductores",pantorrilla:"Pantorrilla",empuje_h:"Press de pecho",empuje_inc:"Press inclinado",apertura:"Aperturas de pecho",
   fondos:"Fondos",empuje_v:"Press de hombro",hombro_ant:"Elevación frontal",hombro_lat:"Elevación lateral",hombro_post:"Deltoides posterior",jalon_v:"Jalón al pecho",
   remo:"Remo",flex_codo:"Curl de bíceps",ext_codo:"Tríceps",core_flex:"Abdomen: elevación de piernas",core_estab:"Plancha"};
 const patOf=e=>e.lib?.pattern||e.id,varOf=e=>e.var||e.nombre;

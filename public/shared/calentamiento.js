@@ -20,7 +20,7 @@ const MOV={
   sentadilla:["mov-sentadilla","Sentadilla sin peso","Cadera, rodillas y tobillos","Pies al ancho de hombros; cadera atrás hasta que el muslo quede paralelo, talones en el piso. Sube en 1 s, baja en 2 s."]};
 const UNI={tobillos:"pie",rodillas:"pierna",frontales:"brazo",balanceo:"pierna",balanceoLat:"pierna"},MIR={tobillos:1,balanceo:1,balanceoLat:1};
 const DAY={alta:"Parte alta",baja:"Parte baja",mixto:"Cuerpo completo"},ZN={alta:["cuello","hombro","codo","espalda"],baja:["espalda","cadera","rodilla","tobillo"]};
-const WARMP={sentadilla:"pierna",bisagra:"pierna",zancada:"pierna",ext_cadera:"pierna",empuje_h:"empuje",empuje_v:"empuje",empuje_inc:"empuje",fondos:"empuje",jalon_v:"jalon",remo:"jalon"};
+const WARMP={sentadilla:"pierna",bisagra:"pierna",zancada:"pierna",ext_cadera:"pierna",patada:"pierna",empuje_h:"empuje",empuje_v:"empuje",empuje_inc:"empuje",fondos:"empuje",jalon_v:"jalon",remo:"jalon"};
 const num=v=>parseFloat(String(v??"").replace(",","."))||0;
 const seg=k=>UNI[k]?20:15;
 function lado(k,i){const u=UNI[k];return u==="pie"?(i?"Pie izquierdo":"Pie derecho"):u==="pierna"?(i?"Pierna izquierda":"Pierna derecha"):(i?"Brazo izquierdo":"Brazo derecho")}

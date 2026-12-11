@@ -45,11 +45,11 @@ const FILL={sup:["remo","jalon_v","hombro_post","empuje_h","empuje_inc","hombro_
 FILL.todo=FILL.sup.map((x,i)=>[FILL.inf[i],x]).flat().filter(Boolean);
 /* v159: biseries que no compiten: empuje + jalón, pierna + torso, cuádriceps + femoral solo en aislamiento.
    Nunca sentadilla, zancada o peso muerto juntos, ni dos del mismo grupo. */
-const REG=p=>/sentadilla|zancada|ext_rodilla/.test(p)?"quad":/bisagra|curl_fem|ext_cadera|abd_cadera|pantorrilla/.test(p)?"post":/empuje|apertura|hombro_ant|hombro_lat|ext_codo|fondos/.test(p)?"push":/jalon|remo|hombro_post|flex_codo/.test(p)?"pull":"core";
+const REG=p=>/sentadilla|zancada|ext_rodilla/.test(p)?"quad":/bisagra|curl_fem|ext_cadera|patada|abd_cadera|pantorrilla/.test(p)?"post":/empuje|apertura|hombro_ant|hombro_lat|ext_codo|fondos/.test(p)?"push":/jalon|remo|hombro_post|flex_codo/.test(p)?"pull":"core";
 const HEAVYL=/^(sentadilla|bisagra|zancada|ext_cadera)$/;
 /* músculo principal, para no juntar dos que trabajan lo mismo */
 const MUS=p=>/empuje_h|empuje_inc|apertura|fondos/.test(p)?"pecho":/empuje_v|hombro_lat|hombro_ant/.test(p)?"hombro":/ext_codo/.test(p)?"triceps":/jalon|remo/.test(p)?"espalda":
-  /hombro_post/.test(p)?"posterior":/flex_codo/.test(p)?"biceps":/sentadilla|zancada|ext_rodilla/.test(p)?"cuad":/bisagra|curl_fem/.test(p)?"femoral":/ext_cadera|abd_cadera/.test(p)?"gluteo":/pantorrilla/.test(p)?"pantorrilla":"core";
+  /hombro_post/.test(p)?"posterior":/flex_codo/.test(p)?"biceps":/sentadilla|zancada|ext_rodilla/.test(p)?"cuad":/bisagra|curl_fem/.test(p)?"femoral":/ext_cadera|patada|abd_cadera/.test(p)?"gluteo":/pantorrilla/.test(p)?"pantorrilla":"core";
 function ssScore(p,q){p=p||"";q=q||"";const a=REG(p),b=REG(q),low=x=>x==="quad"||x==="post";
   if(a==="core"||b==="core"||MUS(p)===MUS(q))return 0;
   if(low(a)&&low(b))return HEAVYL.test(p)&&HEAVYL.test(q)?0:1;          // nunca sentadilla con peso muerto o hip thrust

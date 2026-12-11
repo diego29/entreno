@@ -4491,6 +4491,78 @@ Object.assign(MUSC_EJ,{
   'almeja-liga':{p:['gluteoMed'],s:['gluteo'],e:['Rotadores de la cadera','Oblicuos (no girar la cadera)']},
 });
 /*CASA3-FIN*/
+/* ===================== v177 · PATADA DE GLÚTEO (patrón nuevo "patada"): polea baja con grillete en el tobillo y máquina tipo Cybex =====================
+   Las dos trabajan la pierna IZQUIERDA (extensión de cadera hacia atrás) parados sobre la derecha; tempo 1 s concéntrica / 2 s excéntrica como todas.
+   · Polea: el crossover se gira 90° y el usuario queda de frente a la torre; polea baja, grillete arriba del tobillo, manos en la columna.
+   · Máquina (cyb.glb, foto Cybex de Diego): abdomen en el cojín inclinado, antebrazos en los cojines y manos en los puños verticales;
+     el brazo gira sobre el eje de la cadera y el rodillo queda detrás del muslo arriba de la rodilla, así no resbala en todo el recorrido. */
+const pkSag=(a,k)=>sag(a+(k||0));
+function pkLeg(J,ph,kf,lift){const A=J.clone().addScaledVector(sag(ph),C.L.thigh*.995).addScaledVector(sag(ph+kf),C.L.shin*.99);if(lift)A.y=Math.max(A.y,footY()+lift);
+  return{ankle:A,floor:'abs',pole:sag(ph-90+kf/2),fwd:sag(ph+kf-90),up:sag(ph+kf).negate()}}
+// cuerpo parado en la derecha, inclinado rx°, rodilla de apoyo k°: la articulación de la cadera derecha sobre el pie (como el peso muerto a una pierna)
+function pkBody(rx,k,jz){const D=legD(k),ank=V(0,footY(),0),Jy=ank.y+Math.sqrt(Math.max(.01,D*D-jz*jz)),h=hipsFromJoint(V(0,Jy,jz),rx);h.x+=.075;return{rx,hips:h}}
+// la mano rodea el puño vertical real (centro y eje) como en el pec fly: los dedos no lo atraviesan
+function pkGrip(s,gp,d,palm,r){GRIP_PT[s]=toLocalP(gp);GRIP_AX[s]=toLocalD(V(0,1,0));GRIP_R[s]=r;return toLocalP(gp.clone().addScaledVector(d,-.085).addScaledVector(palm,-.03))}
+const PKSUP=sd=>({ankle:V(-.085,0,0),pole:V(-.1,.1,1),fwd:V(-.08,0,1)});
+/* ---------- polea con grillete ---------- */
+const AKG=new THREE.Group();EQ.cross.add(AKG);   // en un grupo: así no lo esconde la carga de cross.glb
+const akq={cuff:mk(new THREE.CylinderGeometry(.064,.058,.075,28,1,true),CUFFM,AKG),band:mk(new THREE.CylinderGeometry(.066,.066,.022,28,1,true),M.dark,AKG),
+  ring:mk(new THREE.TorusGeometry(.024,.0055,10,24),M.metal,AKG)};
+Object.values(akq).forEach(m=>m.visible=false);
+{const pc=placeCross;placeCross=function(){Object.values(akq).forEach(m=>m.visible=false);return pc.apply(this,arguments)}}
+const PKP={rx:38,ph0:-22,ph1:48,k0:16,k1:8,grip:null};
+function placePatPolea(){EQ.cross.position.set(0,0,0);placeCross();crossParts(true);rdq.cuff.visible=rdq.ring.visible=false;cxq.cab[0].visible=false;
+  Object.values(akq).forEach(m=>m.visible=true);
+  const w=cxq.wheel[1].position;w.y=.2;cxq.car[1].position.y=.23;
+  const hw=G.localToWorld(C.rest.Hips.p.clone()),T=V(hw.x,.2,jointW('Left').z+.74);
+  EQ.cross.rotation.set(0,-Math.PI/2,0);EQ.cross.position.set(T.x+w.z,0,T.z-w.x);EQ.cross.updateMatrixWorld(true);
+  CXQ.P[1]=EQ.cross.localToWorld(w.clone());
+  const col=EQ.cross.localToWorld(V(CXQ.TX-CX_IN,0,CXQ.zc));PKP.grip=[V(col.x-.074,1.06,col.z-.012),V(col.x+.074,1.06,col.z-.012)];/* manos a los lados del poste interior (11 cm de ancho) */cxSync()}
+const PKARM={pole:sd=>toLocalD(V(sd*.8,-.6,-.1)),ext:0,curl:[42,58,42],axis:sd=>toLocalD(V(0,1,0)),palm:sd=>toLocalD(V(-sd,0,.25))};
+function pkAkAfter(p){const f=wpos('LeftFoot'),k=wpos('LeftLeg'),d=f.clone().sub(k).normalize(),cc=f.clone().addScaledVector(d,-.07),P=CXQ.P[1],L=v=>EQ.cross.worldToLocal(v.clone());
+  [akq.cuff,akq.band].forEach(m=>{m.position.copy(L(cc));m.quaternion.setFromUnitVectors(UPV,d.clone().applyQuaternion(EQ.cross.quaternion.clone().invert()))});
+  const toP=P.clone().sub(cc);toP.addScaledVector(d,-toP.dot(d)).normalize();const rp=cc.clone().addScaledVector(toP,.088);
+  akq.ring.position.copy(L(rp));akq.ring.lookAt(EQ.cross.localToWorld(L(rp).add(L(cc).sub(L(rp)).normalize().cross(V(0,1,0)))));
+  between(cxq.cab[1],L(rp),L(P));
+  const up=.19*p;cxq.stacks[1].forEach((pl,k)=>{if(k>=8)pl.position.y=CXY0+k*.038+up});cxCables()}
+/* ---------- máquina tipo Cybex ---------- */
+EQ.cyb=new THREE.Group();scene.add(EQ.cyb);
+const CYB={g:null,brazo:new THREE.Group(),carro:new THREE.Group(),codos:new THREE.Group(),pecho:new THREE.Group(),placas:[],cab:[0,1].map(()=>mk(CY(.0035,1,8),M.bar,EQ.cyb)),
+  RX:56,PO:.01,ph0:2,ph1:74,kf:84,R:.3,OFF:.125,TZ:1.14,PZ:.48,ph:2};
+[CYB.brazo,CYB.carro,CYB.codos,CYB.pecho].forEach(o=>EQ.cyb.add(o));
+loadGLB('cyb.glb',P=>{EQ.cyb.add(P.cyb_marco);CYB.carro.add(P.cyb_carro);CYB.brazo.add(P.cyb_brazo);CYB.rod=P.cyb_rodillo;CYB.brazo.add(CYB.rod);
+  CYB.codos.add(P.cyb_codos);CYB.pecho.add(P.cyb_pecho);
+  for(let k=0;k<12;k++){const m=k?P.cyb_placa.clone():P.cyb_placa;m.position.set(0,.135+k*.034,CYB.TZ);EQ.cyb.add(m);CYB.placas.push(m)}
+  CYB.g=P;if(C&&ex&&ex.show&&ex.show.includes('cyb'))placeEquipStatic()});
+// se acomoda a la medida de cada personaje: eje en la cadera izquierda, cojines de codos a la altura de los codos y cojín de pecho pegado al abdomen
+function cybFit(){const hw=G.localToWorld(C.rest.Hips.p.clone()),J=jointW('Left'),R=C.rest;
+  EQ.cyb.position.set(hw.x,0,J.z);EQ.cyb.updateMatrixWorld(true);const L=v=>EQ.cyb.worldToLocal(v.clone());
+  CYB.carro.position.set(0,J.y,0);CYB.brazo.position.set(0,J.y,0);CYB.R=C.L.thigh*.7;if(CYB.rod)CYB.rod.position.set(0,-CYB.R,-CYB.OFF);
+  const S=[-1,1].map(sd=>G.localToWorld(R[(sd<0?'Right':'Left')+'Arm'].p.clone())),Sy=(S[0].y+S[1].y)/2,Sz=(S[0].z+S[1].z)/2;
+  CYB.codos.position.set(0,Sy-C.L.arm*.98-.05,CYB.PZ);
+  const F=G.localToWorld(V(0,R.Hips.p.y+.1,C.met.chestZ+CYB.PO));CYB.pecho.position.copy(L(F));CYB.pecho.rotation.set(CYB.RX*D2R,0,0)}
+const cybGrip=sd=>EQ.cyb.localToWorld(V(sd*.19,CYB.codos.position.y+.11,CYB.PZ+.23));
+function cybAfter(p){CYB.brazo.rotation.x=CYB.ph*D2R;const lift=.155*(CYB.ph-CYB.ph0)*D2R;
+  CYB.placas.forEach((m,k)=>{m.position.y=.135+k*.034+(k>=8?lift:0)});
+  const top=V(0,.135+11*.034+.02+lift,CYB.TZ),wh=V(0,1.75,CYB.TZ-.06),cam=V(.36,CYB.brazo.position.y,0);
+  const d=V(0,wh.y+.065-cam.y,wh.z-cam.z).normalize(),tp=cam.clone().add(V(0,d.z,-d.y).multiplyScalar(.158));
+  between(CYB.cab[0],top,V(0,wh.y,wh.z+.065));between(CYB.cab[1],V(0,wh.y+.065,wh.z),tp)}
+Object.assign(EX,{
+  'patada-polea-grillete':{nombre:'Patada de glúteo en polea con grillete',grupo:'Pierna',equip:'cross',show:['cross'],musc:{gluteo:1,isquios:.4},
+    body:{stand:true},bodyAt:p=>pkBody(PKP.rx,10,-.04),
+    leg:(sd,p)=>{if(sd<0)return PKSUP(sd);const q=p;return pkLeg(jointW('Left'),PKP.ph0+(PKP.ph1-PKP.ph0)*q,PKP.k0+(PKP.k1-PKP.k0)*q+10*Math.sin(Math.PI*q),.06)},
+    arm:PKARM,clear:.02,place:placePatPolea,hand:(s,sd)=>pkGrip(s,PKP.grip[sd<0?0:1],V(0,0,1),V(-sd,0,0),.036),
+    after:p=>pkAkAfter(p),cam:{t:V(0,.85,.25),yaw:1.3,pitch:.12,dist:3.9}},
+  'patada-maquina':{nombre:'Patada de glúteo en máquina',grupo:'Pierna',equip:'cyb',show:['cyb'],musc:{gluteo:1,isquios:.4},
+    body:{stand:true},bodyAt:p=>pkBody(CYB.RX,8,-.03),
+    leg:(sd,p)=>{if(sd<0){cybFit();return PKSUP(sd)}CYB.ph=CYB.ph0+(CYB.ph1-CYB.ph0)*p;return pkLeg(jointW('Left'),CYB.ph,CYB.kf)},
+    arm:{pole:sd=>toLocalD(V(sd*.25,-1,-.3)),ext:0,curl:[70,95,75],axis:sd=>toLocalD(V(0,1,0)),palm:sd=>toLocalD(V(-sd,0,0))},clear:.02,
+    hand:(s,sd)=>pkGrip(s,cybGrip(sd),V(0,0,1),V(-sd,0,0),.021),after:p=>cybAfter(p),cam:{t:V(.05,.85,.05),yaw:2.35,pitch:.22,dist:3.9}},
+});
+Object.assign(MUSC_EJ,{
+  'patada-polea-grillete':{p:['gluteo'],s:['isquios'],e:['Core (no arquear la espalda baja)','Glúteo medio de la pierna de apoyo']},
+  'patada-maquina':{p:['gluteo'],s:['isquios'],e:['Core (no arquear la espalda baja)','Glúteo medio de la pierna de apoyo']},
+});
 /* v169 · CALENTAMIENTO DE MOVILIDAD (máx. 3 min, sin peso): solo giro y movimiento articular, la articulación que se calienta en verde.
    Cada movimiento sigue el reloj del visor (vuelta de 4 s o de 2 s), no la fase de subida y bajada de las series. */
 const MOVT=()=>t/T,MOV2=()=>(t%(T/2))/(T/2),TAU=2*Math.PI;

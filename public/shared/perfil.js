@@ -116,13 +116,13 @@
     codo:{dolor:[[],/fondos|barra z|barra recta|con barra/i],diag:[["ext_codo","flex_codo"],/fondos/i]},
     cuello:{dolor:[["empuje_v"],/encogimiento/i],diag:[["empuje_v"],/encogimiento/i]},
     espalda:{dolor:[["bisagra","core_flex"],/peso muerto|sentadilla libre|goblet|sentadilla con mancuernas|remo inclinado|smith|b[uú]lgara|hip thrust con barra|coaster|declinado|rusos|le[nñ]ador/i],diag:[["bisagra","zancada","core_flex"],/peso muerto|sentadilla libre|goblet|sentadilla con mancuernas|remo inclinado|smith|b[uú]lgara|hip thrust|coaster|declinado|rusos|le[nñ]ador/i]},
-    cadera:{dolor:[["zancada","abd_cadera"],/sentadilla libre|b[uú]lgara/i],diag:[["zancada","abd_cadera","sentadilla","bisagra","ext_cadera"],null]},
+    cadera:{dolor:[["zancada","abd_cadera"],/sentadilla libre|b[uú]lgara/i],diag:[["zancada","abd_cadera","sentadilla","bisagra","ext_cadera","patada"],null]},
     rodilla:{dolor:[["zancada"],/sentadilla|hack|b[uú]lgara|salto/i],diag:[["sentadilla","zancada","ext_rodilla","curl_fem"],null]},
     tobillo:{dolor:[["zancada"],/pantorrilla de pie|talones en step|sentadilla libre/i],diag:[["zancada","pantorrilla"],/pantorrilla de pie|talones|sentadilla libre/i]}};
   /* Patrones que tocan cada zona (para la nota "cuida tu…" y para preferir trabajo a una mano o una pierna) */
-  var INJP={hombro:/empuje|hombro|apertura|jalon|remo/,codo:/codo|empuje|jalon|remo/,cuello:/empuje_v|core_flex/,espalda:/bisagra|sentadilla|remo/,cadera:/sentadilla|zancada|bisagra|abd_cadera|ext_cadera/,rodilla:/sentadilla|zancada|ext_rodilla|curl_fem/,tobillo:/zancada|pantorrilla|sentadilla/};
+  var INJP={hombro:/empuje|hombro|apertura|jalon|remo/,codo:/codo|empuje|jalon|remo/,cuello:/empuje_v|core_flex/,espalda:/bisagra|sentadilla|remo/,cadera:/sentadilla|zancada|bisagra|abd_cadera|ext_cadera|patada/,rodilla:/sentadilla|zancada|ext_rodilla|curl_fem/,tobillo:/zancada|pantorrilla|sentadilla/};
   /* Músculos prioritarios → patrones que reciben una serie más (y un ejercicio extra donde quepa) */
-  var PRIO={gluteo:["ext_cadera","abd_cadera","zancada"],pierna:["sentadilla","curl_fem","ext_rodilla","zancada"],pecho:["empuje_h","apertura"],espalda:["jalon_v","remo","hombro_post"],
+  var PRIO={gluteo:["ext_cadera","abd_cadera","patada","zancada"],pierna:["sentadilla","curl_fem","ext_rodilla","zancada"],pecho:["empuje_h","apertura"],espalda:["jalon_v","remo","hombro_post"],
     hombro:["hombro_lat","empuje_v","hombro_post"],brazos:["flex_codo","ext_codo"],abdomen:["core_estab","core_flex"]};
   function q1(id){return Q.filter(function(x){return x.id===id})[0]}
   function lab(id,v){var q=q1(id);var o=q&&q.o&&q.o.filter(function(x){return x[0]===v})[0];return o?o[1]:""}
