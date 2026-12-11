@@ -169,6 +169,11 @@ service cloud.firestore {
     match /people/{personId} {
       allow read: if !isPlatformAdmin() && isPersonOwner(personId);
       allow write: if false;
+      // An independent client owns their current plan. Coaches manage linked
+      // plans in their own tenant; admin accounts never enter sports paths.
+      match /clientPlans/{planId} {
+        allow read, write: if !isPlatformAdmin() && isPersonOwner(personId);
+      }
     }
     match /authIdentityMap/{authUid} {
       allow read, write: if false;

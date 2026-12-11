@@ -18,7 +18,7 @@ const noAuth = () => env.unauthenticatedContext().firestore();
 const docAt = (db, path) => doc(db, path);
 const ids = {
   admin: 'admin-synthetic', coachA: 'coach-a', coachB: 'coach-b', suspended: 'coach-suspended',
-  expired: 'coach-expired', personA: 'person-a', personB: 'person-b', suspendedPerson: 'person-suspended', expiredPerson: 'person-expired',
+  expired: 'coach-expired', personA: 'person-a', personB: 'person-b', personIndependent: 'person-independent', suspendedPerson: 'person-suspended', expiredPerson: 'person-expired',
   googleUid: 'client-google', anonUid: 'client-anonymous', suspendedClientUid: 'client-suspended'
 };
 
@@ -46,10 +46,12 @@ async function seed() {
     await setDoc(docAt(db, `coachTenants/${ids.expired}/memberships/${ids.expiredPerson}`), { personId: ids.expiredPerson, status: 'active' });
     await setDoc(docAt(db, `people/${ids.personA}`), { createdAt: 1, status: 'active' });
     await setDoc(docAt(db, `people/${ids.personB}`), { createdAt: 2, status: 'active' });
+    await setDoc(docAt(db, `people/${ids.personIndependent}`), { createdAt: 5, status: 'active' });
     await setDoc(docAt(db, `people/${ids.suspendedPerson}`), { createdAt: 3, status: 'active' });
     await setDoc(docAt(db, `people/${ids.expiredPerson}`), { createdAt: 4, status: 'active' });
     await setDoc(docAt(db, `authIdentityMap/${ids.googleUid}`), { personId: ids.personA, status: 'active', provider: 'google.com' });
     await setDoc(docAt(db, `authIdentityMap/${ids.anonUid}`), { personId: ids.personB, status: 'active', provider: 'anonymous' });
+    await setDoc(docAt(db, 'authIdentityMap/client-independent'), { personId: ids.personIndependent, status: 'active', provider: 'anonymous' });
     await setDoc(docAt(db, `authIdentityMap/${ids.suspendedClientUid}`), { personId: ids.suspendedPerson, status: 'active', provider: 'google.com' });
     await setDoc(docAt(db, 'authIdentityMap/client-expired'), { personId: ids.expiredPerson, status: 'active', provider: 'google.com' });
     await setDoc(docAt(db, `authIdentityMap/${ids.admin}`), { personId: ids.personA, status: 'active', provider: 'google.com' });
@@ -121,6 +123,17 @@ test('clients retain their own history with Google or anonymous Auth and cannot 
   await assertFails(getDoc(docAt(noAuth(), `trainingRecords/${ids.personA}/sessions/session-a1`)));
   // Legacy clients without an Auth UID become accessible only after the trusted migration creates an identity map.
   await assertFails(getDoc(docAt(store('legacy-client-without-auth'), `trainingRecords/${ids.personA}/sessions/session-a1`)));
+});
+
+test('independent client owns their plan and cannot read another client plan', async () => {
+  await seed();
+  const db = store('client-independent', { firebase: { sign_in_provider: 'anonymous' } });
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(docAt(context.firestore(), `people/${ids.personIndependent}/clientPlans/current`), { routine: ['synthetic-routine'] });
+  });
+  await assertSucceeds(getDoc(docAt(db, `people/${ids.personIndependent}/clientPlans/current`)));
+  await assertSucceeds(setDoc(docAt(db, `people/${ids.personIndependent}/clientPlans/current`), { routine: ['updated-synthetic-routine'] }));
+  await assertFails(getDoc(docAt(db, `people/${ids.personA}/clientPlans/current`)));
 });
 
 test('a suspended coach loses access even with an active subscription; client retains history', async () => {
