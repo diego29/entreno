@@ -696,6 +696,31 @@ body.dragmode{user-select:none;-webkit-user-select:none}
 .vtile.st-add{border-style:dashed;align-items:center;justify-content:center;color:var(--muted)}.vtile.st-add .vt-mid{align-items:center}
 .vt-plus{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center}.vt-plus svg{width:22px;height:22px}
 .tab{white-space:nowrap;font-size:10px;letter-spacing:-.01em}
+/* v175: calentamiento (igual que en Reps) */
+.mobl{display:flex;flex-direction:column;gap:8px}.mobl button{display:flex;align-items:center;gap:12px;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 12px;color:inherit;font:inherit}
+.mobl .ck{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);flex:none;display:grid;place-items:center;font-size:13px;font-weight:800}
+.mobl button.on .ck{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}.mobl button.on b{opacity:.55}
+.mobl button.cur{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.mobv{position:relative;height:min(40vh,360px);min-height:240px;border-radius:16px;overflow:hidden;background:#15181E;flex:none}
+.mobv iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.mobhud{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;gap:10px;padding:10px 12px;pointer-events:none;color:#ECEEF2;background:linear-gradient(#15181Ee0,#15181E00)}
+.mobhud b{display:block;font-size:17px;font-weight:800;line-height:1.15}.mobhud span{display:block;font-size:12.5px;font-weight:700;color:#7FE3A6;margin-top:2px}
+.mobhud em{font-style:normal;font-size:34px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.mobcue{position:absolute;left:8px;right:8px;bottom:8px;background:#15181Ed9;color:#ECEEF2;border-radius:10px;padding:8px 10px;font-size:13.5px;line-height:1.35;pointer-events:none}
+.mobbar{height:6px;border-radius:6px;background:var(--line);overflow:hidden;flex:none}.mobbar b{display:block;height:100%;width:0;background:#34C473}
+.mobq button{position:relative;overflow:hidden}.mobq button>*:not(.fill){position:relative}
+.mobq .fill{position:absolute;inset:0;background:#34C47338;transform:scaleX(0);transform-origin:left;transition:transform .26s linear;pointer-events:none}
+.mobtap{position:absolute;inset:0;border:0;background:transparent;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#fff;font:inherit;-webkit-tap-highlight-color:transparent}
+.mobtap:focus{outline:none}.mobtap .pp{width:42px;height:42px;border-radius:50%;background:#15181Ecc;display:grid;place-items:center;position:absolute;right:12px;top:56px;transition:all .25s ease}
+.mobtap svg{width:20px;height:20px;fill:#fff}.mobtap .pl{display:none}.mobtap b{display:none;font-size:15px;font-weight:800;text-shadow:0 1px 6px #0009}
+.mobtap.paused{background:#15181E66}.mobtap.paused .pp{position:static;width:78px;height:78px;background:#34C473;box-shadow:0 10px 30px -8px #34C473cc}
+.mobtap.paused svg{width:36px;height:36px;margin-left:4px}.mobtap.paused .pl{display:block}.mobtap.paused .pa{display:none}.mobtap.paused b{display:block}.mobq button.cur{border-color:#34C473;box-shadow:inset 0 0 0 1px #34C473}
+.mobq button.out{pointer-events:none;animation:mobGone .34s .2s ease-in forwards}.mobq button.out .ck{background:#34C473;border-color:#34C473;color:#fff}
+.mobq button.out::before{display:none;content:"";position:absolute;inset:0;background:linear-gradient(90deg,#34C47300,#34C47355 55%,#34C473cc);transform:translateX(-100%);animation:mobTrail .3s ease-out forwards}
+@keyframes mobTrail{to{transform:translateX(0)}}@keyframes mobGone{to{transform:translateX(110%);opacity:0}}
+.mobmore{font-size:12.5px;color:var(--muted);text-align:center}.mobfin{text-align:center;font-weight:700;color:#23834A;padding:6px 0}
+.mobl b{display:block;font-weight:700}.mobl small{display:block;color:var(--muted);font-size:12.5px;line-height:1.3}.mobl em{font-style:normal;color:var(--accent);font-weight:700;white-space:nowrap;margin-left:auto}
+.mobwhy{font-size:13px;font-weight:700;color:#23834A;background:#34C4731f;border-radius:10px;padding:8px 10px}
 </style>
 <link rel="stylesheet" href="../shared/liquid.css?v=93">
 
@@ -711,6 +736,7 @@ body.dragmode{user-select:none;-webkit-user-select:none}
 <script src="../shared/liquid.js" defer></script>
 <script src="../shared/perfil.js?v=160"></script>
 <script src="../shared/armar.js?v=173"></script>
+<script src="../shared/calentamiento.js?v=175"></script>
 <div id="player" class="player" hidden></div>
 <div id="layer"></div>
 
@@ -2806,11 +2832,56 @@ function peekHTML(p){const k=PEEK.k,s=p.plan[k],e=p.exercises[s.ei],u=exUnit(e),
 function peekStep(p,k,d){const ei=p.plan[k].ei;let j=k;while(j>=0&&j<p.plan.length&&p.plan[j].ei===ei)j+=d;if(j<0||j>=p.plan.length)return-1;
   if(d<0){const e2=p.plan[j].ei;while(j>0&&p.plan[j-1].ei===e2)j--}return j}
 function firstOfEx(p,k){const ei=p.plan[k].ei;let j=k;while(j>0&&p.plan[j-1].ei===ei)j--;return j}
+/* v175: el mismo calentamiento de movilidad de Reps, ahora también en Reps Coach (En vivo y tu propio entreno).
+   Va después de la energía y antes de la primera serie. La lógica vive en shared/calentamiento.js.
+   El reloj va por hora real (M.t0), así sigue corriendo si cambias a otro cliente. No se guarda en la sesión. */
+function mobCtx(p){const c=S.clients[p.clientId]||{},since=Date.now()-28*864e5;let mx=0;
+  const ks=new Set(Object.values(S.logs).filter(l=>l.clientId===p.clientId&&/elevaci[oó]n(es)? lateral/i.test(l.exName||"")&&!/liga|polea|m[aá]quina|cable|grillete/i.test(l.exName)).map(l=>exKey(l.exName)));
+  ks.forEach(k=>sessionsFor(p.clientId,k,"lb").forEach(x=>mx=Math.max(mx,x.e1||0)));
+  return{ex:p.exercises,skip:p.skipped,age:c.age,quiz:S.perfiles?.[p.clientId]?.a||null,self:isSelf(p),latMax:mx,
+    hurt:clientSess(p.clientId).filter(x=>(x.createdAt||x.startedAt||0)>since).flatMap(x=>(x.hurt||[]).map(h=>h.zona))}}
+function startMob(p){if(!window.MOB||!p.exercises.length){p.phase="set";return}p.mob=MOB.plan(mobCtx(p))}
+function mobEndC(p){if(p.mob){p.mob.run=false;p.mob.fin=true}p.phase="set";persist();drawPlayer()}
+const mobIdxC=M=>{let i=0;while(i<M.L.length-1&&M.el>=M.L[i+1].at)i++;return i};
+const mmssC=x=>Math.floor(x/60)+":"+String(Math.floor(x%60)).padStart(2,"0");
+let mobTC=null;
+function mobSync(M){if(M.run){M.el=Math.min(M.tot,(Date.now()-M.t0)/1000);if(M.el>=M.tot){M.el=M.tot;M.run=false;M.done=true;try{navigator.vibrate?.([200,100,200])}catch(e){}return true}}return false}
+function mobTickC(){let any=false;Object.values(W).forEach(p=>{const M=p.mob;if(!M||M.fin||!M.run)return;any=true;
+    const fin=mobSync(M);if(CUR===p.clientId&&OPEN&&p.phase==="energy"){if(fin)mobOutC(()=>drawPlayer());else mobPaintC(p)}});
+  if(!any){clearInterval(mobTC);mobTC=null}}
+function mobRunC(p,on){const M=p.mob;if(on){if(M.el>=M.tot){M.el=0;M.done=false}M.t0=Date.now()-M.el*1000}else mobSync(M);M.run=on;persist();
+  if(on&&!mobTC)mobTC=setInterval(mobTickC,250);drawPlayer()}
+function mobQC(M,i){const L=M.done?[]:M.L.slice(i,i+3),more=M.done?0:M.L.length-i-L.length;
+  return L.map((x,k)=>`<button data-mobi="${i+k}" class="${k?"":"cur"}"><span class="ck"></span><i class="fill"></i><span><b>${esc(x.n)}</b><small>${esc(x.j)}</small></span><em>${MOB.UNI[x.k]?"10 s c/"+MOB.UNI[x.k]:x.s+" s"}</em></button>`).join("")+(more>0?`<div class="mobmore">y ${more} más</div>`:"")}
+function mobOutC(cb){const b=document.querySelector("#mob-q [data-mobi]");if(!b||matchMedia("(prefers-reduced-motion: reduce)").matches)return cb();
+  if(b.classList.contains("out"))return;const f=b.querySelector(".fill");if(f)f.style.transform="scaleX(1)";b.classList.add("out");b.querySelector(".ck").textContent="✓";setTimeout(cb,560)}
+function mobSendC(msg){const f=$("#mob-f");if(!f)return;let n=0;const go=()=>{try{const d=f.contentDocument;if(d&&d.documentElement.classList.contains("ready")){f.contentWindow.postMessage(msg,"*");return}}catch(e){f.contentWindow?.postMessage(msg,"*");return}if(++n<80)setTimeout(go,250)};go()}
+function mobPaintC(p){const M=p.mob;if(!M||!$("#mob-clk"))return;const i=mobIdxC(M),m=M.L[i],on=M.run||M.el>0,left=on?Math.max(0,m.at+m.s-M.el):m.s;
+  const fr=$("#mob-f");if(fr&&fr.dataset.cur!==m.id){fr.dataset.cur=m.id;mobSendC({t:"ej",id:m.id})}
+  const into=on?Math.max(0,Math.min(m.s,M.el-m.at)):0,lado=MOB.MIR[m.k]?(into>=m.s/2?1:0):-1,mir=MOB.MIR[m.k]&&lado===1?"1":"0";
+  if(fr&&fr.dataset.mir!==mir){if(fr.dataset.mir!=null&&mir==="1"&&M.run){try{navigator.vibrate?.(120)}catch(x){}}fr.dataset.mir=mir;mobSendC({t:"espejo",v:mir==="1"})}
+  $("#mob-nm").textContent=m.n;$("#mob-jt").textContent=m.j+(lado>=0&&on?" · "+MOB.lado(m.k,lado):"");
+  const tap=$("#mob-tap");if(tap){tap.classList.toggle("paused",!M.run);const pl=tap.querySelector("b");if(pl)pl.textContent=on?"Seguir":"Empezar · "+mmssC(M.tot)}
+  const cf=document.querySelector("#mob-q button.cur .fill");if(cf)cf.style.transform="scaleX("+(into/m.s).toFixed(3)+")";$("#mob-cue").textContent=m.c;$("#mob-clk").textContent=mmssC(Math.ceil(left));
+  $("#mob-bar").style.width=(100*M.el/M.tot).toFixed(1)+"%";
+  const q=$("#mob-q");if(q&&+q.dataset.i!==i){const go=()=>{if(!$("#mob-q"))return;q.dataset.i=i;q.innerHTML=mobQC(M,i)};if(+q.dataset.i<i){const f=q.querySelector("button.cur .fill");if(f)f.style.transform="scaleX(1)";mobOutC(go)}else go()}}
+function drawMobC(el,p){const M=p.mob;mobSync(M);const i=mobIdxC(M),m=M.L[i],on=M.run||M.el>0,mo=S.clients[p.clientId]?.anim==="mujer"?"mujer":"hombre";
+  const src="../anim/visor-ejercicios.html?ej="+M.L[0].id+"&modelo="+mo+"&compact=1&vars="+M.L.slice(1).map(x=>x.id).join(",");
+  paint(el,`<div class="in">${headHTML(p,"Calentamiento")}<div style="margin-top:6px"><div class="p-set">Movilidad · ${MOB.DAY[M.day]} · ${mmssC(M.tot)}</div><div class="p-name">Prepara las articulaciones</div></div>
+    ${M.why?`<div class="mobwhy">${esc(M.why)}</div>`:""}
+    <div class="mobv"><iframe class="anim3d" id="mob-f" data-cur="${M.L[0].id}" src="${src}" title="Calentamiento en 3D"></iframe>
+      <div class="mobhud"><div><b id="mob-nm">${esc(m.n)}</b><span id="mob-jt">${esc(m.j)}</span></div><em id="mob-clk">${mmssC(m.s)}</em></div><div class="mobcue" id="mob-cue">${esc(m.c)}</div>
+      ${M.done?"":`<button class="mobtap ${M.run?"":"paused"}" id="mob-tap" aria-label="Empezar o pausar el calentamiento"><span class="pp"><svg viewBox="0 0 24 24"><path class="pl" d="M8 5.5v13l10.5-6.5z"/><path class="pa" d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg></span><b>${on?"Seguir":"Empezar · "+mmssC(M.tot)}</b></button>`}</div>
+    <div class="mobbar"><b id="mob-bar"></b></div>
+    ${M.done?`<div class="mobfin">✓ Calentamiento listo</div>`:`<div class="mobl mobq" id="mob-q" data-i="${i}">${mobQC(M,i)}</div>`}
+    <div class="spacer"></div>${M.done?`<button class="btn primary block" id="mob-go">Empezar con ${esc(p.exercises[p.plan[0].ei]?.name||"la rutina")}</button>`:`<button class="btn ghost" id="mob-skip" style="align-self:center">${M.why?(isSelf(p)?"Ya calenté por mi cuenta":"Ya calentó por su cuenta"):"Saltar calentamiento"}</button>`}</div>`);
+  mobPaintC(p);if(M.run&&!mobTC)mobTC=setInterval(mobTickC,250)}
 function drawPlayer(){drawPlayer0();document.querySelectorAll("#player iframe.anim3d[data-discos]").forEach(sendDiscos);const p=W[CUR];if(p)phaseFx(CUR+"|"+p.phase+"|"+(p.phase==="set"||p.phase==="rest"?p.plan[p.k]?.ei:""))}
 function drawPlayer0(){
   const p=W[CUR];if(!p)return;const el=$("#player");
   if(peekOn(p)){paint(el,peekHTML(p));return}
   if(p.phase==="done"){el.innerHTML=`<div class="in">${switcherHTML()}${doneHTML(p)}</div>`;return}
+  if(p.phase==="energy"&&p.mob&&!p.mob.fin)return drawMobC(el,p);
   if(p.phase==="energy"){const first=p.exercises[p.plan[0].ei];
     el.innerHTML=`<div class="in">${headHTML(p,"Antes de empezar")}
       <div style="margin-top:8px"><div class="p-set">Nivel de energía</div><div class="p-name">${isSelf(p)?"¿Cómo llegas hoy?":`¿Cómo llega ${esc(p.clientName.split(" ")[0])} hoy?`}</div></div>
@@ -3100,8 +3171,11 @@ $("#player").addEventListener("click",e=>{
     $("#in-reps").value=reps;if(v)$("#in-w").value=String(Math.round(toUnit(num(v),from,to)*2)/2);return}
   if(t.dataset.feel)return logSet(p,t.dataset.feel,t);
   if(t.dataset.energy){if(bursting)return;const k=t.dataset.energy;
-    return burstWith(t,ENERGY[k].c,"Energía "+ENERGY[k].t.toLowerCase(),`${esc(p.clientName)} · ¡a darle!`,()=>{p.energyStart=k;p.phase="set";persist();drawPlayer()})}
-  if(t.id==="en-skip"){p.phase="set";persist();drawPlayer();return}
+    return burstWith(t,ENERGY[k].c,"Energía "+ENERGY[k].t.toLowerCase(),`${esc(p.clientName)} · ¡a darle!`,()=>{p.energyStart=k;startMob(p);persist();drawPlayer()})}
+  if(t.id==="en-skip"){startMob(p);persist();drawPlayer();return}
+  if(t.dataset.mobi!=null&&p.mob){const M=p.mob;M.el=M.L[+t.dataset.mobi].at;M.done=false;mobRunC(p,true);return}
+  if(t.id==="mob-tap")return mobRunC(p,!p.mob.run);
+  if(t.id==="mob-go"||t.id==="mob-skip")return mobEndC(p);
   if(t.dataset.energyEnd){p.energyEnd=p.energyEnd===t.dataset.energyEnd?"":t.dataset.energyEnd;persist();
     document.querySelectorAll("[data-energy-end]").forEach(b=>b.classList.toggle("on",b.dataset.energyEnd===p.energyEnd));return}
   if(t.id==="cd-same"&&p.cardioPlan){p.cardio={machine:p.cardioPlan.machine||p.cardio?.machine||"",min:p.cardioPlan.min||"",km:p.cardio?.km||""};persist();
