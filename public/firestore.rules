@@ -187,5 +187,8 @@ service cloud.firestore {
       allow read: if isPlatformAdmin();
       allow write: if false;
     }
+    match /adminOperations/{operationId} {
+      allow read, write: if false;
+    }
   }
 }

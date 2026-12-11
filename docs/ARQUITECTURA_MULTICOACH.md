@@ -1,6 +1,6 @@
 # Diseño P0-C: arquitectura multi-coach para Reps
 
-Estado: diseño de referencia. P0-C.1/C.2 agrega las rutas y reglas iniciales descritas aquí, además de pruebas en emulador. No implementa cliente, funciones backend, migración ni servicios comerciales; no se consultaron datos reales.
+Estado: diseño de referencia. P0-C.1/C.2 agrega el esquema y reglas iniciales; P0-C.3 agrega callables administrativas, provisión inicial local y pruebas con Auth/Firestore/Functions Emulator. No implementa interfaz, migración ni cobros reales; no se consultaron datos reales.
 
 ## 1. Objetivos y decisiones
 
@@ -30,6 +30,7 @@ Los nombres son conceptuales y deben cerrarse junto con el diseño de reglas e �
 | `invitations/{invitationId}` | Solo hash del secreto, `coachUid`, expiración, estado, uso, límites y auditoría. Sin código claro. Backend únicamente. |
 | `subscriptions/{coachUid}` | Estado comercial separado: `trialing/active/past_due/canceled/expired`, periodo, plan y referencia externa. Escritura solo backend/webhook verificado. |
 | `adminAudit/{eventId}` | Eventos administrativos/comerciales (provisión, suspensión, facturación y migración), sin payload deportivo. Backend escribe; administradores leen. |
+| `adminOperations/{operationId}` | Huellas idempotentes y respuestas administrativas sin tokens de invitación ni datos deportivos. Backend únicamente. |
 
 ### Separación administrativo/deportivo
 
@@ -63,7 +64,9 @@ Las reglas deben denegar por defecto. No usar un rol global `client` para conced
 
 No usar códigos de 6 caracteres como secreto de invitación de larga duración. El código actual puede seguir siendo un mecanismo de bootstrap legacy, pero la futura invitación debe tener alta entropía, caducidad corta y no enumerable.
 
-En la base actual todavía no hay una callable/API que emita o canjee estas invitaciones. Las reglas del núcleo P0-C deniegan su lectura y escritura directa, por lo que el onboarding multi-coach no se activa hasta implementar y probar ese backend.
+P0-C.3 implementa invitaciones administrativas para incorporar coaches. El flujo separado de invitación y aceptación de clientes aún no existe; las reglas siguen denegando las escrituras directas de membresías.
+
+P0-C.3 incorpora invitaciones de coach emitidas por callable administrativa: secreto aleatorio de 256 bits, guardado solo como hash y devuelto solo una vez. La aceptación verifica el correo Auth actual y crea la cuenta como `pending`; solo una callable administrativa la activa. Un token con el mismo UID puede reintentarse idempotentemente; otro UID no puede reutilizarlo.
 
 ### Protección contra intentos repetidos
 
@@ -81,7 +84,9 @@ En la base actual todavía no hay una callable/API que emita o canjee estas invi
 - Después de la prueba, entitlement refleja el plan y el límite pagado. Una tabla de planes define rangos por cantidad de clientes activos. El webhook de pagos verifica firma, idempotencia y orden de eventos. No confiar en el precio, conteo o plan enviado por el navegador.
 - Usuarios independientes son gratuitos inicialmente y no consumen cupo de coach. Una vinculación posterior requiere aceptación explícita y no cambia el propietario del historial.
 
-Las reglas iniciales mantienen `subscriptions/{coachUid}` backend-only y separan este estado de `coachAccounts/{coachUid}.accountStatus`. El contador atómico, la prueba y los límites por plan aún requieren backend; no se pueden garantizar con el modelo de reglas solo.
+Las reglas iniciales mantienen `subscriptions/{coachUid}` backend-only y separan este estado de `coachAccounts/{coachUid}.accountStatus`. P0-C.3 inicia un periodo trial de 30 días y registra el límite de cinco clientes al activar la cuenta; la mutación de membresías/clientes todavía no está implementada, así que el límite debe comprobarse en la futura transacción de aceptación de invitación de cliente antes de poder afirmar que se hace cumplir.
+
+Las funciones administrativas comprueban `platformAdmins/{uid}` en cada llamada (y de nuevo dentro de transacciones mutantes), contrastan su correo con Firebase Auth y revocan refresh tokens al suspender coaches o retirar administradores. Los estados de cuenta y comerciales siguen separados. El bootstrap inicial entregado está deliberadamente limitado a `demo-reps` con Auth y Firestore Emulator; provisionar el primer administrador de un entorno real requiere un procedimiento operativo separado y revisión explícita.
 
 ### Suspensión del coach
 

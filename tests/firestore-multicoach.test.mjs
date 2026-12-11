@@ -25,6 +25,7 @@ const ids = {
 async function seed() {
   await env.withSecurityRulesDisabled(async context => {
     const db = context.firestore();
+    await setDoc(docAt(db, 'meta/trainer'), { uid: 'legacy-trainer' });
     await setDoc(docAt(db, `platformAdmins/${ids.admin}`), { active: true, role: 'platform-admin' });
     for (const coachUid of [ids.coachA, ids.coachB]) {
       await setDoc(docAt(db, `coachAccounts/${coachUid}`), { accountStatus: 'active' });
@@ -74,6 +75,15 @@ test('coach A and coach B are isolated by tenant for memberships and sports data
   await assertFails(getDocs(collection(coachA, 'trainingProfiles')));
   await assertSucceeds(getDoc(docAt(coachA, `coachTenants/${ids.coachA}/clientPlans/${ids.personA}`)));
   await assertFails(setDoc(docAt(coachA, `coachTenants/${ids.coachB}/clientPlans/${ids.personB}`), { plan: 'cross-tenant' }));
+});
+
+test('legacy trainer authorization does not grant access to multicoach collections', async () => {
+  await seed();
+  const legacyCoach = store('legacy-trainer');
+  await assertFails(getDoc(docAt(legacyCoach, `coachAccounts/${ids.coachA}`)));
+  await assertFails(getDoc(docAt(legacyCoach, `trainingProfiles/${ids.personA}`)));
+  await assertFails(getDoc(docAt(legacyCoach, 'adminAudit/audit-synthetic')));
+  await assertFails(getDoc(docAt(legacyCoach, 'adminOperations/synthetic-operation')));
 });
 
 test('platform administrators can read administrative records but never sports data', async () => {

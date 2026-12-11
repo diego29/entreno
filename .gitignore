@@ -7,6 +7,10 @@ android/*.aab
 android/*.idsig
 __pycache__/
 node_modules/
+functions/lib/
+functions/.runtimeconfig.json
+functions/.env*
+functions/.secret.local
 
 # Firebase Emulator and CLI temporary logs
 firebase-debug.log
