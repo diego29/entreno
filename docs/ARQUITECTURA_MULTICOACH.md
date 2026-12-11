@@ -1,6 +1,6 @@
 # Diseño P0-C: arquitectura multi-coach para Reps
 
-Estado: propuesta. Este documento no implementa cambios en reglas, cliente, backend ni producción. El modelo se diseñó a partir del esquema local y de los flujos actuales; no se consultaron datos reales.
+Estado: diseño de referencia. P0-C.1/C.2 agrega las rutas y reglas iniciales descritas aquí, además de pruebas en emulador. No implementa cliente, funciones backend, migración ni servicios comerciales; no se consultaron datos reales.
 
 ## 1. Objetivos y decisiones
 
@@ -16,32 +16,37 @@ Los nombres son conceptuales y deben cerrarse junto con el diseño de reglas e �
 
 | Ruta | Propietario y propósito |
 |---|---|
-| `platformAdmins/{uid}` | Marcador de administrador, escrito solo por backend. Preferir custom claims firmadas para autorización; este documento sirve para estado y auditoría, no para autoasignación. |
-| `coachAccounts/{coachUid}` | Cuenta de coach, estado `active/suspended/closed`, fecha de alta y datos operativos. Solo backend puede cambiar estado y plan. |
+| `platformAdmins/{uid}` | Marcador de administrador, escrito solo por backend. Solo este marcador concede el rol; custom claims pueden servir como caché firmada, no como campo editable por el cliente. |
+| `coachAccounts/{coachUid}` | Estado de acceso de la cuenta: `pending/active/suspended/closed`, fechas y datos operativos. No contiene trial ni estado de facturación. Solo backend puede cambiarlo. |
 | `coachTenants/{coachUid}` | Configuración privada de tenant. UID estable permite que el tenant se corresponda con el coach sin IDs suministrados por cliente. |
 | `coachTenants/{coachUid}/memberships/{personUid}` | Relación actual entre coach y cliente: `active/revoked`, fechas, actor y permisos. La clave incluye el tenant; los writes sensibles se hacen con backend. |
-| `people/{personUid}` | Identidad Reps asociada a Auth. No guarda datos administrativos del coach. `authUid` es la clave en el caso normal; una cuenta anónima puede luego vincular credenciales conservando UID. |
-| `people/{personUid}/training/profile` | Respuestas del cuestionario y preferencias deportivas del cliente. Solo cliente propietario y coaches con membresía activa pueden leer; el cliente escribe respuestas permitidas y el coach modifica solo campos de planificación autorizados. |
-| `people/{personUid}/training/sessions/{sessionId}` | Historial deportivo propiedad del cliente. Cliente crea sesiones propias; coaches activos pueden consultar y, según política, agregar o corregir con auditoría. No se elimina al cambiar de coach. |
-| `people/{personUid}/training/logs/{logId}` | Registros por ejercicio, con `sessionId`, fecha y payload deportivo. Mismas condiciones de propiedad y membresía que sesiones. |
-| `people/{personUid}/training/routines/{routineId}` | Rutinas vigentes y anteriores. El cliente lee; coach vinculado escribe la rutina asignada. Versionar en vez de sobrescribir sin rastro. |
+| `people/{personUid}` | Identidad deportiva permanente y metadatos mínimos del cliente. `personUid` es aleatorio/estable, no se deriva de correo, código ni coach. No contiene datos administrativos del coach. |
+| `authIdentityMap/{authUid}` | Mapeo privado escrito por backend de un UID Firebase (Google o anónimo) a `personUid`; permite varias identidades Auth para una persona mediante reconciliación backend. No es legible/escribible desde clientes. |
+| `legacyIdentityMap/{legacyClientId}` | Mapeo privado backend-only de IDs `clients/{id}` legacy, incluso clientes sin cuenta Auth, a `personUid` y tenant inicial. |
+| `trainingProfiles/{personUid}` | Respuestas del cuestionario y preferencias deportivas del cliente. Solo cliente propietario y coaches con membresía activa pueden leer; el cliente escribe sus respuestas. |
+| `trainingRecords/{personUid}/sessions/{sessionId}` | Historial deportivo propiedad del cliente. Cliente propietario puede leer/escribir sus registros; coaches activos solo leen. Nunca se cambia el propietario al transferir. |
+| `trainingRecords/{personUid}/logs/{logId}` | Registros por ejercicio, con `sessionId`, fecha y payload deportivo. Mismas condiciones que sesiones. |
+| `coachTenants/{coachUid}/clientPlans/{personUid}` | Plan y rutinas que administra ese coach. Coach activo escribe; el cliente propietario y vinculado lee. Al cambiar de coach se crea plan del nuevo tenant sin mover el historial. |
 | `invitations/{invitationId}` | Solo hash del secreto, `coachUid`, expiración, estado, uso, límites y auditoría. Sin código claro. Backend únicamente. |
-| `billingEntitlements/{coachUid}` | Plan, periodo de prueba, estado, límite derivado y actualización del proveedor de pagos. Escritura solo backend/webhook verificado. |
-| `adminAudit/{eventId}` | Eventos de administración, facturación, suspensión, invitación y transferencia. Lectura restringida a administradores autorizados. |
-| `legacyMappings/{legacyId}` | Mapeo temporal de ID legacy a `personUid`, tenant y estado de migración. Backend únicamente; eliminar al finalizar la retención acordada. |
+| `subscriptions/{coachUid}` | Estado comercial separado: `trialing/active/past_due/canceled/expired`, periodo, plan y referencia externa. Escritura solo backend/webhook verificado. |
+| `adminAudit/{eventId}` | Eventos administrativos/comerciales (provisión, suspensión, facturación y migración), sin payload deportivo. Backend escribe; administradores leen. |
 
 ### Separación administrativo/deportivo
 
-La información de cobro, prueba, permisos, estado del coach, invitaciones y auditoría vive fuera de `people/*/training/*`. Las consultas del coach no leen colecciones administrativas generales. Un administrador opera sobre metadatos de tenant y auditoría; el acceso excepcional a datos deportivos requiere un flujo de soporte temporal, justificación, duración limitada y evento auditado.
+El estado de acceso de un coach vive en `coachAccounts/{coachUid}`; su estado comercial y fechas de prueba viven en `subscriptions/{coachUid}`. Un coach puede estar activo con plan vencido durante una gracia comercial, o suspendido por una acción administrativa aunque su suscripción esté pagada. Las decisiones de autorización comprueban ambos estados según operación, sin mezclarlos en un solo campo.
+
+La identidad deportiva tiene ID permanente `personUid`, asignado por backend una sola vez. Para clientes legacy sin Auth, se crea desde su ID legacy y se conserva en `legacyIdentityMap`; para usuarios anónimos o Google, backend registra su UID en `authIdentityMap`. El enlace de Google a una cuenta anónima debe conservar el UID si Firebase Auth lo permite; si una persona termina con dos UIDs, una función de recuperación autenticada reconcilia la identidad, sin fusionar por correo o código a ciegas. La persona conserva sus registros aunque cambie de coach.
+
+La información de cobro, invitaciones y auditoría vive fuera de perfiles e historial deportivo. Los administradores operan sobre metadatos administrativos, pero no tienen reglas de lectura en las colecciones deportivas. No existe acceso de soporte a datos deportivos en esta versión inicial.
 
 ## 3. Roles y permisos
 
 | Actor | Permisos principales | Fuente de autoridad |
 |---|---|---|
-| Administrador de plataforma | Gestionar coaches, suspender/reactivar, ver estado de facturación y auditoría. Sin lectura deportiva rutinaria. | Custom claim `platformAdmin` emitida por backend y verificada por reglas/backend. |
-| Coach | Gestionar su tenant y clientes activos; leer perfiles e historial de personas con membresía activa en su propio tenant; asignar rutinas dentro del alcance autorizado. | Cuenta activa y membresía bajo `coachTenants/{suUid}`. Nunca se acepta un `coachUid` libre enviado por el cliente sin comprobarlo. |
+| Administrador de plataforma | Gestionar coaches, suspender/reactivar, ver estado comercial y auditoría. Sin lectura deportiva. | Documento `platformAdmins/{uid}` creado por backend; nunca por el SDK cliente. |
+| Coach | Gestionar su tenant y clientes activos; leer perfiles e historial de personas con membresía activa en su propio tenant; asignar rutinas bajo su tenant. | `coachAccounts/{suUid}.accountStatus == active` y membresía bajo `coachTenants/{suUid}`. |
 | Cliente vinculado | Leer su propio historial y perfil; agregar datos deportivos propios; compartir con su coach activo. No puede editar membresías, pagos ni permisos. | UID propio y membresía activa consultada por reglas. |
-| Cliente independiente | Leer/escribir su propio perfil, rutinas propias e historial. Servicio gratuito inicial sujeto a política de abuso, no a cupo de coach. | UID propio; no necesita membresía de coach. |
+| Cliente independiente | Leer/escribir su propio perfil, rutinas propias e historial. Servicio gratuito inicial sujeto a política de abuso, no a cupo de coach. | Mapeo backend `authIdentityMap/{authUid}` a `personUid`; no necesita membresía de coach. |
 | Usuario anónimo legacy | Acceso temporal igual al cliente solo para su UID y relación existente; sin crear nuevas relaciones de coach o cuentas administrativas. | UID anónimo ya vinculado y estado de compatibilidad. Migrar mediante `linkWithCredential` preservando UID cuando sea posible. |
 
 Las reglas deben denegar por defecto. No usar un rol global `client` para conceder acceso a datos de otra persona. Una persona que sea simultáneamente coach y cliente obtiene capacidades por cada recurso y comprobación, no por un único rol dominante.
@@ -53,10 +58,12 @@ Las reglas deben denegar por defecto. No usar un rol global `client` para conced
 1. Coach activo solicita invitación. Backend comprueba su estado y entitlement/cupo antes de emitirla.
 2. Backend genera secreto criptográficamente aleatorio de al menos 256 bits. Devuelve el secreto una sola vez y guarda solo su hash, coach, fecha de vencimiento, propósito y estado.
 3. Cliente autenticado presenta secreto a una callable/API protegida por App Check. Backend normaliza y calcula el hash, compara en tiempo constante y devuelve un error genérico ante inexistente, vencida, revocada o usada.
-4. En una transacción atómica, backend vuelve a comprobar estado del coach, validez de invitación, contador de uso y cupo, crea/activa la membresía y marca la invitación como usada. La transacción impide dos canjes simultáneos.
+4. En una transacción atómica, backend vuelve a comprobar estado de cuenta y entitlement, validez de invitación, contador de uso y cupo, crea la nueva membresía y revoca la previa del cliente. Así se conserva un solo coach activo y se impide el doble canje.
 5. Revocación antes del uso invalida el registro. La revocación de una membresía y la revocación de una invitación son operaciones distintas y quedan auditadas.
 
 No usar códigos de 6 caracteres como secreto de invitación de larga duración. El código actual puede seguir siendo un mecanismo de bootstrap legacy, pero la futura invitación debe tener alta entropía, caducidad corta y no enumerable.
+
+En la base actual todavía no hay una callable/API que emita o canjee estas invitaciones. Las reglas del núcleo P0-C deniegan su lectura y escritura directa, por lo que el onboarding multi-coach no se activa hasta implementar y probar ese backend.
 
 ### Protección contra intentos repetidos
 
@@ -68,19 +75,21 @@ No usar códigos de 6 caracteres como secreto de invitación de larga duración.
 
 ### Prueba y suscripciones
 
-- Al crear `coachAccounts/{uid}`, backend define `trialStartedAt`, `trialEndsAt = trialStartedAt + 30 días` y `status=trial`.
+- Al crear `subscriptions/{uid}`, backend define `trialStartedAt`, `trialEndsAt = trialStartedAt + 30 días` y `status=trialing`. Estos campos comerciales no modifican `coachAccounts/{uid}.accountStatus`.
 - Durante prueba se permite un máximo de **5 clientes activos**. El conteo incluye membresías activas, no invitaciones pendientes; la activación de cada cliente valida y actualiza el contador en una transacción.
 - Al superar el límite, se bloquean nuevas activaciones y se permite conservar/leer/exportar los datos según política; nunca se borran clientes automáticamente.
 - Después de la prueba, entitlement refleja el plan y el límite pagado. Una tabla de planes define rangos por cantidad de clientes activos. El webhook de pagos verifica firma, idempotencia y orden de eventos. No confiar en el precio, conteo o plan enviado por el navegador.
 - Usuarios independientes son gratuitos inicialmente y no consumen cupo de coach. Una vinculación posterior requiere aceptación explícita y no cambia el propietario del historial.
 
+Las reglas iniciales mantienen `subscriptions/{coachUid}` backend-only y separan este estado de `coachAccounts/{coachUid}.accountStatus`. El contador atómico, la prueba y los límites por plan aún requieren backend; no se pueden garantizar con el modelo de reglas solo.
+
 ### Suspensión del coach
 
-Cambiar el estado del coach a `suspended` bloquea creación de invitaciones, nuevas membresías y escrituras del coach. Preserva membresías, perfiles, rutinas e historial. Los clientes mantienen acceso a su historial propio y pueden iniciar una transferencia con un nuevo coach; los accesos del coach suspendido se deniegan sin borrar su tenant ni modificar propiedad deportiva.
+Cambiar `coachAccounts/{uid}.accountStatus` a `suspended` bloquea acceso deportivo del coach, invitaciones y nuevas membresías aunque su suscripción esté pagada. Preserva membresías, perfiles, rutinas e historial. Los clientes mantienen acceso a su historial propio y pueden iniciar una transferencia con un nuevo coach; no se borran tenant ni datos deportivos.
 
 ### Cambio de entrenador
 
-El cliente acepta invitación del nuevo coach. Backend crea una segunda relación en estado `pending` o `active` según política de producto. Tras confirmación, activa el nuevo acceso y revoca el anterior en transacción. El historial no se copia: se mantiene bajo `people/{personUid}/training`. Para evitar dos coaches escribiendo simultáneamente, definir explícitamente si se permite convivencia durante transición o si el nuevo vínculo reemplaza al anterior. Cada cambio queda auditado y es reversible reactivando la relación previa, salvo decisión del cliente.
+El cliente acepta invitación del nuevo coach. Backend activa la nueva relación y revoca la anterior en una transacción; no hay periodo con dos coaches activos. El historial se mantiene en `trainingRecords/{personUid}/...`. El backend crea un plan bajo el nuevo tenant, sin copiar el historial. Cada cambio queda auditado y puede revertirse con una operación compensatoria autorizada.
 
 ## 5. Compatibilidad temporal
 
@@ -89,9 +98,9 @@ El esquema actual usa `meta/trainer`, `clients/{clientId}`, `links/{uid}`, `code
 Durante la transición:
 
 - Conservar el UID actual del coach como tenant inicial; no reasignar clientes por correo o nombre.
-- Mantener IDs legacy estables, crear el mapeo server-side a `personUid` y tenant, y no publicar una colección de mapeo accesible a clientes.
+- Mantener IDs legacy estables, crear `legacyIdentityMap/{legacyClientId}` server-side a `personUid` y tenant, y no publicar el mapeo a clientes.
 - Traducir `links/{uid}.clientId` a la identidad de persona mediante backend; no confiar en que el documento cliente pueda cambiar de propietario desde el navegador.
-- Copiar `perfiles`, `logs` y `sessions` al espacio de entrenamiento de la persona preservando IDs, timestamps y referencias. Mantener documentos originales intactos durante el periodo de reversión.
+- Copiar `perfiles/{id}` a `trainingProfiles/{personUid}` y `logs/{id}`/`sessions/{id}` a `trainingRecords/{personUid}/logs/{id}` y `trainingRecords/{personUid}/sessions/{id}`, preservando IDs, timestamps y referencias. Mantener documentos originales intactos durante el periodo de reversión.
 - `privnotes` y datos del entrenador migran a una zona del tenant, no al historial de la persona. Los documentos push deben rotarse/reinscribirse con ownership nuevo; no migrar tokens entre usuarios.
 - Conservar lecturas legacy por ventana limitada. Hacer dual-write únicamente en backend o mediante una capa versionada que mantenga atomicidad/idempotencia; evitar dos escrituras cliente independientes.
 - Para usuarios anónimos, preservar el UID al enlazar Google/email cuando Firebase lo permita. Si la cuenta ya se fusionó o hay colisión, exigir recuperación autenticada y resolver mapeo en backend, sin unir historiales por coincidencia de código solamente.

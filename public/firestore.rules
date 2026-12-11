@@ -93,5 +93,99 @@ service cloud.firestore {
     match /live/{cid} {
       allow read, write: if isTrainer() || (linked() && myClient() == cid);
     }
+
+    // P0-C: multicoach core. Backend Admin SDK creates identities, roles,
+    // tenants, memberships, subscriptions, invitations and audit records.
+    // None of these authority records are writable through a client SDK.
+    function isPlatformAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/platformAdmins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/platformAdmins/$(request.auth.uid)).data.active == true;
+    }
+    function coachAccountActive(coachUid) {
+      return exists(/databases/$(database)/documents/coachAccounts/$(coachUid))
+        && get(/databases/$(database)/documents/coachAccounts/$(coachUid)).data.accountStatus == 'active';
+    }
+    function isActiveCoach(coachUid) { return signedIn() && request.auth.uid == coachUid && coachAccountActive(coachUid); }
+    function isPersonOwner(personId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/authIdentityMap/$(request.auth.uid))
+        && get(/databases/$(database)/documents/authIdentityMap/$(request.auth.uid)).data.personId == personId
+        && get(/databases/$(database)/documents/authIdentityMap/$(request.auth.uid)).data.status == 'active';
+    }
+    function activeMembership(coachUid, personId) {
+      return exists(/databases/$(database)/documents/coachTenants/$(coachUid)/memberships/$(personId))
+        && get(/databases/$(database)/documents/coachTenants/$(coachUid)/memberships/$(personId)).data.status == 'active';
+    }
+    function canAccessSports(personId) {
+      return !isPlatformAdmin()
+        && (isPersonOwner(personId) || (isActiveCoach(request.auth.uid) && activeMembership(request.auth.uid, personId)));
+    }
+
+    // Platform roles are provisioned out of band; an admin marker is not self-assignable.
+    match /platformAdmins/{uid} {
+      allow read: if isPlatformAdmin();
+      allow write: if false;
+    }
+    // Account access state is separate from the commercial subscription state.
+    match /coachAccounts/{coachUid} {
+      allow read: if isPlatformAdmin() || request.auth.uid == coachUid;
+      allow write: if false;
+    }
+    match /coachTenants/{coachUid} {
+      allow read: if isActiveCoach(coachUid);
+      allow write: if false;
+      match /memberships/{personId} {
+        allow read: if isActiveCoach(coachUid) || (!isPlatformAdmin() && isPersonOwner(personId));
+        // Invitation acceptance, transfer and revocation must be transactional backend operations.
+        allow write: if false;
+      }
+      match /clientPlans/{personId} {
+        allow read: if !isPlatformAdmin()
+          && ((isActiveCoach(coachUid) && activeMembership(coachUid, personId))
+            || (isPersonOwner(personId) && coachAccountActive(coachUid) && activeMembership(coachUid, personId)));
+        allow create, update, delete: if isActiveCoach(coachUid) && activeMembership(coachUid, personId);
+      }
+    }
+    // Stable Reps person identity. Auth UIDs and old client IDs resolve through
+    // server-managed maps; neither the maps nor identity ownership are client writable.
+    match /people/{personId} {
+      allow read: if !isPlatformAdmin() && isPersonOwner(personId);
+      allow write: if false;
+    }
+    match /authIdentityMap/{authUid} {
+      allow read, write: if false;
+    }
+    match /legacyIdentityMap/{legacyClientId} {
+      allow read, write: if false;
+    }
+    match /clientIdentities/{personId} {
+      allow read: if canAccessSports(personId);
+      allow write: if false;
+    }
+    // Client-owned sports records. Coaches with an active membership have read
+    // access; only the client identity may write. Admins have no sports access.
+    match /trainingProfiles/{personId} {
+      allow read: if canAccessSports(personId);
+      allow create, update, delete: if !isPlatformAdmin() && isPersonOwner(personId);
+    }
+    match /trainingRecords/{personId}/{recordCollection}/{recordId} {
+      allow read: if recordCollection in ['sessions', 'logs'] && canAccessSports(personId);
+      allow create, update, delete: if recordCollection in ['sessions', 'logs']
+        && !isPlatformAdmin() && isPersonOwner(personId);
+    }
+    // Commercial records contain no training data. Their state is backend-owned.
+    match /subscriptions/{coachUid} {
+      allow read: if isPlatformAdmin() || request.auth.uid == coachUid;
+      allow write: if false;
+    }
+    // Invitation secrets are returned once by backend and never readable from Firestore.
+    match /invitations/{invitationId} {
+      allow read, write: if false;
+    }
+    match /adminAudit/{eventId} {
+      allow read: if isPlatformAdmin();
+      allow write: if false;
+    }
   }
 }
