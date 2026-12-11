@@ -342,6 +342,9 @@ export async function updateCommercialState(request: AdminRequest<{
     const tenantSnapshot = await tx.get(tenantRef(coachUid));
     const memberships = await tx.get(db.collection(`coachTenants/${coachUid}/memberships`).where('status', '==', 'active'));
     if (!coachSnapshot.exists) fail('not-found', 'No se encontró la cuenta de coach.');
+    if (planSnapshot.exists && planSnapshot.data()?.enabled === false && status !== 'canceled' && status !== 'expired') {
+      fail('failed-precondition', 'El plan comercial está desactivado.');
+    }
     const configuredLimit = planSnapshot.exists ? planSnapshot.data()?.maxActiveClients : PLAN_LIMITS[planKey];
     const graceDays = planSnapshot.exists ? planSnapshot.data()?.graceDays : 7;
     if (!Number.isSafeInteger(configuredLimit) || configuredLimit < 1 || configuredLimit > 100000
@@ -434,7 +437,10 @@ export async function listCoaches(request: AdminRequest<{ requestId: unknown; pa
       coachUid: coachDoc.id, email: coach.email || null, accountStatus: coach.accountStatus,
       createdAt: safeTimestamp(coach.createdAt), activatedAt: safeTimestamp(coach.activatedAt),
       subscriptionStatus: sub?.status || null, planKey: sub?.planKey || null,
-      trialEndsAt: safeTimestamp(sub?.trialEndsAt)
+      trialEndsAt: safeTimestamp(sub?.trialEndsAt),
+      subscriptionEndsAt: safeTimestamp(sub?.periodEndsAt),
+      graceEndsAt: safeTimestamp(sub?.graceEndsAt),
+      activeClientLimit: Number.isSafeInteger(sub?.activeClientLimit) ? Number(sub?.activeClientLimit) : null
     };
   }));
   return { coaches: rows, nextCursor: snapshots.docs.length > pageSize ? page.at(-1)?.id || null : null };
@@ -456,6 +462,52 @@ export async function listActiveClientCounts(request: AdminRequest<{ requestId: 
   await recordAdminRead(actor, 'admin.active-client-counts.listed', key, {});
   return {
     coaches: coaches.docs.map(doc => ({ coachUid: doc.id, activeClientCount: counts.get(doc.id) || 0 }))
+  };
+}
+
+export async function listSubscriptionPlans(request: AdminRequest<{ requestId: unknown }>) {
+  const actor = await requireAdmin(request);
+  const key = requestId(request.data.requestId);
+  const snapshot = await db.collection('subscriptionPlans').orderBy(FieldPath.documentId()).limit(100).get();
+  await recordAdminRead(actor, 'admin.subscription-plans.listed', key, {});
+  const plans = new Map<string, { planKey: string; maxActiveClients: number | null; graceDays: number | null; enabled: boolean }>([
+    ['trial', { planKey: 'trial', maxActiveClients: TRIAL_LIMIT, graceDays: 0, enabled: true }],
+    ['starter', { planKey: 'starter', maxActiveClients: PLAN_LIMITS.starter, graceDays: 7, enabled: true }],
+    ['plus', { planKey: 'plus', maxActiveClients: PLAN_LIMITS.plus, graceDays: 7, enabled: true }]
+  ]);
+  for (const doc of snapshot.docs) {
+      const plan = doc.data();
+      plans.set(doc.id, {
+        planKey: doc.id,
+        maxActiveClients: Number.isSafeInteger(plan.maxActiveClients) ? plan.maxActiveClients : null,
+        graceDays: Number.isInteger(plan.graceDays) ? plan.graceDays : null,
+        enabled: plan.enabled === true
+      });
+  }
+  return { plans: [...plans.values()] };
+}
+
+export async function listAdminAudit(request: AdminRequest<{ requestId: unknown; pageSize?: unknown }>) {
+  const actor = await requireAdmin(request);
+  const key = requestId(request.data.requestId);
+  const pageSize = request.data.pageSize === undefined ? 50 : Number(request.data.pageSize);
+  if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) {
+    fail('invalid-argument', 'pageSize debe estar entre 1 y 100.');
+  }
+  const snapshot = await db.collection('adminAudit').orderBy('occurredAt', 'desc').limit(pageSize).get();
+  await recordAdminRead(actor, 'admin.audit.listed', key, { pageSize });
+  return {
+    events: snapshot.docs.map(doc => {
+      const event = doc.data();
+      return {
+        eventId: doc.id,
+        actorUid: typeof event.actorUid === 'string' ? event.actorUid : null,
+        action: typeof event.action === 'string' ? event.action : 'unknown',
+        subjectUid: typeof event.subjectUid === 'string' ? event.subjectUid : null,
+        result: typeof event.result === 'string' ? event.result : null,
+        occurredAt: safeTimestamp(event.occurredAt)
+      };
+    })
   };
 }
 

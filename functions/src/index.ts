@@ -1,7 +1,7 @@
 import { onCall } from 'firebase-functions/v2/https';
 import {
   acceptCoachInvitation, activateCoach, configureSubscriptionPlan, inviteCoach, listActiveClientCounts,
-  listCoaches, reactivateCoach, reconcileActiveClientCount, revokeAdministrator, suspendCoach, updateCommercialState
+  listAdminAudit, listCoaches, listSubscriptionPlans, reactivateCoach, reconcileActiveClientCount, revokeAdministrator, suspendCoach, updateCommercialState
 } from './admin-service';
 import {
   archiveClient, inviteClient, makeClientIndependent, reactivateClient,
@@ -21,6 +21,8 @@ export const adminConfigureSubscriptionPlan = onCall(callableOptions, configureS
 export const adminReconcileActiveClientCount = onCall(callableOptions, reconcileActiveClientCount);
 export const adminListCoaches = onCall(callableOptions, listCoaches);
 export const adminListActiveClientCounts = onCall(callableOptions, listActiveClientCounts);
+export const adminListSubscriptionPlans = onCall(callableOptions, listSubscriptionPlans);
+export const adminListAudit = onCall(callableOptions, listAdminAudit);
 export const coachInviteClient = onCall(callableOptions, inviteClient);
 export const coachRevokeClientInvitation = onCall(callableOptions, revokeClientInvitation);
 export const redeemClientInvitationCall = onCall(callableOptions, redeemClientInvitation);

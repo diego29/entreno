@@ -6,7 +6,7 @@ import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { app, auth as adminAuth, db as adminDb, Timestamp } from '../functions/lib/src/firebase.js';
 import {
   acceptCoachInvitation, activateCoach, bootstrapInitialAdmin, configureSubscriptionPlan, inviteCoach,
-  listActiveClientCounts, listCoaches, reactivateCoach, reconcileActiveClientCount, revokeAdministrator,
+  listActiveClientCounts, listAdminAudit, listCoaches, listSubscriptionPlans, reactivateCoach, reconcileActiveClientCount, revokeAdministrator,
   suspendCoach, updateCommercialState
 } from '../functions/lib/src/admin-service.js';
 import {
@@ -264,6 +264,32 @@ test('administrative queries expose coach metadata and aggregate counts, never s
   assert.equal(Object.hasOwn(coaches.coaches[0], 'profile'), false);
   assert.deepEqual(counts.coaches, [{ coachUid: 'coach-existing', activeClientCount: 1 }]);
   await assertFails(getDoc(doc(rulesEnv.authenticatedContext(users.admin.uid).firestore(), 'trainingRecords/synthetic-person-1/sessions/synthetic-session-1')));
+});
+
+test('plan and audit read APIs require an active administrator and return metadata only', async () => {
+  await reset();
+  await adminDb.doc('subscriptionPlans/starter').set({ planKey: 'starter', maxActiveClients: 10, graceDays: 7, enabled: true });
+  const plans = await listSubscriptionPlans(call(users.admin, { requestId: requestId('list-plans') }));
+  assert.deepEqual(plans.plans.find(plan => plan.planKey === 'starter'), { planKey: 'starter', maxActiveClients: 10, graceDays: 7, enabled: true });
+  assert.deepEqual(plans.plans.find(plan => plan.planKey === 'trial'), { planKey: 'trial', maxActiveClients: 5, graceDays: 0, enabled: true });
+
+  await listCoaches(call(users.admin, { requestId: requestId('seed-audit-read') }));
+  const audit = await listAdminAudit(call(users.admin, { requestId: requestId('list-admin-audit') }));
+  assert.ok(audit.events.some(event => event.action === 'admin.coaches.listed'));
+  assert.ok(audit.events.some(event => event.action === 'admin.subscription-plans.listed'));
+  assert.equal(Object.hasOwn(audit.events[0], 'invitationToken'), false);
+  assert.equal(Object.hasOwn(audit.events[0], 'profile'), false);
+
+  await expectCode(listSubscriptionPlans(call(users.external, { requestId: requestId('external-plans') })), 'permission-denied');
+  await expectCode(listAdminAudit(call(users.external, { requestId: requestId('external-audit') })), 'permission-denied');
+  await expectCode(listAdminAudit(call(users.admin, { requestId: requestId('bad-audit-size'), pageSize: 101 })), 'invalid-argument');
+  await configureSubscriptionPlan(call(users.admin, {
+    planKey: 'closed-plan', maxActiveClients: 3, graceDays: 0, enabled: false, requestId: requestId('disable-plan')
+  }));
+  await expectCode(updateCommercialState(call(users.admin, {
+    coachUid: 'coach-existing', status: 'active', planKey: 'closed-plan',
+    validUntil: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(), requestId: requestId('disabled-plan')
+  })), 'failed-precondition');
 });
 
 test('commercial state is separately mutable and trial cannot be restarted manually', async () => {
