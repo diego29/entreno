@@ -1989,6 +1989,8 @@ function setDiscos(list){DISCOS=list;barDiscos();smDiscos();if(!LPQ.sled)return;
 /* v128: la biblioteca cambia de variante (máquina, mancuerna, agarre…) sin recargar el personaje */
 addEventListener('message',e=>{const d=e.data;if(!d||d.t!=='ej'||!EX[d.id]||!C||d.id===exId)return;exId=d.id;ex=EX[exId];
   document.getElementById('title').textContent=ex.nombre;try{placeBody();placeEquipStatic();setMuscles(ex.musc||{pec:1});setCam()}catch(err){console.error(err)}t=0});
+/* v174: el calentamiento voltea la animación en espejo para hacer el otro pie o pierna */
+addEventListener('message',e=>{const d=e.data;if(!d||d.t!=='espejo')return;const c=renderer.domElement,on=!!d.v;if((c.dataset.mir==='1')===on)return;c.dataset.mir=on?'1':'0';c.style.transition='opacity .16s';c.style.opacity='0';setTimeout(()=>{c.style.transform=on?'scaleX(-1)':'';c.style.opacity='1'},170)});
 addEventListener('message',e=>{const d=e.data;if(d&&d.t==='discos'){const l=parseDiscos(d.d);if(JSON.stringify(l)!==JSON.stringify(DISCOS))setDiscos(l)}});
 loadGLB('m45.glb',P=>{const g=EQ.m45,keep=new Set([LPQ.sp,LPQ.spost,LPQ.sled,...LPQ.hd,...LPQ.hb]);
   g.children.slice().forEach(c=>{if(!keep.has(c))g.remove(c)});g.add(P.frame);

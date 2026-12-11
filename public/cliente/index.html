@@ -359,6 +359,8 @@ h1{font-size:34px;font-weight:800}h2{font-size:24px;font-weight:700}h3{font-size
 .why{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;line-height:1.35;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 11px}
 .why svg{width:16px;height:16px;flex:none;margin-top:1px} .whys{width:100%;text-align:left;font:inherit;font-size:13.5px;cursor:pointer;min-height:44px;align-items:center} .whys .whyd{display:none} .whys.open .whyd{display:block;margin-top:4px;color:var(--muted);font-weight:400}
 .why.peso{color:var(--ink);border-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,var(--surface))}.why.peso svg{color:var(--ok)}
+.in.enter>*{animation:setIn .45s cubic-bezier(.2,.8,.2,1) both}.in.enter>*:nth-child(2){animation-delay:.05s}.in.enter>*:nth-child(3){animation-delay:.1s}.in.enter>*:nth-child(n+4){animation-delay:.15s}
+@keyframes setIn{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}@media (prefers-reduced-motion: reduce){.in.enter>*{animation:none}}
 .exhero.warm{background:var(--ok);box-shadow:0 14px 30px -16px color-mix(in srgb,var(--ok) 70%,transparent)}.exhero .warmnote{font-size:13.5px;line-height:1.35;opacity:.95}
 .pbar .pb.wu{flex:.6}.pbar i.wu{background:color-mix(in srgb,var(--ok) 30%,var(--line))}.pbar i.wu.done{background:var(--ok)}.pbar i.wu.cur{outline-color:var(--ok)}
 .warmfix{display:flex;align-items:center;justify-content:center;gap:14px;padding:6px 0}.warmfix div{display:flex;flex-direction:column;align-items:center}.warmfix b{font-size:56px;line-height:1;font-weight:800;letter-spacing:-.02em}.warmfix small{font-size:13px;color:var(--muted);font-weight:600;margin-top:4px}.warmfix span{font-size:30px;color:var(--muted)}
@@ -375,9 +377,15 @@ h1{font-size:34px;font-weight:800}h2{font-size:24px;font-weight:700}h3{font-size
 .mobhud em{font-style:normal;font-size:34px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
 .mobcue{position:absolute;left:8px;right:8px;bottom:8px;background:#15181Ed9;color:#ECEEF2;border-radius:10px;padding:8px 10px;font-size:13.5px;line-height:1.35;pointer-events:none}
 .mobbar{height:6px;border-radius:6px;background:var(--line);overflow:hidden;flex:none}.mobbar b{display:block;height:100%;width:0;background:#34C473}
-.mobq button{position:relative;overflow:hidden}.mobq button.cur{border-color:#34C473;box-shadow:inset 0 0 0 1px #34C473}
+.mobq button{position:relative;overflow:hidden}.mobq button>*:not(.fill){position:relative}
+.mobq .fill{position:absolute;inset:0;background:#34C47338;transform:scaleX(0);transform-origin:left;transition:transform .26s linear;pointer-events:none}
+.mobtap{position:absolute;inset:0;border:0;background:transparent;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#fff;font:inherit;-webkit-tap-highlight-color:transparent}
+.mobtap:focus{outline:none}.mobtap .pp{width:42px;height:42px;border-radius:50%;background:#15181Ecc;display:grid;place-items:center;position:absolute;right:12px;top:56px;transition:all .25s ease}
+.mobtap svg{width:20px;height:20px;fill:#fff}.mobtap .pl{display:none}.mobtap b{display:none;font-size:15px;font-weight:800;text-shadow:0 1px 6px #0009}
+.mobtap.paused{background:#15181E66}.mobtap.paused .pp{position:static;width:78px;height:78px;background:#34C473;box-shadow:0 10px 30px -8px #34C473cc}
+.mobtap.paused svg{width:36px;height:36px;margin-left:4px}.mobtap.paused .pl{display:block}.mobtap.paused .pa{display:none}.mobtap.paused b{display:block}.mobq button.cur{border-color:#34C473;box-shadow:inset 0 0 0 1px #34C473}
 .mobq button.out{pointer-events:none;animation:mobGone .34s .2s ease-in forwards}.mobq button.out .ck{background:#34C473;border-color:#34C473;color:#fff}
-.mobq button.out::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#34C47300,#34C47355 55%,#34C473cc);transform:translateX(-100%);animation:mobTrail .3s ease-out forwards}
+.mobq button.out::before{display:none;content:"";position:absolute;inset:0;background:linear-gradient(90deg,#34C47300,#34C47355 55%,#34C473cc);transform:translateX(-100%);animation:mobTrail .3s ease-out forwards}
 @keyframes mobTrail{to{transform:translateX(0)}}@keyframes mobGone{to{transform:translateX(110%);opacity:0}}
 .mobmore{font-size:12.5px;color:var(--muted);text-align:center}.mobfin{text-align:center;font-weight:700;color:#23834A;padding:6px 0}
 .mobl b{display:block;font-weight:700}.mobl small{display:block;color:var(--muted);font-size:12.5px;line-height:1.3}.mobl em{font-style:normal;color:var(--accent);font-weight:700;white-space:nowrap;margin-left:auto}
@@ -1191,7 +1199,7 @@ function warmPlan(ei,w){const e=P.ex[ei],r=warmReg(e),W=num(w);if(!r||W<25)retur
   const a=Math.max(lo,roundStep(W*.5,e)),b=Math.max(lo,roundStep(W*.7,e));
   const out=[[8,a],[3,b]].filter(([,x])=>x>0&&x<W);if(out.length===2&&out[0][1]===out[1][1])out.shift();
   return out.length?out:null}
-/* v169: calentamiento de movilidad por día, sin peso y animado en 3D con la articulación que se calienta en verde.
+/* v169 (tiempos de v174: 15 s por movimiento, 10 s por lado si es un pie o brazo a la vez): calentamiento de movilidad por día, sin peso y animado en 3D con la articulación que se calienta en verde.
    Parte alta 1:30 (cierra con frontales alternadas en casa o laterales en gym), parte baja 2:50 (cierra con sentadilla
    sin peso) y, si el día tiene de las dos, uno mixto de 2:30. Va después de la energía y antes de las series de aproximación.
    Obligatorio con 40 años o más o con molestia en una zona del día (cuestionario o "Me molesta" de las últimas 4 semanas);
@@ -1205,12 +1213,16 @@ const MOV={
   frontales:["mov-frontales","Frontales alternadas sin peso","Hombros","Brazo casi recto y pulgar arriba; sube hasta arriba, baja despacio y cambia de brazo."],
   laterales:["mov-laterales","Laterales sin peso","Hombros","Codos apenas doblados; sube hasta la altura del hombro sin encogerlos."],
   latmc:["mov-laterales-mancuernas","Laterales con mancuernas","Hombros","Codos apenas doblados; sube hasta la altura del hombro sin encogerlos."],
-  tobillos:["mov-tobillos","Círculos de tobillo","Tobillos","Punta del pie apenas levantada dibujando círculos: la mitad del tiempo por pie."],
+  tobillos:["mov-tobillos","Círculos de tobillo","Tobillos","Punta del pie apenas levantada dibujando círculos: 10 s por pie."],
   rodillas:["mov-rodillas","Talón al glúteo","Rodillas","Alterna piernas; el muslo se queda vertical y el talón sube atrás."],
   cadera:["mov-cadera","Círculos de cadera","Cadera","Pies fijos y rodillas suaves: la mitad del tiempo hacia cada lado."],
-  balanceo:["mov-balanceo","Balanceo al frente y atrás","Cadera","Mano en la pared si hace falta; pierna suelta, la mitad del tiempo por pierna."],
-  balanceoLat:["mov-balanceo-lateral","Balanceo lateral","Cadera","Hacia afuera y cruzando por delante de la pierna de apoyo: la mitad del tiempo por pierna."],
+  balanceo:["mov-balanceo","Balanceo al frente y atrás","Cadera","Mano en la pared si hace falta; pierna suelta: 10 s por pierna."],
+  balanceoLat:["mov-balanceo-lateral","Balanceo lateral","Cadera","Hacia afuera y cruzando por delante de la pierna de apoyo: 10 s por pierna."],
   sentadilla:["mov-sentadilla","Sentadilla sin peso","Cadera, rodillas y tobillos","Pies al ancho de hombros; cadera atrás hasta que el muslo quede paralelo, talones en el piso. Sube en 1 s, baja en 2 s."]};
+/* v174: un movimiento con los dos lados a la vez dura 15 s; uno que trabaja un pie, una pierna o un brazo a la vez dura 10 s por lado (20 s).
+   En los que el personaje hace un solo lado (tobillo y balanceos) a la mitad se voltea la animación en espejo para el otro lado. */
+const MOB_UNI={tobillos:"pie",rodillas:"pierna",frontales:"brazo",balanceo:"pierna",balanceoLat:"pierna"},MOB_MIR={tobillos:1,balanceo:1,balanceoLat:1};
+const mobSeg=k=>MOB_UNI[k]?20:15,mobLado=(k,i)=>{const u=MOB_UNI[k];return u==="pie"?(i?"Pie izquierdo":"Pie derecho"):u==="pierna"?(i?"Pierna izquierda":"Pierna derecha"):(i?"Brazo izquierdo":"Brazo derecho")};
 const MOB_DAY={alta:"Parte alta",baja:"Parte baja",mixto:"Cuerpo completo"},MOB_ZN={alta:["cuello","hombro","codo","espalda"],baja:["espalda","cadera","rodilla","tobillo"]};
 function mobZones(){const z=new Set();P.ex.forEach((e,i)=>{if(P.skip?.[i])return;const r=warmReg({...e,band:0,tWork:0}),p=e.pattern||"",n=e.name||"";
   if(r)z.add(r);if(/abd_cadera|pantorrilla|femoral|cuadriceps/.test(p)||/pierna|femoral|cu[aá]driceps|gl[uú]teo|pantorrilla|abducci|aducci/i.test(n))z.add("pierna");
@@ -1230,36 +1242,40 @@ function mobWhy(day){const q=myQuiz();if(Math.max(+(CLIENT?.age||0),q?+PERFIL.ed
   const had=[...(q?PERFIL.zonas(q):[]),...SESSIONS.filter(x=>(x.createdAt||0)>since).flatMap(x=>(x.hurt||[]).map(h=>h.zona)),...(P.hurt||[]).map(h=>h.zona)];
   const z=zs.find(k=>had.includes(k));return z?"Hoy va completo por la molestia en "+PERFIL.ZN[z].toLowerCase()+".":""}
 function mobPlan(){const day=mobDay(),up=mobHome()?"frontales":mobLatLb()?"latmc":"laterales",lb=up==="latmc"?mobLatLb():0;
-  const seq=day==="alta"?[["cuello",15],["hombros",15],["brazos",15],["munecas",15],["tronco",15],[up,15]]:
-    day==="baja"?[["tobillos",20],["rodillas",20],["cadera",30],["tronco",20],["balanceo",30],["balanceoLat",30],["sentadilla",20]]:
-    [["hombros",15],["brazos",15],["munecas",15],["tobillos",15],["rodillas",15],["cadera",20],["tronco",15],["balanceo",20],["sentadilla",20]];
+  const seq=(day==="alta"?["cuello","hombros","brazos","munecas","tronco",up]:
+    day==="baja"?["tobillos","rodillas","cadera","tronco","balanceo","balanceoLat","sentadilla"]:
+    ["hombros","brazos","munecas","tobillos","rodillas","cadera","tronco","balanceo","sentadilla"]).map(k=>[k,mobSeg(k)]);
   let at=0;const L=seq.map(([k,sg])=>{const [id,n,j,c]=MOV[k],o={k,id,n:k==="latmc"?"Laterales con "+lb+" lb":n,j,c,s:sg,at};at+=sg;return o});
   return{day,L,tot:at,why:mobWhy(day),el:0,run:false}}
 const mmssM=x=>Math.floor(x/60)+":"+String(Math.floor(x%60)).padStart(2,"0");
 let mobT=null,mobLast=0;
 function mobIdx(M){let i=0;while(i<M.L.length-1&&M.el>=M.L[i+1].at)i++;return i}
-function mobSend(id){const f=$("#mob-f");if(!f)return;let n=0;const go=()=>{try{const d=f.contentDocument;if(d&&d.documentElement.classList.contains("ready")){f.contentWindow.postMessage({t:"ej",id},"*");return}}catch(e){f.contentWindow?.postMessage({t:"ej",id},"*");return}if(++n<80)setTimeout(go,250)};go()}
+function mobSend(id,msg){const f=$("#mob-f");if(!f)return;msg=msg||{t:"ej",id};let n=0;const go=()=>{try{const d=f.contentDocument;if(d&&d.documentElement.classList.contains("ready")){f.contentWindow.postMessage(msg,"*");return}}catch(e){f.contentWindow?.postMessage(msg,"*");return}if(++n<80)setTimeout(go,250)};go()}
 /* v170: la lista del calentamiento ya no va completa: se ve el movimiento actual y los dos que siguen. Al acabar su tiempo,
    el actual se descarta con una estela verde y sube el siguiente; cuando ya no queda ninguno aparece "Iniciar rutina". */
 function mobQ(M,i){const L=M.done?[]:M.L.slice(i,i+3),more=M.done?0:M.L.length-i-L.length;
-  return L.map((x,k)=>`<button data-mobi="${i+k}" class="${k?"":"cur"}"><span class="ck"></span><span><b>${esc(x.n)}</b><small>${esc(x.j)}</small></span><em>${x.s} s</em></button>`).join("")+(more>0?`<div class="mobmore">y ${more} más</div>`:"")}
+  return L.map((x,k)=>`<button data-mobi="${i+k}" class="${k?"":"cur"}"><span class="ck"></span><i class="fill"></i><span><b>${esc(x.n)}</b><small>${esc(x.j)}</small></span><em>${MOB_UNI[x.k]?"10 s c/"+(MOB_UNI[x.k]==="pie"?"pie":MOB_UNI[x.k]==="brazo"?"brazo":"pierna"):x.s+" s"}</em></button>`).join("")+(more>0?`<div class="mobmore">y ${more} más</div>`:"")}
 function mobOut(cb){const b=document.querySelector("#mob-q [data-mobi]");if(!b||matchMedia("(prefers-reduced-motion: reduce)").matches)return cb();
-  if(b.classList.contains("out"))return;b.classList.add("out");b.querySelector(".ck").textContent="✓";setTimeout(cb,560)}
+  if(b.classList.contains("out"))return;const f=b.querySelector(".fill");if(f)f.style.transform="scaleX(1)";b.classList.add("out");b.querySelector(".ck").textContent="✓";setTimeout(cb,560)}
 function mobPaint(){const M=P.mob;if(!M||!$("#mob-clk"))return;const i=mobIdx(M),m=M.L[i],on=M.run||M.el>0,left=on?Math.max(0,m.at+m.s-M.el):m.s;
   const fr=$("#mob-f");if(fr&&fr.dataset.cur!==m.id){fr.dataset.cur=m.id;mobSend(m.id)}
-  $("#mob-nm").textContent=m.n;$("#mob-jt").textContent=m.j;$("#mob-cue").textContent=m.c;$("#mob-clk").textContent=mmssM(Math.ceil(left));
+  const into=on?Math.max(0,Math.min(m.s,M.el-m.at)):0,lado=MOB_MIR[m.k]?(into>=m.s/2?1:0):-1,mir=MOB_MIR[m.k]&&lado===1?"1":"0";
+  if(fr&&fr.dataset.mir!==mir){if(fr.dataset.mir!=null&&mir==="1"&&M.run){try{beep(660,.12,.22);navigator.vibrate?.(120)}catch(x){}}fr.dataset.mir=mir;mobSend(m.id,{t:"espejo",v:mir==="1"})}
+  $("#mob-nm").textContent=m.n;$("#mob-jt").textContent=m.j+(lado>=0&&on?" · "+mobLado(m.k,lado):"");
+  const tap=$("#mob-tap");if(tap){tap.classList.toggle("paused",!M.run);const pl=tap.querySelector("b");if(pl)pl.textContent=on?"Seguir":"Empezar · "+mmssM(M.tot)}
+  const cf=document.querySelector("#mob-q button.cur .fill");if(cf)cf.style.transform="scaleX("+(into/m.s).toFixed(3)+")";$("#mob-cue").textContent=m.c;$("#mob-clk").textContent=mmssM(Math.ceil(left));
   $("#mob-bar").style.width=(100*M.el/M.tot).toFixed(1)+"%";
-  const q=$("#mob-q");if(q&&+q.dataset.i!==i){const go=()=>{if(!$("#mob-q"))return;q.dataset.i=i;q.innerHTML=mobQ(M,i)};+q.dataset.i<i?mobOut(go):go()}}
+  const q=$("#mob-q");if(q&&+q.dataset.i!==i){const go=()=>{if(!$("#mob-q"))return;q.dataset.i=i;q.innerHTML=mobQ(M,i)};if(+q.dataset.i<i){const f=q.querySelector("button.cur .fill");if(f)f.style.transform="scaleX(1)";mobOut(go)}else go()}}
 function mobTick(){const M=P.mob,now=performance.now();if(!M||!M.run||P.phase!=="mob"){clearInterval(mobT);mobT=null;return}
   M.el+=Math.min(.5,(now-mobLast)/1000);mobLast=now;if(M.el>=M.tot){M.el=M.tot;M.run=false;M.done=true;clearInterval(mobT);mobT=null;mobOut(()=>{if(P.phase==="mob")draw()});return}mobPaint()}
 function mobRun(on){const M=P.mob;M.run=on;if(on){if(M.el>=M.tot){M.el=0;M.done=false}mobLast=performance.now();clearInterval(mobT);mobT=setInterval(mobTick,250)}else{clearInterval(mobT);mobT=null}draw()}
 function drawMob(el){const M=P.mob||(P.mob=mobPlan()),i=mobIdx(M),m=M.L[i],on=M.run||M.el>0,mo=CLIENT&&CLIENT.anim==="mujer"?"mujer":"hombre";
   const src="../anim/visor-ejercicios.html?ej="+M.L[0].id+"&modelo="+mo+"&compact=1&vars="+M.L.slice(1).map(x=>x.id).join(",");
-  const run=M.done?`<button class="btn primary block" id="mob-go">Iniciar rutina</button>`:
-    `<button class="btn primary block" id="mob-run">${M.run?"Pausar":on?"Seguir":"Empezar calentamiento · "+mmssM(M.tot)}</button>`;
+  const run=M.done?`<button class="btn primary block" id="mob-go">Iniciar rutina</button>`:"";
   paint(el,`<div class="in">${head("Calentamiento")}<div style="margin-top:6px"><div class="p-set">Movilidad · ${MOB_DAY[M.day]} · ${mmssM(M.tot)}</div><div class="p-name">Prepara las articulaciones</div></div>
     <div class="mobv"><iframe class="anim3d" id="mob-f" data-cur="${M.L[0].id}" src="${src}" title="Calentamiento en 3D"></iframe>
-      <div class="mobhud"><div><b id="mob-nm">${esc(m.n)}</b><span id="mob-jt">${esc(m.j)}</span></div><em id="mob-clk">${mmssM(m.s)}</em></div><div class="mobcue" id="mob-cue">${esc(m.c)}</div></div>
+      <div class="mobhud"><div><b id="mob-nm">${esc(m.n)}</b><span id="mob-jt">${esc(m.j)}</span></div><em id="mob-clk">${mmssM(m.s)}</em></div><div class="mobcue" id="mob-cue">${esc(m.c)}</div>
+      ${M.done?"":`<button class="mobtap ${M.run?"":"paused"}" id="mob-tap" aria-label="Empezar o pausar el calentamiento"><span class="pp"><svg viewBox="0 0 24 24"><path class="pl" d="M8 5.5v13l10.5-6.5z"/><path class="pa" d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg></span><b>${on?"Seguir":"Empezar · "+mmssM(M.tot)}</b></button>`}</div>
     <div class="mobbar"><b id="mob-bar"></b></div>
     ${M.done?`<div class="mobfin">✓ Calentamiento listo</div>`:`<div class="mobl mobq" id="mob-q" data-i="${i}">${mobQ(M,i)}</div>`}
     <div class="spacer"></div>${run}${M.done?"":`<button class="btn ghost" id="mob-skip" style="align-self:center">${M.why?"Ya calenté por mi cuenta":"Saltar calentamiento"}</button>`}</div>`);
@@ -1511,7 +1527,7 @@ function pbar(){const G=groupsOf(P.ex);return `<div class="pbar" aria-label="Tu 
   return `${pills}<button class="pb ${wl?"":gap}" data-jump="${k}" aria-label="${esc(P.ex[s.ei].name)} serie ${s.si+1}"><i class="${P.res[s.ei][s.si]?"done":P.sskip?.[skey(s)]?"skip":""} ${alt?"alt":""} ${here&&!wpend?"cur":""}"></i></button>`}).join("")}</div>`}
 function head(label){return `<div class="row"><button class="icon-btn" id="p-min" aria-label="Pausar">${ICON.down}</button><button class="icon-btn notesbtn ${(P.notes||"").trim()?"has":""} ${NOTES_OPEN?"on":""}" id="p-notes" aria-label="Notas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13 7l4 4"/></svg></button><div class="grow" style="text-align:center"><div class="eyebrow">${esc(P.title)}</div><div style="font-weight:600;font-size:13px">${label}</div>${linked()?`<div class="synclbl"><span class="syncdot"></span>En vivo con ${esc(ME.trainer)}</div>`:""}</div><button class="icon-btn" id="p-exit" aria-label="Salir">${ICON.close}</button></div>${pbar()}${notesPanel()}`}
 function energyBtns(attr,sel,sm){return `<div class="energy ${sm?"sm":""}">${Object.entries(ENERGY).map(([k,f])=>`<button ${attr}="${k}" class="${sel===k?"on":""}" style="--fc:${f.c}"><span class="bars3">${[1,2,3].map(n=>`<i class="${n<=f.n?"on":""}"></i>`).join("")}</span>${f.t}</button>`).join("")}</div>`}
-function draw(){drawUI();pushLive();saveP();nativeRest()}
+function draw(){drawUI();if(P&&P.enter){delete P.enter;const h=document.querySelector(".exhero:not(.warm)");if(h){const c=h.closest(".in")||h;c.classList.remove("enter");void c.offsetWidth;c.classList.add("enter")}}pushLive();saveP();nativeRest()}
 
 /* ===== Transiciones: el panel entra deslizándose, sale con una "sombra" que se desvanece, y cada cambio de pantalla hace un fundido ===== */
 (function(){const pl=document.getElementById("player");if(!pl)return;let wasHidden=pl.hidden;
@@ -1666,7 +1682,10 @@ function drawWarm(s,e,wu,el){const n=wu.length;let ws=P.wi&&P.wi.ei===s.ei?P.wi:
     if(left>0)return;clearInterval(tick);try{beep(880,.2,.3);navigator.vibrate?.(300)}catch(x){}P.wi={ei:w.ei,i:w.i+1,ph:"set"};draw()},200)}}
 function warmAct(v){const s=stepNow(),w=P.wi&&P.wi.ei===s.ei?P.wi:{ei:s.ei,i:0,ph:"set",n:1};unlockAudio();clearInterval(tick);
   if(v==="ok"){if(w.ph!=="set")return;if(w.i+1<(w.n||1)){keepAwake();P.wi={ei:s.ei,i:w.i,n:w.n,ph:"rest",end:Date.now()+WREST*1000};try{beep(880,.12,.2)}catch(x){}return draw()}
-    (P.warm??={})[s.ei]=true;P.wi=null;toast("Aproximaciones listas: ahora tu serie 1");return draw()}
+    /* v174: al acabar las aproximaciones, pantalla verde de transición con lo que sigue y la serie 1 entra deslizándose */
+    const e=P.ex[s.ei],c1=curPlan(s.ei,0),w1=num(c1.w),sub="Aproximaciones listas · ahora "+(c1.range||e.reps||"")+(w1?" × "+fmtN(w1)+" "+uOf(e)+(e.equip==="db"?" c/u":""):""),btn=$("#warm-ok");
+    const fin=()=>{(P.warm??={})[s.ei]=true;P.wi=null;P.enter=1;draw()};try{beep(880,.12,.2);setTimeout(()=>beep(1175,.16,.22),130)}catch(x){}
+    return btn&&!bursting?burstWith(btn,"#34C473","Serie 1",sub,fin):fin()}
   if(v==="go"&&w.ph==="rest"){P.wi={ei:s.ei,i:w.i+1,n:w.n,ph:"set"};return draw()}}
 /* ===== Ejercicios por tiempo (intervalos): trabajo → descanso → siguiente ronda, todo solo.
    El tiempo se calcula con la hora real (no contando segundos), así no se atrasa si el cel congela la app. */
@@ -1985,7 +2004,7 @@ $("#player").addEventListener("click",e=>{
   if(t.id==="en-skip"){afterEnergy();return draw()}
   if(t.dataset.str){const k=t.dataset.str,on=!(P.strDone??={})[k];P.strDone[k]=on;t.classList.toggle("on",on);t.querySelector(".ck").textContent=on?"✓":"";saveP();return}
   if(t.dataset.mobi!=null&&P.mob){const M=P.mob;M.el=M.L[+t.dataset.mobi].at;M.done=false;if(!M.run)mobRun(true);else mobPaint();return}
-  if(t.id==="mob-run")return mobRun(!P.mob.run);
+  if(t.id==="mob-run"||t.id==="mob-tap"){unlockAudio();return mobRun(!P.mob.run)}
   if(t.id==="mob-go"||t.id==="mob-skip"){P.mobSkip=t.id==="mob-skip";if(P.mob)P.mob.run=false;clearInterval(mobT);mobT=null;P.phase="set";return draw()}
   if(t.dataset.st){const inp=$(t.dataset.st==="r"?"#in-r":"#in-w");inp.value=String(Math.max(0,Math.round((num(inp.value)+ +t.dataset.d)*10)/10));if(t.dataset.st==="w"){const be=P.ex[stepNow().ei];if(be&&be.band){const v=Math.max(1,Math.min(5,num(inp.value)||1));inp.value=String(v);const lv=$("#ligav"),n=ligaN(be,v);if(lv)lv.innerHTML=`<i style="background:${LIGAC[n]}"></i><b>${n}</b><small>${v} de 5</small>`;document.querySelectorAll("iframe.anim3d").forEach(f=>{try{f.contentWindow.postMessage({t:"liga",v:n},"*")}catch(e){}});setDraft();return}}if(t.dataset.st==="w"){const ex=P.ex[stepNow().ei];refreshEq(ex,uOf(ex))}setDraft();
     if(t.dataset.st==="w"){const ex=P.ex[stepNow().ei],MX=num(ex.maxW);if(MX>0&&!ex.load&&!!$("#xp-on")!==(num(inp.value)>=MX))redrawKeep()}return}
