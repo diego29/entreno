@@ -1684,7 +1684,7 @@ function warmAct(v){const s=stepNow(),w=P.wi&&P.wi.ei===s.ei?P.wi:{ei:s.ei,i:0,p
   if(v==="ok"){if(w.ph!=="set")return;if(w.i+1<(w.n||1)){keepAwake();P.wi={ei:s.ei,i:w.i,n:w.n,ph:"rest",end:Date.now()+WREST*1000};try{beep(880,.12,.2)}catch(x){}return draw()}
     /* v174: al acabar las aproximaciones, pantalla verde de transición con lo que sigue y la serie 1 entra deslizándose */
     const e=P.ex[s.ei],c1=curPlan(s.ei,0),w1=num(c1.w),sub="Aproximaciones listas · ahora "+(c1.range||e.reps||"")+(w1?" × "+fmtN(w1)+" "+uOf(e)+(e.equip==="db"?" c/u":""):""),btn=$("#warm-ok");
-    const fin=()=>{(P.warm??={})[s.ei]=true;P.wi=null;P.enter=1;draw()};try{beep(880,.12,.2);setTimeout(()=>beep(1175,.16,.22),130)}catch(x){}
+    const fin=()=>{(P.warm??={})[s.ei]=true;P.wi=null;P.enter=1;saveP();pushLive();draw()};try{beep(880,.12,.2);setTimeout(()=>beep(1175,.16,.22),130)}catch(x){}
     return btn&&!bursting?burstWith(btn,"#34C473","Serie 1",sub,fin):fin()}
   if(v==="go"&&w.ph==="rest"){P.wi={ei:s.ei,i:w.i+1,n:w.n,ph:"set"};return draw()}}
 /* ===== Ejercicios por tiempo (intervalos): trabajo → descanso → siguiente ronda, todo solo.
@@ -1816,7 +1816,7 @@ function toLiveC(p){
     exercises:p.ex.map(e=>({name:e.name,sets:e.sets,reps:e.reps||"",weight:e.weight||0,unit:uOf(e),load:e.load||"",bar:e.bar||0,rest:e.rest||0,notes:e.notes||"",img:e.imgRef||"",noImg:!!e.noImg,ss:!!e.ss,equip:e.equip||"",uni:!!e.uni,barType:e.barType||"",plates:e.plates||null,...(e.pattern?{pattern:e.pattern}:{}),...(e.swapFrom?{swapFrom:e.swapFrom}:{}),...xf(e)})),
     plan:p.plan,k:p.i,skipped:p.skip||{},results:res,phase:p.phase==="alarm"?"set":p.phase==="cardio"?"done":p.phase==="mob"?"energy":p.phase,restEnd:p.restEnd||0,restTotal:p.restTotal||0,
     energyStart:p.energyStart||"",energyEnd:p.energyEnd||"",cardio:p.cardio||{machine:"",min:"",km:""},cardioPlan:p.cardioPlan||null,notes:p.notes||"",
-    plates:p.plates||{},bars:p.bars||{},xp:p.xp||{},ack:p.ack||"",dl:!!p.dl,pl:p.pl||{},lastFeel:p.lastFeel||null,lastAt:p.lastAt||0,hurt:p.hurt||[]})}
+    plates:p.plates||{},bars:p.bars||{},xp:p.xp||{},ack:p.ack||"",dl:!!p.dl,pl:p.pl||{},lastFeel:p.lastFeel||null,lastAt:p.lastAt||0,hurt:p.hurt||[],warm:p.warm||{}})}
 function fromLiveC(d){
   const ex=(d.exercises||[]).map(e=>({name:e.name||"",sets:Math.max(1,parseInt(e.sets,10)||1),reps:e.reps||"",weight:num(String(e.weight??"").match(/\d+(?:[.,]\d+)?/)?.[0]||0),
     unit:"lb",load:e.load||"",bar:num(e.bar||0),rest:parseInt(e.rest,10)||0,notes:e.notes||"",img:e.noImg?"":resolveImg(pickImg(e.img,e.name)),imgRef:e.noImg?"":(e.img||""),noImg:!!e.noImg,ss:!!e.ss,equip:e.equip||"",uni:!!e.uni,barType:e.barType||"",plates:Array.isArray(e.plates)?e.plates:null,pattern:e.pattern||"",...(e.swapFrom?{swapFrom:e.swapFrom}:{}),...xf(e)}));
@@ -1826,12 +1826,14 @@ function fromLiveC(d){
   const plan=d.plan?.length?d.plan:buildPlan(ex);
   return{k:d.day,title:d.title||"",ex,plan,i:Math.min(d.k||0,plan.length-1),skip:d.skipped||{},res,phase:d.phase||"set",restEnd:d.restEnd||0,restTotal:d.restTotal||0,
     energyStart:d.energyStart||"",energyEnd:d.energyEnd||"",cardio:{machine:"",min:"",km:"",...(d.cardio||{})},cardioPlan:d.cardioPlan||null,notes:d.notes||"",
-    plates:d.plates||{},bars:d.bars||{},xp:d.xp||{},ack:d.ack||"",dl:!!d.dl,pl:d.pl||{},lastFeel:d.lastFeel||null,lastAt:d.lastAt||0,draft:d.draft||null,sskip:d.sskip||{},hurt:d.hurt||[],startedAt:d.startedAt||Date.now(),startedBy:d.startedBy||"",rev:d.rev||0,synced:true}}
+    plates:d.plates||{},bars:d.bars||{},xp:d.xp||{},ack:d.ack||"",dl:!!d.dl,pl:d.pl||{},lastFeel:d.lastFeel||null,lastAt:d.lastAt||0,draft:d.draft||null,sskip:d.sskip||{},hurt:d.hurt||[],warm:d.warm||{},startedAt:d.startedAt||Date.now(),startedBy:d.startedBy||"",rev:d.rev||0,synced:true}}
 function pushLive(){if(!P||!FB?.db||!CID)return;const data=toLiveC(P);const sg=liveSig(data);if(sg===lastSig)return;lastSig=sg;
   P.rev=Math.max(P.rev||0,LIVE?.rev||0)+1;P.synced=true;FB.db.doc("live/"+CID).set({...data,rev:P.rev,updatedBy:DEV,updatedAt:Date.now(),hbC:document.visibilityState==="visible"?Date.now():0,hbT:LIVE?.hbT||0}).catch(()=>{})}
 function adopt(d){
   if(bursting){pendingLive=d;return}
   const prev=P;const n=fromLiveC(d);n.srcSig=prev?.srcSig;n.lastOver=prev?.lastOver;n.cardioSt=prev?.cardioSt;n.paused=!!prev?.paused;
+  /* v176: lo que llega del otro teléfono no trae las aproximaciones: se conservan las ya hechas y la que va en curso (antes se reiniciaban en bucle) */
+  if(prev&&prev.startedAt===n.startedAt){n.warm={...(prev.warm||{}),...(n.warm||{})};const c=n.plan[n.i];if(prev.wi&&c&&c.ei===prev.wi.ei&&!n.res[c.ei]?.some(Boolean))n.wi=prev.wi}
   const sameStep=prev&&prev.i===n.i;
   const keepAlarm=sameStep&&prev.phase==="alarm"&&n.phase==="set";
   if(prev?.phase==="cardio"&&n.phase==="done"){n.phase="cardio";n.cardioStart=prev.cardioStart;n.cardioEnd=prev.cardioEnd}
@@ -2085,10 +2087,10 @@ let CLIENT=null;
 function exSig(ex){return JSON.stringify((ex||[]).map(e=>[e.name,e.sets,e.reps,e.weight,e.rest,e.ss,e.load,e.bar,e.equip,e.uni,e.barType,e.notes,e.imgRef,xf(e)]))}
 function mergeP(newEx){const old=P.ex,used=new Set(),map={};
   newEx.forEach((e,ni)=>{const oi=old.findIndex((o,i)=>!used.has(i)&&exKey(o.name)===exKey(e.name));if(oi>=0){used.add(oi);map[oi]=ni}});
-  const cur=stepNow();const res=newEx.map(e=>Array(e.sets).fill(null)),plates={},bars={},skip={},sskip={},xp={};
-  Object.entries(map).forEach(([oi,ni])=>{oi=+oi;(P.res[oi]||[]).forEach((r,si)=>{if(r&&si<res[ni].length)res[ni][si]=r});if(P.plates?.[oi])plates[ni]=P.plates[oi];if(P.bars?.[oi]!=null)bars[ni]=P.bars[oi];if(P.xp?.[oi]!==undefined)xp[ni]=P.xp[oi];if(P.skip?.[oi])skip[ni]=true;
+  const cur=stepNow();const res=newEx.map(e=>Array(e.sets).fill(null)),plates={},bars={},skip={},sskip={},xp={},warm={};
+  Object.entries(map).forEach(([oi,ni])=>{oi=+oi;(P.res[oi]||[]).forEach((r,si)=>{if(r&&si<res[ni].length)res[ni][si]=r});if(P.plates?.[oi])plates[ni]=P.plates[oi];if(P.bars?.[oi]!=null)bars[ni]=P.bars[oi];if(P.xp?.[oi]!==undefined)xp[ni]=P.xp[oi];if(P.skip?.[oi])skip[ni]=true;if(P.warm?.[oi])warm[ni]=true;
     Object.keys(P.sskip||{}).forEach(k=>{const[a,b]=k.split("-").map(Number);if(a===oi&&b<res[ni].length)sskip[ni+"-"+b]=true})});
-  P.ex=newEx;P.res=res;P.plates=plates;P.bars=bars;P.xp=xp;P.skip=skip;P.sskip=sskip;P.plan=buildPlan(newEx);P.draft=null;
+  P.ex=newEx;P.res=res;P.plates=plates;P.bars=bars;P.xp=xp;P.skip=skip;P.sskip=sskip;P.warm=warm;P.wi=P.wi&&map[P.wi.ei]!=null?{...P.wi,ei:map[P.wi.ei]}:null;P.plan=buildPlan(newEx);P.draft=null;
   const nci=cur&&map[cur.ei];let k=nci!=null?P.plan.findIndex(x=>x.ei===nci&&x.si===cur.si):-1;if(k<0||!pendingK(k))k=frontierK();
   if(k<0){if(P.phase!=="energy"&&P.phase!=="mob"&&P.phase!=="done"&&P.phase!=="cardio")setsOver();P.i=Math.max(0,P.plan.length-1)}else{P.i=k;if(P.phase==="done"||P.phase==="cardio")P.phase="set"}}
 /* v147: cambiar de máquina. Si la máquina no está o está ocupada, quien entrena cambia el ejercicio por otro del mismo patrón
