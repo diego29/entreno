@@ -2409,7 +2409,7 @@ function fromLive(d,prev){const ex=(d.exercises||[]).map(e=>({...e,sets:String(e
 const liveSig=d=>{const {rev,updatedBy,updatedAt,hbT,hbC,...x}=d||{};return JSON.stringify(x)};
 /* v70: ¿ese entreno ya se guardó (desde el cliente o desde aquí)? Se reconoce por la hora de inicio */
 function savedElsewhere(p){return !!p?.startedAt&&Object.values(S.sessions).some(x=>x.clientId===p.clientId&&x.startedAt===p.startedAt)}
-function dropFinished(){let n=0;Object.keys(W).forEach(cid=>{const p=W[cid];if(p.sessionSaved||!savedElsewhere(p))return;const nm=p.clientName;delete W[cid];delete lastPushed[cid];n++;
+function dropFinished(){let n=0;Object.keys(W).forEach(cid=>{const p=W[cid];if(p.sessionSaved||p.saveIds||savingWorkouts.has(cid)||!savedElsewhere(p))return;const nm=p.clientName;delete W[cid];delete lastPushed[cid];n++;
     const d=LIVE[cid];if(S.db&&d&&d.startedAt===p.startedAt)S.db.doc("live/"+cid).delete().catch(()=>{});
     toast(`El entrenamiento de ${nm} ya se guardó desde su teléfono`);if(CUR===cid)CUR=null});
   if(!n)return;persistLocal();const rest=sessions();if(OPEN){if(rest.length){if(!W[CUR])CUR=rest[0].clientId;drawPlayer()}else hidePlayer()}else render()}
@@ -2427,18 +2427,18 @@ function paintPresence(){document.querySelectorAll("[data-pres]").forEach(el=>{c
   document.querySelectorAll("[data-vtdot]").forEach(el=>{const p=W[el.dataset.vtdot];const d=p&&LIVE[p.clientId];el.className="vt-dot "+(p&&peerOn(d)&&d.startedAt===p.startedAt?"on":"off")})}
 setInterval(()=>beat(),HB_MS);setInterval(paintPresence,5000);
 document.addEventListener("visibilitychange",()=>beat(true));addEventListener("online",()=>beat(true));addEventListener("offline",paintPresence);
-function pushLive(){if(!S.db)return;Object.values(W).forEach(p=>{if(!p.sessionSaved&&savedElsewhere(p))return setTimeout(dropFinished,0);const data=toLive(p);const sg=liveSig(data);if(lastPushed[p.clientId]===sg)return;lastPushed[p.clientId]=sg;
+function pushLive(){if(!S.db)return;Object.values(W).forEach(p=>{if(savingWorkouts.has(p.clientId)||p.saveIds)return;if(!p.sessionSaved&&savedElsewhere(p))return setTimeout(dropFinished,0);const data=toLive(p);const sg=liveSig(data);if(lastPushed[p.clientId]===sg)return;lastPushed[p.clientId]=sg;
   p.rev=Math.max(p.rev||0,LIVE[p.clientId]?.rev||0)+1;p.synced=true;const vis=document.visibilityState==="visible";S.db.doc("live/"+p.clientId).set({...data,rev:p.rev,updatedBy:DEVICE,updatedAt:Date.now(),hbT:vis?Date.now():0,hbC:LIVE[p.clientId]?.hbC||0}).then(()=>{if(vis)hbOkAt=Date.now()}).catch(()=>{})})}
 function onLiveSnap(snap){
   const now={};let changed=false;snap.docs.forEach(d=>{const x=d.data();if(!x||!x.exercises||!x.startedAt){if(S.db&&!x?.exercises)S.db.doc("live/"+d.id).delete().catch(()=>{});return}
     if(Object.values(S.sessions).some(s=>s.clientId===(x.clientId||d.id)&&s.startedAt===x.startedAt))return;now[x.clientId||d.id]=x});
   Object.values(now).forEach(d=>{const cid=d.clientId;const p=W[cid];
-    if(p){if((d.rev||0)>=(p.rev||0)&&d.updatedBy!==DEVICE&&liveSig(d)!==lastPushed[cid]){
+    if(p){if(savingWorkouts.has(cid)||p.saveIds)return;if((d.rev||0)>=(p.rev||0)&&d.updatedBy!==DEVICE&&liveSig(d)!==lastPushed[cid]){
       if(bursting&&CUR===cid){setTimeout(()=>{if(LIVE[cid]===d&&W[cid]&&(d.rev||0)>=(W[cid].rev||0))onLiveSnap({docs:Object.values(LIVE).map(x=>({id:x.clientId,data:()=>x}))})},1200);return}
       const before=doneSets(p);W[cid]=fromLive(d,p);lastPushed[cid]=liveSig(toLive(W[cid]));persistLocal();changed=true;
       if(OPEN&&CUR===cid)keepFocus(drawPlayer);else if(doneSets(W[cid])>before)toast(`${W[cid].clientName} registró una serie`)}}
     else if(!LIVE[cid]&&!liveFirst&&d.updatedBy!==DEVICE){toast(`Aviso: ${S.clients[cid]?.name||"Un cliente"} inició ${d.title||"su rutina"}. Toca Sincronizar.`);try{navigator.vibrate?.([300,120,300])}catch(e){}}});
-  Object.keys(W).forEach(cid=>{if(!now[cid]&&W[cid].synced&&(LIVE[cid]||liveFirst)){const n=W[cid].clientName;delete W[cid];delete lastPushed[cid];persistLocal();
+  Object.keys(W).forEach(cid=>{if(!now[cid]&&W[cid].synced&&!W[cid].saveIds&&!savingWorkouts.has(cid)&&(LIVE[cid]||liveFirst)){const n=W[cid].clientName;delete W[cid];delete lastPushed[cid];persistLocal();
     changed=true;if(!liveFirst)toast(`El entrenamiento de ${n} se cerró o se guardó desde su teléfono`);
     if(CUR===cid){const rest=sessions();if(rest.length&&OPEN){CUR=rest[0].clientId;drawPlayer()}else{CUR=null;if(OPEN)hidePlayer()}}}});
   const first=liveFirst;try{watchNotes(now,first)}catch(e){}LIVE=now;liveFirst=false;if(first)pushLive();paintPresence();if(JOIN)setTimeout(handleJoin,0);if(!OPEN)render();else if(changed&&!bursting&&W[CUR])keepFocus(drawPlayer);
@@ -3135,26 +3135,32 @@ function doneHTML(p){
     <button class="btn primary block done-btn" id="pl-save">Guardar en progreso</button>
     <button class="btn block danger" id="pl-discard" data-label="Descartar entrenamiento">Descartar entrenamiento</button>`;
 }
+const savingWorkouts=new Set();
 async function saveWorkout(p,o={}){
+  if(!p||savingWorkouts.has(p.clientId))return false;
+  savingWorkouts.add(p.clientId);try{
   const auto=!!o.auto;const btn=auto?null:$("#pl-save");const fail=()=>{if(btn){btn.disabled=false;btn.textContent="Reintentar guardar"}};
   if(btn){btn.disabled=true;btn.textContent="Guardando…"}
   if(auto)p.autoEnd=true;
   /* la fecha es la del día en que EMPEZÓ la rutina, aunque se guarde después de medianoche */
   const date=isoD(new Date(p.startedAt||Date.now()));
+  p.saveIds=p.saveIds||{session:uid(),logs:{}};p.saveIds.logs=p.saveIds.logs||{};
+  const items=[];
   if(!p.sessionSaved){const st=stats(p);
-    const ok=await save("sessions/w"+uid(),{clientId:p.clientId,date,day:p.day,title:p.title||p.dayName,energyStart:p.energyStart||"",energyEnd:p.energyEnd||"",
-      cardio:{machine:p.cardio?.machine||"",min:p.cardio?.min||"",km:p.cardio?.km||""},cardioPlan:p.cardioPlan||null,notes:(p.notes||"").trim(),minutes:st.min,sets:st.sets,volumeKg:st.vol,feel:st.f,startedAt:p.startedAt||0,...(auto?{auto:true}:{}),...(p.dl?{dl:true}:{}),...progPayloadP(p),createdAt:Date.now()});
-    if(!ok){fail();return false}p.sessionSaved=true;persist()}
+    items.push({path:"sessions/w"+p.saveIds.session,data:{clientId:p.clientId,date,day:p.day,title:p.title||p.dayName,energyStart:p.energyStart||"",energyEnd:p.energyEnd||"",
+      cardio:{machine:p.cardio?.machine||"",min:p.cardio?.min||"",km:p.cardio?.km||""},cardioPlan:p.cardioPlan||null,notes:(p.notes||"").trim(),minutes:st.min,sets:st.sets,volumeKg:st.vol,feel:st.f,startedAt:p.startedAt||0,...(auto?{auto:true}:{}),...(p.dl?{dl:true}:{}),...progPayloadP(p),createdAt:Date.now()}})}
   for(let i=0;i<p.exercises.length;i++){const sets=p.results[i].filter(Boolean);if(!sets.length)continue;
-    const note=(p.exNotes?.[i]||"").trim();const ok=await save("logs/g"+uid(),{clientId:p.clientId,date,day:p.day,exName:p.exercises[i].name,sets,base:{w:baseW(p.exercises[i]),reps:p.exercises[i].reps||""},...(p.energyStart?{en:p.energyStart}:{}),...(p.dl?{dl:true}:{}),...(note?{note}:{}),createdAt:Date.now()});
-    if(!ok){fail();return false}
-    p.results[i]=p.results[i].map(()=>null);persist(); /* lo ya guardado no se duplica si reintentas */
+    const note=(p.exNotes?.[i]||"").trim();items.push({path:"logs/g"+(p.saveIds.logs[i]||(p.saveIds.logs[i]=uid())),data:{clientId:p.clientId,date,day:p.day,exName:p.exercises[i].name,sets,base:{w:baseW(p.exercises[i]),reps:p.exercises[i].reps||""},...(p.energyStart?{en:p.energyStart}:{}),...(p.dl?{dl:true}:{}),...(note?{note}:{}),createdAt:Date.now()}});
   }
+  persistLocal();
+  try{if(items.length)await S.db.batchSet(items,{confirm:true})}catch(e){fail();toast("Sin confirmación del servidor. Conservamos el entrenamiento; vuelve a intentar.");return false}
+  if(W[p.clientId]!==p)return false;
   const name=p.clientName;
   if(auto){endSession(p.clientId);if(!OPEN)render();return true}
   S.progClient=p.clientId;endSession(p.clientId);toast(`Entrenamiento de ${name} guardado`);
   if(!OPEN){S.tab="progreso";S.progEx=null;S.clientId=null;window.scrollTo(0,0);render()}
   return true
+  }finally{savingWorkouts.delete(p.clientId)}
 }
 /* ---- Cierre automático: a las 11 pm del día en que empezó, toda rutina abierta se guarda como terminada ese día ---- */
 function closeAt(t){const d=new Date(t);d.setHours(23,0,0,0);return t>=d.getTime()?t+4*3600e3:d.getTime()}
@@ -3168,7 +3174,8 @@ async function autoClose(){
     for(const p of sessions()){if(!p.startedAt||now<closeAt(p.startedAt))continue;
       const cid=p.clientId,dia=new Date(p.startedAt).toLocaleDateString("es-MX",{weekday:"long"});
       const dup=Object.values(S.sessions).some(x=>x.clientId===cid&&x.startedAt&&x.startedAt===p.startedAt);
-      if(dup||!doneSets(p)){endSession(cid);if(!dup)toast(`Se cerró la rutina del ${dia} de ${p.clientName} (no tenía series)`);continue}
+      if(savingWorkouts.has(cid))continue;
+      if((dup&&!p.saveIds&&!p.sessionSaved)||(!doneSets(p)&&!p.saveIds&&!p.sessionSaved)){endSession(cid);if(!dup)toast(`Se cerró la rutina del ${dia} de ${p.clientName} (no tenía series)`);continue}
       if(await saveWorkout(p,{auto:true}))toast(`Se cerró y guardó la rutina del ${dia} de ${p.clientName}`)}
   }finally{autoBusy=false}
 }
