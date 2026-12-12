@@ -64,11 +64,12 @@ async function start() {
       get: async () => wrapSnap(await timeout(F.getDocs(F.query(F.collection(fs, path), F.where(field, "==", value))), 12000))
     }),
     doc: path => wrapRef(F.doc(fs, path)),
-    batchSet: async (items) => { // [{path, data}] en bloques de 400
+    batchSet: async (items, opt) => { // [{path, data}] en bloques de 400
+      if (opt?.confirm && items.length > 400) throw { code: "batch_too_large" };
       for (let i = 0; i < items.length; i += 400) {
         const b = F.writeBatch(fs);
         items.slice(i, i + 400).forEach(it => b.set(F.doc(fs, it.path), clean(it.data)));
-        await write(b.commit());
+        await write(b.commit(), opt?.confirm);
       }
     }
   };
