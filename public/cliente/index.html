@@ -1804,7 +1804,7 @@ let sessSeen=false,autoBusyC=false;
 async function autoCloseC(){if(!P||finishingC||autoBusyC||!sessSeen||!liveSeen||!P.startedAt||Date.now()<closeAt(P.startedAt))return;autoBusyC=true;
   try{const done=P.res.reduce((a,r)=>a+r.filter(Boolean).length,0);
     const dup=SESSIONS.some(x=>x.startedAt&&x.startedAt===P.startedAt);
-    if(dup||!done||(LIVE&&LIVE.startedAt===P.startedAt)){closePlayer();render();toast("Tu rutina de ayer se cerró a las 11 pm");return}
+    if(!P.saveIds&&(dup||!done||(LIVE&&LIVE.startedAt===P.startedAt))){closePlayer();render();toast("Tu rutina de ayer se cerró a las 11 pm");return}
     await finish({auto:true})}catch(e){}finally{autoBusyC=false}}
 setInterval(autoCloseC,60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")setTimeout(autoCloseC,1500)});
@@ -1839,9 +1839,10 @@ function fromLiveC(d){
   return{k:d.day,title:d.title||"",ex,plan,i:Math.min(d.k||0,plan.length-1),skip:d.skipped||{},res,phase:d.phase||"set",restEnd:d.restEnd||0,restTotal:d.restTotal||0,
     energyStart:d.energyStart||"",energyEnd:d.energyEnd||"",cardio:{machine:"",min:"",km:"",...(d.cardio||{})},cardioPlan:d.cardioPlan||null,notes:d.notes||"",
     plates:d.plates||{},bars:d.bars||{},xp:d.xp||{},ack:d.ack||"",dl:!!d.dl,pl:d.pl||{},lastFeel:d.lastFeel||null,lastAt:d.lastAt||0,draft:d.draft||null,sskip:d.sskip||{},hurt:d.hurt||[],warm:d.warm||{},startedAt:d.startedAt||Date.now(),startedBy:d.startedBy||"",rev:d.rev||0,synced:true}}
-function pushLive(){if(!P||!FB?.db||!CID)return;const data=toLiveC(P);const sg=liveSig(data);if(sg===lastSig)return;lastSig=sg;
+function pushLive(){if(!P||!FB?.db||!CID||finishingC||P.saveIds)return;const data=toLiveC(P);const sg=liveSig(data);if(sg===lastSig)return;lastSig=sg;
   P.rev=Math.max(P.rev||0,LIVE?.rev||0)+1;P.synced=true;FB.db.doc("live/"+CID).set({...data,rev:P.rev,updatedBy:DEV,updatedAt:Date.now(),hbC:document.visibilityState==="visible"?Date.now():0,hbT:LIVE?.hbT||0}).catch(()=>{})}
 function adopt(d){
+  if(finishingC||P?.saveIds)return;
   if(bursting){pendingLive=d;return}
   const prev=P;const n=fromLiveC(d);n.srcSig=prev?.srcSig;n.lastOver=prev?.lastOver;n.cardioSt=prev?.cardioSt;n.paused=!!prev?.paused;
   /* v176: lo que llega del otro teléfono no trae las aproximaciones: se conservan las ya hechas y la que va en curso (antes se reiniciaban en bucle) */
@@ -1866,7 +1867,7 @@ function flushPending(){const d=pendingLive;pendingLive=null;if(d&&P&&LIVE===d&&
 function onLive(d){
   if(d&&(!d.exercises||!d.startedAt))d=null;   // v70: un documento con solo el latido no es un entreno
   const had=LIVE;LIVE=d;const first=!liveSeen;liveSeen=true;
-  if(!d){lastSig="";if(P&&P.synced&&had&&had.startedAt===P.startedAt){closePlayer();toast(`El entreno se cerró o se guardó en el teléfono de ${ME.trainer}`);render()}else if(!pOpen())render();return}
+  if(!d){lastSig="";if(P&&P.synced&&had&&had.startedAt===P.startedAt&&!finishingC&&!P.saveIds){closePlayer();toast(`El entreno se cerró o se guardó en el teléfono de ${ME.trainer}`);render()}else if(!pOpen())render();return}
   if(P){
     if(d.startedAt!==P.startedAt&&d.updatedBy!==DEV){ // otra sesión: la de mayor avance manda
       if(!liveFresh(d)){lastSig="";return pushLive()}
