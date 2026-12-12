@@ -103,3 +103,53 @@ test("concurrent live snapshots preserve independently recorded sets", () => {
   assert.equal(merged.next[0][1],b);
   assert.equal(merge([[a]],[[b]],exercises,[{name:"Remo",variantKey:"b"}]),null);
 });
+
+function guestContext(values=new Map(), fetchOverride) {
+  const ctx={window:{},localStorage:{
+    getItem:key=>values.get(key)??null,
+    setItem:(key,value)=>values.set(key,value),
+    removeItem:key=>values.delete(key)
+  },fetch:fetchOverride};
+  vm.runInNewContext(source("public/shared/guest.js"),ctx);
+  return ctx.window.REPS_GUEST;
+}
+test("guest profile, routine and completed sets survive reload without a cloud session", () => {
+  const backing=new Map([["mi-entreno",JSON.stringify({clientId:"existing-linked-user"})]]);
+  const guest=guestContext(backing);
+  assert.equal(guest.active(),false);
+  guest.setActive(true);
+  guest.saveProfile({name:"Prueba",routine:{lun:{exercises:[{name:"Remo"}]}}});
+  const id="r_guest-local_1723214301000";
+  guest.saveWorkout(id,[
+    {path:"sessions/"+id,data:{sets:1,volumeKg:120}},
+    {path:"logs/"+id+"_0",data:{exName:"Remo",sets:[{reps:"8",w:33}]}}
+  ]);
+  const reloaded=guestContext(backing);
+  assert.equal(reloaded.active(),true);
+  assert.equal(reloaded.read().profile.routine.lun.exercises[0].name,"Remo");
+  assert.equal(reloaded.read().workouts[id].logs[0].sets[0].reps,"8");
+  reloaded.saveWorkout(id,[{path:"sessions/"+id,data:{sets:2}}]);
+  assert.equal(reloaded.read().workouts[id].summary.sets,1);
+  reloaded.saveProfile({name:"Prueba actualizada",routine:{}});
+  reloaded.setActive(false);
+  assert.equal(reloaded.read().workouts[id].logs.length,1);
+  assert.equal(reloaded.active(),false);
+  assert.equal(JSON.parse(backing.get("mi-entreno")).clientId,"existing-linked-user");
+});
+test("guest routine generation uses bundled catalogue and questionnaire preferences", async () => {
+  const assets={
+    "../seed/inicial.json":{library:{d:{name:"Press con mancuernas",pattern:"empuje_h",equip:"db"}}},
+    "../anim/catalogo.json":{ejercicios:[
+      {id:"press",lib:{libId:"press",name:"Press en máquina",pattern:"empuje_h"}},
+      {id:"remo",lib:{libId:"remo",name:"Remo máquina",pattern:"remo"}},
+      {id:"prensa",lib:{libId:"prensa",name:"Prensa",pattern:"prensa"}},
+      {id:"sentadilla",lib:{libId:"sentadilla",name:"Sentadilla",pattern:"sentadilla"}}
+    ]}
+  };
+  const guest=guestContext(new Map(),async url=>({ok:Boolean(assets[url]),json:async()=>assets[url]}));
+  const library=await guest.library();
+  assert.equal(library.press.img,"anim:press");
+  const week=A.makeWeek(library,{exp:"2",lugar:"gym",preferGym:["maq"],dias:"2",dur:"45",obj:"musculo"});
+  assert.equal(Object.keys(week).length,2);
+  assert.ok(Object.values(week).some(d=>d.exercises.some(x=>x.name==="Press en máquina")));
+});

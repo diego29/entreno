@@ -729,6 +729,7 @@ html.bigtext .line,html.bigtext .card,html.bigtext .ex,html.bigtext .day,html.bi
 <div id="player" class="player" hidden></div>
 <div id="layer"></div>
 <script src="../shared/workout-sync.js"></script>
+<script src="../shared/guest.js"></script>
 <script src="../shared/training.js"></script>
 <script src="../shared/perfil.js"></script>
 <script src="../shared/armar.js"></script><script src="../shared/cuerpo.js?v=161"></script>
@@ -821,7 +822,7 @@ function render(){
   if(COACH&&(S.tab==="clientes"||S.tab==="mas")){$("#app").innerHTML=(S.tab==="clientes"?viewClientsC():viewMas());window.scrollTo(0,y);
     const vk=S.tab;if(vk!==ANIMV){ANIMV=vk;[...$("#app").children].forEach((c,i)=>{c.classList.add("rise");c.style.animationDelay=Math.min(i,4)*0.03+"s"})}return}
   const backRow=COACH&&(S.tab==="semana"||S.tab==="progreso")?`<button class="embback" data-appback aria-label="Regresar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>${S.progEx?"Mi progreso":"Más"}</button>`:"";
-  $("#app").innerHTML=backRow+(navigator.onLine?"":`<div class="preview">Sin internet: tu entreno se guarda y se envía al reconectar</div>`)+liveBannerHTML()+(S.tab==="hoy"&&!P?notifBanner():"")+(S.tab==="hoy"?viewHoy():S.tab==="semana"?viewSemana():viewProgreso());
+  $("#app").innerHTML=backRow+(GUEST||navigator.onLine?"":`<div class="preview">Sin internet: tu entreno se guarda y se envía al reconectar</div>`)+liveBannerHTML()+(S.tab==="hoy"&&!P&&!GUEST?notifBanner():"")+(S.tab==="hoy"?viewHoy():S.tab==="semana"?viewSemana():viewProgreso());
   drawChart();window.scrollTo(0,y);
   const vk=S.tab+"|"+(S.progEx||"");if(vk!==ANIMV){ANIMV=vk;[...$("#app").children].forEach((c,i)=>{c.classList.add("rise");c.style.animationDelay=Math.min(i,4)*0.03+"s"})}
 }
@@ -861,6 +862,7 @@ function viewHoy(){
   const planned=Object.keys(WEEK).length;
   let h=`<div class="top"><div><div class="eyebrow">${esc(TODAY.toLocaleDateString("es-MX",{weekday:"long",day:"numeric",month:"long"}))}</div><h1>Hola, ${esc(ME.name)}</h1></div>
     <button class="avatar" id="profile" aria-label="Mi perfil">${esc(ME.name[0])}</button></div>`;
+  if(GUEST)h+=`<div class="preview">Modo de prueba · datos guardados en este teléfono</div>`;
   /* v89: en la app de Android, si falta permiso para el aviso de descanso, se dice aquí con un botón que lo arregla */
   {let ns="ok";try{ns=NAT&&NAT.notifStatus?NAT.notifStatus():"ok"}catch(e){}
    if(ns!=="ok")h+=`<div class="banner row" style="margin-bottom:12px;align-items:center;gap:10px"><span class="grow"><b>${ns==="off"?"Activa los avisos":"Que los avisos lleguen a tiempo"}</b><br><span class="muted" style="font-size:13px">${ns==="off"?"Para que te avisemos cuando termine cada descanso.":"Tu cel puede retrasar el aviso del descanso para ahorrar batería."}</span></span><button class="btn primary" id="nat-fix">Activar</button></div>`}
@@ -938,7 +940,7 @@ function viewProgreso(){
   if(S.progEx)return viewExercise(S.progEx);
   if(!LOGS.length)return `<div class="top"><div><div class="eyebrow">Tu historial</div><h1>Mi progreso</h1></div></div><div class="card" style="text-align:center;padding:28px 16px"><b>Aún no hay registros</b><div class="sub">Cuando termines tu primer entreno verás aquí tus gráficas y récords.</div></div>`;
   const names=[...new Set(LOGS.map(l=>l.exName))];
-  const items=names.map(n=>({n,key:exKey(n),ss:sessionsFor(exKey(n))})).filter(x=>x.ss.some(s=>s.maxW>0)).sort((a,b)=>{const da=a.ss.at(-1).maxW-a.ss[0].maxW,db=b.ss.at(-1).maxW-b.ss[0].maxW;return db-da});
+  const items=names.map(n=>({n,key:exKey(n),ss:sessionsFor(exKey(n))})).filter(x=>x.ss.some(s=>s.maxW>0||(GUEST&&s.maxR>0))).sort((a,b)=>{const da=a.ss.at(-1).maxW-a.ss[0].maxW,db=b.ss.at(-1).maxW-b.ss[0].maxW;return db-da});
   const total=SESSIONS.length,mins=SESSIONS.reduce((a,s)=>a+s.minutes,0);
   const grpOf=n=>Object.values(LIB).find(x=>exKey(x.name)===exKey(n))?.group||Object.values(WEEK).flatMap(d=>d.ex).find(e=>exKey(e.name)===exKey(n))?.group||"Otros";
   const groups=["Todos",...[...new Set(items.map(x=>grpOf(x.n)))].sort((a,b)=>a.localeCompare(b,"es"))];if(!groups.includes(S.progGroup))S.progGroup="Todos";
@@ -975,8 +977,8 @@ function cardioTargetHTML(t){if(!t||(!t.machine&&!t.min))return"";
 function energyTxt(k){return k&&ENERGY[k]?`<i class="fd" style="background:${ENERGY[k].c};margin-left:2px"></i>${ENERGY[k].t.toLowerCase()}`:"—"}
 const METRICS={maxW:"Peso máximo",e1:"1RM estimado",vol:"Volumen"};
 function viewExercise(key){
-  const ss=sessionsFor(key);const name=LOGS.find(l=>exKey(l.exName)===key)?.exName||key;const m=S.progMetric;
-  const v=ss.map(s=>s[m]);const best=Math.max(...v);const u=uN(name);
+  const ss=sessionsFor(key);const name=LOGS.find(l=>exKey(l.exName)===key)?.exName||key;const m=GUEST&&S.progMetric==="maxW"&&!ss.some(x=>x.maxW>0)?"maxR":S.progMetric;
+  const v=ss.map(s=>s[m]);const best=Math.max(...v);const u=m==="maxR"?"reps":uN(name);
   let h=`<div class="top"><button class="icon-btn" id="pex-back" aria-label="Volver">${ICON.back}</button><div class="grow"><div class="eyebrow">Mi progreso</div><h1 style="font-size:28px">${esc(name)}</h1></div></div>
     <div class="stats3"><div><small>Última</small><b>${fmtN(v.at(-1))}</b><span>${u}</span></div><div><small>Mejor</small><b>${fmtN(best)}</b><span>${u}</span></div><div><small>Cambio</small><b style="color:${v.at(-1)>=v[0]?"var(--ok)":"var(--accent)"}">${v.at(-1)>=v[0]?"+":""}${fmtN(v.at(-1)-v[0])}</b><span>en ${ss.length} sesiones</span></div></div>
     <div class="seg" style="margin:14px 0 4px">${Object.entries(METRICS).map(([k,l])=>`<button class="${k===m?"on":""}" data-metric="${k}">${l}</button>`).join("")}</div>
@@ -1040,11 +1042,10 @@ function profileSheet(){
     ${CLIENT?.solo?"":`<div class="card stack"><div class="eyebrow">Tu entrenador</div><div class="row"><div class="avatar" style="background:var(--hero);color:var(--hero-ink)">${esc(ME.trainer[0])}</div><div class="grow"><b>${esc(ME.trainer)}</b><div class="sub" style="user-select:all">WhatsApp ${esc(ME.trainerPhone)}</div></div>
     <button class="btn" id="copy-phone">Copiar</button></div></div>`}
     <label class="check bigtoggle" style="margin-top:12px"><input type="checkbox" id="pf-big" ${BIG?"checked":""}> <span><b>Letra grande</b><br><small class="muted">Más grande y con más contraste, ideal si usas lentes</small></span></label>
-    <label class="check bigtoggle" style="margin-top:4px"><input type="checkbox" id="pf-awake" ${WAKE_ON?"checked":""}> <span><b>Pantalla siempre encendida</b><br><small class="muted">No se apaga mientras la app esté abierta, aunque no la toques. Gasta un poco más de batería.</small></span></label>${notifRow()}<div style="margin-top:12px">${themeCard()}</div>
-    <button class="btn block" id="pf-out" style="margin-top:14px;color:var(--accent)">Cerrar sesión</button>
-    <div class="muted" style="font-size:12.5px;text-align:center;margin-top:6px">Para entrar con otro link o como entrenador. Tus series ya guardadas no se pierden.</div>`,()=>{
-    $("#pf-out").onclick=()=>{const b=$("#pf-out");if(!b.dataset.armed){b.dataset.armed="1";b.textContent="¿Seguro? Toca otra vez";return}signOutReps()};
-    $("#copy-phone").onclick=async()=>{try{await navigator.clipboard.writeText(ME.trainerPhone.replace(/\s/g,""));toast("Número copiado")}catch(e){toast("Mantén presionado el número para copiarlo")}}})}
+    <label class="check bigtoggle" style="margin-top:4px"><input type="checkbox" id="pf-awake" ${WAKE_ON?"checked":""}> <span><b>Pantalla siempre encendida</b><br><small class="muted">No se apaga mientras la app esté abierta, aunque no la toques. Gasta un poco más de batería.</small></span></label>${GUEST?"":notifRow()}<div style="margin-top:12px">${themeCard()}</div>
+    ${GUEST?`<button class="btn block" id="guest-edit" style="margin-top:14px">Volver a probar el cuestionario</button><button class="btn block" id="guest-exit" style="margin-top:8px">Salir del modo de prueba</button>`:`<button class="btn block" id="guest-enter" style="margin-top:14px">Probar sin cuenta</button><button class="btn block" id="pf-out" style="margin-top:8px;color:var(--accent)">Cerrar sesión</button>`}`,()=>{
+    if($("#pf-out"))$("#pf-out").onclick=()=>{const b=$("#pf-out");if(!b.dataset.armed){b.dataset.armed="1";b.textContent="¿Seguro? Toca otra vez";return}signOutReps()};
+    if($("#copy-phone"))$("#copy-phone").onclick=async()=>{try{await navigator.clipboard.writeText(ME.trainerPhone.replace(/\s/g,""));toast("Número copiado")}catch(e){toast("Mantén presionado el número para copiarlo")}}})}
 
 /* ===== Entrenamiento guiado ===== */
 const PLATES=[45,35,25,10,5,2.5];
@@ -1777,8 +1778,8 @@ const clientSyncOwner=()=>CID&&FB?.auth?.user?.uid ? "client:"+FB.auth.user.uid+
 REPS_SYNC.watch(()=>FB?.db,clientSyncOwner);
 addEventListener("reps-workout-confirmed",e=>{if(e.detail.cid===CID&&!CLIENT?.solo)notifyTrainer(e.detail.title,e.detail.body,"entrenador/")});
 let finishingC=false;
-async function finish(o={}){if(!P||finishingC)return;finishingC=true;try{const auto=!!o.auto;if(auto)P.autoEnd=true;const st=stats();const date=iso(new Date(P.startedAt||Date.now()));const btn=auto?{}:$("#p-save");btn.disabled=true;btn.textContent="Enviando…";
-  const owner=clientSyncOwner();if(!owner){btn.disabled=false;btn.textContent="Reintentar";return}
+async function finish(o={}){if(!P||finishingC)return;finishingC=true;try{const auto=!!o.auto;if(auto)P.autoEnd=true;const st=stats();const date=iso(new Date(P.startedAt||Date.now()));const btn=auto?{}:$("#p-save");btn.disabled=true;btn.textContent=GUEST?"Guardando…":"Enviando…";
+  const owner=clientSyncOwner();if(!GUEST&&!owner){btn.disabled=false;btn.textContent="Reintentar";return}
   const workout=REPS_SYNC.workoutId(CID,P.startedAt);
   const items=[];
   P.res.forEach((r,i)=>{const d=r.filter(Boolean);if(!d.length)return;const e=P.ex[i],u=uOf(e);
@@ -1787,8 +1788,11 @@ async function finish(o={}){if(!P||finishingC)return;finishingC=true;try{const a
   items.push({path:"sessions/"+workout,data:{clientId:CID,date,day:P.k,title:P.title,by:"cliente",energyStart:P.energyStart||"",energyReason:P.energyReason||"",recoveryCheck:P.recoveryCheck||"",dlLevel:P.dlLevel||"",energyEnd:P.energyEnd||"",incomplete:st.sets<P.plan.length,minutes:st.min,sets:st.sets,volumeKg:st.vol,
     cardio:{machine:P.cardio.machine||"",min:P.cardio.min||"",km:P.cardio.km||""},cardioPlan:P.cardioPlan||null,notes:(P.notes||"").trim(),startedAt:P.startedAt||0,...(auto?{auto:true}:{}),...(P.dl?{dl:true}:{}),...(P.hurt?.length?{hurt:P.hurt}:{}),...progPayload(),createdAt:Date.now()}});
   const delivery=auto?null:{cid:CID,title:`${ME.name||"Tu cliente"} terminó ${P.title||"su entreno"}`,body:`${st.sets} series · ${st.min} min${P.hurt?.length?" · reportó molestia":""}${P.energyReason&&P.energyReason!=="omitir"?" · reportó energía baja":""}${P.recoveryCheck&&P.recoveryCheck!=="omitir"?" · revisa su recuperación":""}`};
-  try{REPS_SYNC.enqueue(owner,CID,P.startedAt,items,delivery)}catch(e){btn.disabled=false;btn.textContent="Reintentar";toast("No se pudo guardar en el teléfono. Tu entrenamiento sigue abierto.");return}
-  REPS_SYNC.flush(FB?.db,owner).catch(()=>{});
+  try{
+    if(GUEST)guestHistory(REPS_GUEST.saveWorkout(workout,items));
+    else REPS_SYNC.enqueue(owner,CID,P.startedAt,items,delivery);
+  }catch(e){btn.disabled=false;btn.textContent="Reintentar";toast("No se pudo guardar en el teléfono. Tu entrenamiento sigue abierto.");return}
+  if(!GUEST)REPS_SYNC.flush(FB?.db,owner).catch(()=>{});
   closePlayer();lastSig="";if(!auto){S.tab="progreso";S.progEx=null}render();toast("Entrenamiento guardado en el teléfono")} finally{finishingC=false}}
 /* A las 11 pm del día en que empezó: la rutina abierta se cierra. Si está sincronizada, la guarda ${ME.trainer} desde su app; si no, se guarda aquí. */
 function closeAt(t){const d=new Date(t);d.setHours(23,0,0,0);return t>=d.getTime()?t+4*3600e3:d.getTime()}
@@ -1947,7 +1951,8 @@ function swipeBack(){}
 const PKEY="mi-entreno-pausa";
 function saveP(){try{if(P&&CID)localStorage.setItem(PKEY+":"+CID,JSON.stringify({cid:CID,P:{...P,ex:P.ex.map(e=>({...e,img:""}))}}));else if(CID){localStorage.removeItem(PKEY+":"+CID);const old=JSON.parse(localStorage.getItem(PKEY)||"null");if(old?.cid===CID)localStorage.removeItem(PKEY)}return true}catch(e){return false}}
 function restoreP(){try{const x=JSON.parse(localStorage.getItem(PKEY+":"+CID)||localStorage.getItem(PKEY)||"null");if(!x||x.cid!==CID||!x.P||P)return;
-  if(REPS_SYNC.pending(clientSyncOwner(),CID,x.P.startedAt)){saveP();return}
+  if(GUEST?Object.hasOwn(REPS_GUEST.read().workouts,REPS_SYNC.workoutId(CID,x.P.startedAt)):
+    REPS_SYNC.pending(clientSyncOwner(),CID,x.P.startedAt)){saveP();return}
   P=x.P;P.ex.forEach(e=>{e.img=e.noImg?"":resolveImg(e.imgRef)||libImg(e.name)});$("#player").hidden=true;
   /* v149: si cerraste la app con la rutina activa, al volver se abre sola donde ibas. Solo se queda en "pausada" si tú la pausaste. */
   if(!P.paused)REOPEN=true}catch(e){}}
@@ -2071,7 +2076,7 @@ $("#player").addEventListener("input",e=>{if(!P)return;const id=e.target.id;if(i
   if(id==="live-notes"||id==="fin-notes"){P.notes=e.target.value;const b=$("#p-notes");if(b)b.classList.toggle("has",!!P.notes.trim());clearTimeout(inT);inT=setTimeout(()=>{pushLive();saveP()},300)}if(id==="cd-min")P.cardio.min=e.target.value;if(id==="cd-km")P.cardio.km=e.target.value;if(id==="fin-notes")P.notes=e.target.value;if(id==="cd-min"||id==="cd-km"||id==="fin-notes"){clearTimeout(inT);inT=setTimeout(pushLive,700)}});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#scrim"))closeSheet()});
 /* ===== Conexión ===== */
-let FB=null,CID=null,LIB={};
+let FB=null,CID=null,LIB={},GUEST=false;
 const params=new URLSearchParams(location.search);let AUTOJOIN=!!params.get("join");
 function gate(html){document.querySelector(".tabs").hidden=true;$("#app").innerHTML=`<div class="card" style="margin-top:10vh;padding:22px;display:flex;flex-direction:column;gap:12px">${html}</div>`}
 function toLbW(e){const w=num(String(e.weight||"").match(/\d+(?:[.,]\d+)?/)?.[0]||0);return e.unit==="kg"&&!/lb/i.test(e.weight||"")&&!e.load?Math.round(w/LB/2.5)*2.5:w}
@@ -2145,7 +2150,7 @@ async function persistSwap(orig,L){const r=structuredClone(CLIENT.routine||{});l
   for(const k in r)(r[k]?.exercises||[]).forEach((x,i)=>{if(exKey(x.name)!==exKey(orig))return;n++;
     r[k].exercises[i]={...x,name:L.name,...(L.id?{libId:L.id}:{}),pattern:L.pattern||x.pattern||"",img:L.img||"",load:L.load||"",bar:L.bar??"",equip:L.equip||"",uni:!!L.uni,barType:L.barType||"",weight:"",notes:L.notes||""}});
   if(!n)return;
-  try{await FB.db.doc("clients/"+CID).update({routine:r},{confirm:true});CLIENT.routine=r;setTimeout(()=>toast(`${L.name} ya quedó en tu rutina`),1800)}catch(e){console.warn("rutina sin cambiar:",e?.code||e)}}
+  try{if(GUEST)REPS_GUEST.saveProfile({...CLIENT,routine:r});else await FB.db.doc("clients/"+CID).update({routine:r},{confirm:true});CLIENT.routine=r;if(GUEST)apply();setTimeout(()=>toast(`${L.name} ya quedó en tu rutina`),1800)}catch(e){console.warn("rutina sin cambiar:",e?.code||e)}}
 /* v158: "Me molesta". Quien entrena marca en qué zona le molesta el ejercicio; se le ofrecen ejercicios del mismo
    patrón que no cargan esa zona (PERFIL.reglas como si fuera "duele al moverme"), saltarlo o seguir con cuidado.
    Queda en la sesión (hurt) y en el registro del ejercicio para el coach, y se le avisa al coach en ese momento. */
@@ -2196,8 +2201,8 @@ function apply(){if(!CLIENT)return;if(window.__waitClient){window.__waitClient=f
    En la app de Android, Google no deja iniciar sesión dentro de la app: se abre Chrome en /entrar/ y regresa con el token. */
 const COACH_BTN=`<button class="btn ghost" id="coach-go" style="align-self:center;color:var(--muted)">Soy entrenador</button>`;
 function takeLogin(){try{return window.RepsNative?.takeLogin?.()||""}catch(e){return""}}
-window.__repsLoginPending=()=>{const t=takeLogin();if(t)googleLogin(t)};
-window.__repsLoginError=(code,msg)=>{const b=$("#coach-google");if(b){b.disabled=false;b.textContent=b.dataset.intent?"Continuar con Google":"Entrar con Google"}
+window.__repsLoginPending=()=>{if(GUEST)return;const t=takeLogin();if(t)googleLogin(t)};
+window.__repsLoginError=(code,msg)=>{if(GUEST)return;const b=$("#coach-google");if(b){b.disabled=false;b.textContent=b.dataset.intent?"Continuar con Google":"Entrar con Google"}
   if(code==="cancel")return;console.warn("google nativo:",code,msg);
   window.RepsNative?.openLogin?.(location.origin+"/entrar/?app=reps"+(getIntent()?"&nuevo=1":""))};
 async function googleLogin(t){gate(`<div class="eyebrow">Reps · Entrenador</div><h1>Entrando…</h1><p class="muted" style="margin:0">Revisando tu cuenta de Google.</p>`);
@@ -2343,10 +2348,15 @@ document.addEventListener("click",e=>{
   if(e.target.closest("#coach-google"))return coachGoogle();
   if(e.target.closest("#coach-back"))return CID?askCode():welcome()});
 async function boot(){
+  if(params.get("modo")==="prueba")return startGuest();
+  if(params.get("modo")==="cuenta")history.replaceState(history.state,"",location.pathname);
+  else if(!params.get("id")&&!params.get("coach")&&!params.get("nuevo")&&!params.get("join")){
+    try{if(REPS_GUEST.active())return startGuest()}catch(e){}
+  }
   $("#app").innerHTML=`<div class="preview" style="margin-top:30vh">Cargando…</div>`;
   FB=window.__fbApi||await (window.FBready||(window.FBready=new Promise(r=>window.__fbResolve=r)));
-  if(!FB.configured&&FB.error){gate(`<h1>Sin conexión</h1><p class="muted" style="margin:0">Necesitas internet para abrir la app la primera vez.</p><button class="go" onclick="location.reload()">Reintentar</button>`);return}
-  if(!FB.configured){gate(`<h1>Falta configurar</h1><p class="muted" style="margin:0">La app todavía no está conectada. Avísale a tu entrenador.</p>`);return}
+  if(!FB.configured&&FB.error){gate(`<h1>Sin conexión</h1><p class="muted" style="margin:0">Necesitas internet para conectarte a tu cuenta.</p><button class="go" onclick="location.reload()">Reintentar</button><button class="btn block" id="guest-enter">Probar sin cuenta</button>`);return}
+  if(!FB.configured){gate(`<h1>Falta configurar</h1><p class="muted" style="margin:0">La app todavía no está conectada. Avísale a tu entrenador.</p><button class="btn block" id="guest-enter">Probar sin cuenta</button>`);return}
   {const t=takeLogin();if(t)return googleLogin(t)}   // v94: regresó de Chrome con el inicio de sesión de Google
   if(params.get("coach")||params.get("nuevo")){const u=FB.auth.user;if(u&&!u.isAnonymous)return coachEnter();return params.get("nuevo")?newUser():coachLogin()}
   let saved={};try{saved=JSON.parse(localStorage.getItem("mi-entreno")||"{}")}catch(e){}
@@ -2366,7 +2376,8 @@ function welcome(){document.querySelector(".tabs").hidden=true;
   $("#app").innerHTML=`<div class="welcome"><div class="wl-top"><img class="wl-logo" src="../icons/cliente-192.png" alt=""><h1>Reps</h1><p class="wl-tag">Tu entreno, serie por serie.</p></div>
     ${o("w-new",WI.nuevo,"Soy nuevo","Empezar desde cero")}
     ${o("w-code",WI.codigo,"Tengo un código","Me lo mandó mi entrenador",true)}
-    ${o("w-coach",WI.coach,"Soy coach","Ya tengo cuenta")}</div>`}
+    ${o("w-coach",WI.coach,"Soy coach","Ya tengo cuenta")}
+    ${o("guest-enter",WI.nuevo,"Probar sin cuenta","Cuestionario, rutina y series en este teléfono")}</div>`}
 const WBACK=`<button class="btn ghost wback" id="w-back"><span style="font-size:20px;line-height:1">‹</span> Inicio</button>`;
 function getIntent(){try{return localStorage.getItem("reps-signup")||""}catch(e){return""}}
 function setIntent(v){try{v?localStorage.setItem("reps-signup",v):localStorage.removeItem("reps-signup")}catch(e){}}
@@ -2377,7 +2388,7 @@ function newUser(){setIntent("");const o=(id,ic,t,sub)=>`<button class="wopt" id
 function signupGoogle(intent){setIntent(intent);const solo=intent==="solo";
   gate(`<button class="btn ghost wback" id="w-new2"><span style="font-size:20px;line-height:1">‹</span> Atrás</button><div class="eyebrow">${solo?"Entreno solo":"Coach nuevo"}</div><h1>Crea tu cuenta</h1>
     <p class="muted" style="margin:0">${solo?"Con tu cuenta de Google guardamos tu rutina y tu progreso.":"Con tu cuenta de Google te apartamos un lugar."}</p>
-    <button class="go" id="coach-google" data-intent="1">Continuar con Google</button>`)}
+    <button class="go" id="coach-google" data-intent="1">Continuar con Google</button>${solo?`<button class="btn block" id="guest-enter">Probar sin cuenta</button>`:""}`)}
 /* Después de Google, si la cuenta no es la del entrenador */
 async function notTrainer(u){const intent=getIntent();
   try{const ln=await FB.db.doc("links/"+u.uid).get().catch(()=>null);
@@ -2563,7 +2574,7 @@ function qzNext(){
 function qzBack(){QF.dir=-1;
   if(QF.stage==="e"){QF.stage="s";return qzDraw()}
   if(QF.stage==="s"){QF.stage="q";QF.i=qVis().length-1;return qzDraw()}
-  if(QF.stage==="name"){if(QF.demo)return qzClose();QF.open=false;return newUser()}
+  if(QF.stage==="name"){if(QF.demo)return qzClose();QF.open=false;if(GUEST)return guestIntro();return newUser()}
   if(QF.fromEdit){QF.fromEdit=false;QF.stage="e";return qzDraw()}
   if(QF.i>0){QF.i--;return qzDraw()}
   if(QF.mode==="solo"&&!QF.existing){QF.stage="name";return qzDraw()}
@@ -2620,6 +2631,7 @@ async function qzAccept(){
     if(rk.length||zs.length)notifyTrainer(`${QF.name||ME.name||"Tu cliente"}: revisa su perfil`,[rk.length?"Salud: "+rk.map(r=>PERFIL.lab("parq",r).toLowerCase()).join(", "):"",zs.length?"Molestias: "+zs.map(z=>PERFIL.ZN[z].toLowerCase()).join(", "):""].filter(Boolean).join(" · "),"entrenador/");
     qzThanks("Perfil guardado",synced?`${esc(ME.trainer||"Tu entrenador")} ya tiene tu perfil.`:"Tus respuestas quedaron en este teléfono, pendientes de sincronizar.");setTimeout(qzClose,1600);return}
   if(QF.demo)return buildDemo();
+  if(GUEST)return buildGuest();
   return buildSolo()}
 /* ===== v164: cliente de ejemplo (Más → Cliente de ejemplo). El coach contesta el cuestionario como si fuera alguien nuevo
    y Reps arma la semana igual que para quien entrena solo, en un cliente "demo-casa" con su código, para abrirlo
@@ -2666,6 +2678,47 @@ document.addEventListener("click",e=>{
   if(e.target.closest("#qz-later")){try{sessionStorage.setItem("reps-perfil-later","1")}catch(x){}return qzClose()}});
 document.addEventListener("input",e=>{if(e.target.id==="qz-name"){QF.name=e.target.value;const ok=$("#qz-ok");if(ok)ok.disabled=!e.target.value.trim()}});
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="qz-name")qzNext()});
+function guestIntro(){
+  gate(`<div class="eyebrow">Modo de prueba</div><h1>Prueba Reps sin cuenta</h1><p class="muted">Tu cuestionario, rutina e historial se quedan en este teléfono.</p><button class="go" id="guest-quiz">Empezar cuestionario</button><button class="btn block" id="guest-exit">Volver al inicio</button>`);
+}
+function guestHistory(data){
+  const workouts=Object.values(data.workouts);
+  LOGS=workouts.flatMap(w=>w.logs);
+  SESSIONS=workouts.map(w=>({...w.summary,volume:w.summary.volumeKg||0}));
+  rebuildUnits();
+}
+async function startGuest(){
+  GUEST=true;CID=REPS_GUEST.id;AUTOJOIN=false;
+  try{
+    const data=REPS_GUEST.read();
+    REPS_GUEST.setActive(true);
+    if(!data.profile)return guestIntro();
+    CLIENT=data.profile;PERF.loaded=true;PERF.doc=CLIENT.perfil;
+    restoreP();guestHistory(data);
+    document.querySelector(".tabs").hidden=false;apply();
+    try{LIB=await REPS_GUEST.library();apply()}catch(e){}
+    autoCloseC();
+  }catch(e){gate(`<h1>No se pudo abrir el modo de prueba</h1><p class="muted">Revisa el espacio disponible en el teléfono.</p><button class="btn block" id="guest-exit">Volver al inicio</button>`)}
+}
+async function buildGuest(){
+  const a=QF.a,perfil=perfilData();
+  qzThanks("Armando tu semana…","Un momento.");
+  try{
+    const [library]=await Promise.all([REPS_GUEST.library(),casaCat()]);
+    const routine=makeWeek(library,a);
+    if(!Object.keys(routine).length)throw new Error("Sin ejercicios compatibles");
+    const profile={name:QF.name.trim(),goal:PERFIL.lab("obj",a.obj),anim:a.pers||"hombre",age:PERFIL.edadNum(a),solo:true,quiz:a,perfil,routine};
+    REPS_GUEST.saveProfile(profile);LIB=library;CLIENT=profile;PERF.loaded=true;PERF.doc=perfil;
+    qzClose();apply();toast("Tu rutina de prueba está lista");
+  }catch(e){QF.stage="s";qzShell(`<h1>No se pudo crear tu rutina</h1><p class="qz-help">Revisa el espacio disponible o cambia tus respuestas.</p>`,`<button class="go" id="qz-yes">Reintentar</button>`)}
+}
+document.addEventListener("click",e=>{
+  if(e.target.closest("#guest-enter"))return location.replace(location.pathname+"?modo=prueba");
+  if(e.target.closest("#guest-exit")){try{REPS_GUEST.setActive(false)}catch(x){}return location.replace(location.pathname+"?modo=cuenta")}
+  if(!GUEST)return;
+  if(e.target.closest("#guest-quiz"))return qzOpen("solo",{blank:true});
+  if(e.target.closest("#guest-edit,#solo-quiz")){closeSheet();return qzOpen("solo",{existing:true})}
+});
 function quiz(u){qzOpen("solo",{u,name:(u.displayName||"").trim()})}
 /* v173: el armado de la semana (SPLITS, casa, biseries y makeWeek) vive en ../shared/armar.js */
 const {makeWeek,casaCat,SDAYS}=window.ARMAR;

@@ -9,8 +9,8 @@ android {
         applicationId "com.entreno.reps"
         minSdk 24
         targetSdk 34
-        versionCode bundledBeta ? 7 : 6
-        versionName bundledBeta ? "1.6.0-beta" : "1.5.0"
+        versionCode bundledBeta ? 8 : 6
+        versionName bundledBeta ? "1.6.1-beta" : "1.5.0"
         buildConfigField "boolean", "BUNDLED_BETA", bundledBeta.toString()
     }
     signingConfigs {
