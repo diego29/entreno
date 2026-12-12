@@ -8,6 +8,8 @@ permissions:
 jobs:
   beta:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     env:
       KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
       KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASS }}
@@ -44,3 +46,10 @@ jobs:
           name: Reps-BETA
           path: ${{ runner.temp }}/Reps-BETA.apk
           if-no-files-found: error
+      - name: Publish the signed beta for direct download
+        if: github.ref == 'refs/heads/beta/reps-integral'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="reps-beta-${GITHUB_SHA:0:7}"
+          gh release create "$tag" "$RUNNER_TEMP/Reps-BETA.apk" --target "$GITHUB_SHA" --prerelease --latest=false --title "Reps BETA ${GITHUB_SHA:0:7}" --notes "APK firmada de Reps Cliente y Reps Coach. Compilación de prueba del PR #29."
