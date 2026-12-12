@@ -36,6 +36,9 @@ jobs:
           signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
           "$signer" verify --print-certs "$RUNNER_TEMP/Reps-BETA.apk"
           unzip -t "$RUNNER_TEMP/Reps-BETA.apk"
+          unzip -p "$RUNNER_TEMP/Reps-BETA.apk" assets/reps-web/shared/workout-sync.js | cmp public/shared/workout-sync.js -
+          unzip -p "$RUNNER_TEMP/Reps-BETA.apk" assets/reps-web/cliente/index.html | cmp public/cliente/index.html -
+          unzip -p "$RUNNER_TEMP/Reps-BETA.apk" assets/reps-web/entrenador/index.html | cmp public/entrenador/index.html -
       - uses: actions/upload-artifact@v4
         with:
           name: Reps-BETA

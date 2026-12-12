@@ -84,6 +84,27 @@
     }
   }
 
+  function mergeLogged(previous, incoming, previousExercises, incomingExercises) {
+    const next = incoming.map(row => row.slice());
+    let changed = false;
+    for (const [ei, row] of previous.entries()) {
+      if (!row.some(Boolean)) continue;
+      const priorExercise = previousExercises[ei], exercise = incomingExercises[ei];
+      if (!exercise || exercise.name !== priorExercise.name ||
+          (priorExercise.variantKey && exercise.variantKey && priorExercise.variantKey !== exercise.variantKey)) return null;
+      for (const [si, set] of row.entries()) {
+        if (!set) continue;
+        if (si >= next[ei].length) return null;
+        const other = next[ei][si];
+        if (!other || (set.loggedAt||0) > (other.loggedAt||0)) {
+          next[ei][si] = set;
+          changed = true;
+        }
+      }
+    }
+    return {next, changed};
+  }
+
   function watch(connection, owner) {
     const retry = () => { try { flush(connection(), owner()).catch(() => {}); } catch {} };
     addEventListener("online", retry);
@@ -92,5 +113,5 @@
   }
 
   const pending = (owner, clientId, startedAt) => entries(owner).some(item => item.clientId === clientId && item.startedAt === startedAt);
-  window.REPS_SYNC = {workoutId, enqueue, flush, watch, pending};
+  window.REPS_SYNC = {workoutId, enqueue, flush, watch, pending, mergeLogged};
 })();

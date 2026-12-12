@@ -1862,7 +1862,7 @@ function advFields(e){const open=e.progAt||e.progInc||e.progOff||e.maxW||e.tWork
     <div class="eyebrow">Progreso automático</div>
     <div class="grid4"><label class="f">Tope de reps<input class="inp" id="e-pat" inputmode="numeric" value="${esc(e.progAt||"")}" placeholder="${Math.max(12,repTop(e.reps)||12)}"></label>
       <label class="f">Sube de a (lb)<input class="inp" id="e-pinc" inputmode="decimal" value="${esc(e.progInc||"")}" placeholder="${progInc(e)}"></label></div>
-    <span class="muted" style="font-size:12px">Vacío = 12. Cada serie sube de rango (8-10 → 10-12) cuando llega al máximo en Fácil o Media. El peso sube cuando todas las series llegan al tope. Con “Fácil” también sube de serie a serie.</span>
+    <span class="muted" style="font-size:12px">Vacío = 12. La experiencia, la técnica y tu aprobación determinan cuándo se aplica el cambio de rango o de carga.</span>
     <label class="check"><input type="checkbox" id="e-poff" ${e.progOff?"checked":""}> Sin progreso automático en este ejercicio</label>
     <div class="eyebrow" style="margin-top:4px">Máquina con peso máximo</div>
     <label class="f">Máximo de la máquina en lb<input class="inp" id="e-max" inputmode="decimal" value="${esc(e.maxW||"")}" placeholder="Ej. 200 · vacío si no aplica"></label>
@@ -2307,7 +2307,13 @@ function planLine(c,e){if(e.progOff||num(e.tWork)>0||!parseRange(e.reps))return"
   if(pl.w===def.w&&pl.ranges.join()===def.ranges.join())return"";
   return `<div class="planln">Próxima vez: <b>${pl.w?fmtN(pl.w)+" lb":"—"}</b> · ${pl.ranges.map(esc).join(" · ")}<button class="mini-link" data-preset="${esc(exKey(e.name))}" data-cid="${esc(c.id)}">↺ Volver a tu rutina</button></div>`}
 async function dlSet(cid,mode){const c=S.clients[cid];if(!c)return;const mon=monISO(new Date());
-  if(mode==="on"){const w=[...new Set([...(c.deloadWeeks||[]),mon])];if(await save("clients/"+cid,{deloadWeeks:w},true)){c.deloadWeeks=w;toast("Semana de recuperación programada");render()}}
+  if(mode==="on"){return openSheet(`<h2>Programa una descarga</h2><div class="stack">${[["ligera","Ligera · 20–30% menos series"],["moderada","Moderada · 30–50% menos series"],["profunda","Profunda · 50–65% menos series"]].map(([key,label])=>`<button class="btn" data-level="${key}">${label}</button>`).join("")}</div>`,()=>{
+    document.querySelectorAll("[data-level]").forEach(b=>b.onclick=async()=>{b.disabled=true;
+      const w=[...new Set([...(c.deloadWeeks||[]),mon])],levels={...(c.deloadLevels||{}),[mon]:b.dataset.level};
+      if(await save("clients/"+cid,{deloadWeeks:w,deloadLevels:levels},true)){c.deloadWeeks=w;c.deloadLevels=levels;closeSheet();toast("Semana de recuperación programada");render()}
+      else b.disabled=false;
+    });
+  })}
   if(mode==="off"){const w=(c.deloadWeeks||[]).filter(x=>x!==mon);if(await save("clients/"+cid,{deloadWeeks:w},true)){c.deloadWeeks=w;toast("Descarga cancelada");render()}}
   if(mode==="skip"){const w=[...new Set([...(c.deloadSkip||[]),mon])];if(await save("clients/"+cid,{deloadSkip:w},true)){c.deloadSkip=w;toast("Descarga automática cancelada esta semana");render()}}}
 async function presetEx(cid,k){const c=S.clients[cid];if(!c)return;const pr={...(c.progReset||{}),[k]:Date.now()};if(await save("clients/"+cid,{progReset:pr},true)){c.progReset=pr;toast("Listo: la próxima vez arranca desde tu rutina");render()}}
@@ -2417,16 +2423,24 @@ function presenceHTML(p){if(!p.synced||isSelf(p))return"";const d=LIVE[p.clientI
 function paintPresence(){document.querySelectorAll("[data-pres]").forEach(el=>{const p=W[el.dataset.pres];if(p)el.outerHTML=presenceHTML(p)});
   document.querySelectorAll("[data-vtdot]").forEach(el=>{const p=W[el.dataset.vtdot];const d=p&&LIVE[p.clientId];el.className="vt-dot "+(p&&peerOn(d)&&d.startedAt===p.startedAt?"on":"off")})}
 setInterval(()=>beat(),HB_MS);setInterval(paintPresence,5000);
-document.addEventListener("visibilitychange",()=>beat(true));addEventListener("online",()=>beat(true));addEventListener("offline",paintPresence);
+document.addEventListener("visibilitychange",()=>beat(true));addEventListener("online",()=>{beat(true);pushLive()});setInterval(()=>{if(navigator.onLine)pushLive()},15000);addEventListener("offline",paintPresence);
 function pushLive(){if(!S.db)return;Object.values(W).forEach(p=>{if(savingWorkouts.has(p.clientId)||p.saveIds)return;if(!p.sessionSaved&&savedElsewhere(p))return;const data=toLive(p);const sg=liveSig(data);if(lastPushed[p.clientId]===sg)return;lastPushed[p.clientId]=sg;
-  p.rev=Math.max(p.rev||0,LIVE[p.clientId]?.rev||0)+1;p.synced=true;const vis=document.visibilityState==="visible";S.db.doc("live/"+p.clientId).set({...data,rev:p.rev,updatedBy:DEVICE,updatedAt:Date.now(),hbT:vis?Date.now():0,hbC:LIVE[p.clientId]?.hbC||0}).then(()=>{if(vis)hbOkAt=Date.now()}).catch(()=>{})})}
+  const d=LIVE[p.clientId],expected=d?.startedAt===p.startedAt?d.rev||0:0,vis=document.visibilityState==="visible";
+  if(p.rev>expected){delete lastPushed[p.clientId];return}
+  S.db.publishWorkoutLive(p.clientId,{...data,updatedBy:DEVICE,updatedAt:Date.now(),hbT:vis?Date.now():0},expected)
+    .then(ok=>{if(W[p.clientId]!==p)return;if(ok){p.rev=Math.max(p.rev||0,expected+1);p.synced=true;persistLocal();if(vis)hbOkAt=Date.now()}else delete lastPushed[p.clientId]})
+    .catch(()=>{if(W[p.clientId]===p)delete lastPushed[p.clientId]})})}
 function onLiveSnap(snap){
   const now={};let changed=false;snap.docs.forEach(d=>{const x=d.data();if(x?.startedAt&&REPS_SYNC.pending(coachSyncOwner(),x.clientId||d.id,x.startedAt))return;if(!x||!x.exercises||!x.startedAt){if(S.db&&!x?.exercises)S.db.doc("live/"+d.id).delete().catch(()=>{});return}
     if(Object.values(S.sessions).some(s=>s.clientId===(x.clientId||d.id)&&s.startedAt===x.startedAt))return;now[x.clientId||d.id]=x});
   Object.values(now).forEach(d=>{const cid=d.clientId;const p=W[cid];
-    if(p){if(savingWorkouts.has(cid)||p.saveIds)return;if((d.rev||0)>=(p.rev||0)&&d.updatedBy!==DEVICE&&liveSig(d)!==lastPushed[cid]){
+    if(p){if(savingWorkouts.has(cid)||p.saveIds||(p.startedAt!==d.startedAt&&doneSets(p)))return;if((d.rev||0)>=(p.rev||0)&&d.updatedBy!==DEVICE&&liveSig(d)!==lastPushed[cid]){
       if(bursting&&CUR===cid){setTimeout(()=>{if(LIVE[cid]===d&&W[cid]&&(d.rev||0)>=(W[cid].rev||0))onLiveSnap({docs:Object.values(LIVE).map(x=>({id:x.clientId,data:()=>x}))})},1200);return}
-      const before=doneSets(p);W[cid]=fromLive(d,p);lastPushed[cid]=liveSig(toLive(W[cid]));persistLocal();changed=true;
+      const before=doneSets(p),incoming=fromLive(d,p);
+      const merged=REPS_SYNC.mergeLogged(p.results,incoming.results,p.exercises,incoming.exercises);
+      if(!merged)return;
+      incoming.results=merged.next;W[cid]=incoming;lastPushed[cid]=merged.changed?"":liveSig(toLive(incoming));persistLocal();changed=true;
+      if(merged.changed)setTimeout(pushLive,0);
       if(OPEN&&CUR===cid)keepFocus(drawPlayer);else if(doneSets(W[cid])>before)toast(`${W[cid].clientName} registró una serie`)}}
     else if(!LIVE[cid]&&!liveFirst&&d.updatedBy!==DEVICE){toast(`Aviso: ${S.clients[cid]?.name||"Un cliente"} inició ${d.title||"su rutina"}. Toca Sincronizar.`);try{navigator.vibrate?.([300,120,300])}catch(e){}}});
   Object.keys(W).forEach(cid=>{if(!now[cid]&&!doneSets(W[cid])&&W[cid].synced&&!W[cid].saveIds&&!savingWorkouts.has(cid)&&(LIVE[cid]||liveFirst)){const n=W[cid].clientName;delete W[cid];delete lastPushed[cid];persistLocal();
@@ -2511,7 +2525,7 @@ armBack();
   addEventListener("touchend",e=>{if(!ok||x0==null)return;const t=e.changedTouches[0];const dx=t.clientX-x0,dy=Math.abs(t.clientY-y0);x0=null;
     if(dx>80&&dy<45&&Date.now()-t0<700)swipeBack()},{passive:true})})();
 
-function joinLive(cid){const d=LIVE[cid];if(!d)return;setTimeout(()=>beat(true),400);W[cid]=fromLive(d,W[cid]);lastPushed[cid]=liveSig(toLive(W[cid]));persistLocal();showPlayer(cid);try{syncActiveSessions()}catch(e){}}
+function joinLive(cid){const d=LIVE[cid];if(!d)return;if(W[cid]&&doneSets(W[cid]))return showPlayer(cid);setTimeout(()=>beat(true),400);W[cid]=fromLive(d,W[cid]);lastPushed[cid]=liveSig(toLive(W[cid]));persistLocal();showPlayer(cid);try{syncActiveSessions()}catch(e){}}
 function liveOffersHTML(){const offers=Object.values(LIVE).filter(d=>!W[d.clientId]&&!dismissedOffers[d.clientId+":"+d.startedAt]);
   return offers.map(d=>`<div class="banner liveoffer row"><span class="pulse"></span><span class="grow"><b>${esc(S.clients[d.clientId]?.name||"Cliente")}</b> inició <b>${esc(d.title||"su rutina")}</b>${d.startedBy==="cliente"?" desde su app":""}.</span>
     <button class="btn primary" data-join="${esc(d.clientId)}">Abrir</button><button class="icon-btn" data-nojoin="${esc(d.clientId)}:${esc(d.startedAt)}" aria-label="Ahora no">${ICON.close}</button></div>`).join("")}
@@ -2680,12 +2694,13 @@ function mergeSession(p,newEx){
   const nci=cur&&map[cur.ei];let k=nci!=null?p.plan.findIndex(s=>s.ei===nci&&s.si===cur.si):-1;
   if(k<0||!pendingK(p,k))k=frontierK(p);
   if(k<0){if(p.phase!=="energy")p.phase="done";p.k=Math.max(0,p.plan.length-1)}else{p.k=k;if(p.phase==="done")p.phase="set"}}
-function syncActiveSessions(){Object.values(W).forEach(p=>{const c=S.clients[p.clientId];if(!c||p.phase==="done"||p.dl)return;const src=p.srcDay||(p.srcDay=srcOf(c,p.day)??p.day);const d=routineOf(c)[src];if(!d)return;
+function syncActiveSessions(){Object.values(W).forEach(p=>{const c=S.clients[p.clientId];if(!c||p.phase==="done"||p.dl||doneSets(p))return;const src=p.srcDay||(p.srcDay=srcOf(c,p.day)??p.day);const d=routineOf(c)[src];if(!d)return;
   const sig=routineSig(d);
   /* v55: si te uniste a un entreno que empezó el cliente, la primera vez se compara con lo que trae la sesión (antes ese primer cambio se perdía) */
   if(p.srcSig===undefined){p.srcSig=sig;if(looseSig(d.exercises)===looseSig(p.exercises))return}else if(sig===p.srcSig)return;p.srcSig=sig;
   mergeSession(p,prepEx(structuredClone(d.exercises||[])));persist();if(OPEN&&CUR===p.clientId&&!bursting)keepFocus(drawPlayer);toast(`Rutina de ${p.clientName} actualizada en vivo`)})}
 function startWorkout(c){
+  if(W[c.id])return showPlayer(c.id);
   if(LIVE[c.id]&&!REPS_SYNC.pending(coachSyncOwner(),c.id,LIVE[c.id].startedAt)){toast("Ya hay un entrenamiento en curso: te sincronizo");return joinLive(c.id)}
   const d=routineOf(c)[dk(c)];const ex=prepEx(structuredClone(d?.exercises||[]));if(!ex.length)return;
   W[c.id]={clientId:c.id,clientName:c.name,day:S.day,dayName:DAYS.find(x=>x[0]===S.day)[2],title:d.title||"",

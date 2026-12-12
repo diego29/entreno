@@ -1204,7 +1204,7 @@ function warmPlan(ei,w){const e=P.ex[ei],r=warmReg(e),W=num(w);if(!r||W<25)retur
   if(!hurt)for(let i=0;i<ei;i++)if(!P.skip?.[i]&&warmReg(P.ex[i])===r)return null;
   const lo=e.load&&!NO_BAR(e.load)&&e.load!=="plates1"?num(P.bars?.[ei]??e.bar??45):0,st=progInc(e)||5;
   const a=Math.max(lo,roundStep(W*.5,e)),b=Math.max(lo,roundStep(W*.7,e));
-  const out=[[8,a],[3,b]].filter(([,x])=>x>0&&x<W);if(out.length===2&&out[0][1]===out[1][1])out.shift();
+  const out=(W<60&&!hurt?[[5,b]]:[[6,a],[3,b]]).filter(([,x])=>x>0&&x<W);if(out.length===2&&out[0][1]===out[1][1])out.shift();
   return out.length?out:null}
 /* v169 (tiempos de v174: 15 s por movimiento, 10 s por lado si es un pie o brazo a la vez): calentamiento de movilidad por día, sin peso y animado en 3D con la articulación que se calienta en verde.
    Parte alta 1:30 (cierra con frontales alternadas en casa o laterales en gym), parte baja 2:50 (cierra con sentadilla
@@ -1736,7 +1736,7 @@ function burstWith(btn,color,title,sub,fn,immediate=false,record=false){const re
 function logSet(feel,btn){if(bursting)return;const reps=$("#in-r").value.trim();if(!reps){toast("Anota tus reps");return}
   const s=stepNow(),e=P.ex[s.ei];const w=num($("#in-w").value);
   /* v83: si el ejercicio lleva peso, no deja registrar en 0 (eso arruinaba la progresión) */
-  const hist=sessionsFor(exKey(e.name));
+  const hist=LOGS.filter(l=>REPS_TRAINING.comparable(l,e)).map(l=>({maxW:Math.max(0,...l.sets.map(wLb))}));
   if(!e.load&&!Array.isArray(P.xp?.[s.ei])&&w<=0&&$("#in-w")){
     if(num(e.weight)>0||hist.some(x=>x.maxW>0)){flagIn($("#in-w"));toast("Anota el peso que usaste");return}
     if(btn&&!btn.dataset.nw){document.querySelectorAll("[data-nw]").forEach(x=>delete x.dataset.nw);btn.dataset.nw="1";flagIn($("#in-w"));toast("¿Sin peso? Anótalo, o toca otra vez si fue con tu propio cuerpo");setTimeout(()=>{if(btn.isConnected)delete btn.dataset.nw},4000);return}}
@@ -1809,7 +1809,8 @@ const cleanJ=o=>JSON.parse(JSON.stringify(o??null));
 const liveSig=d=>{const {rev,updatedBy,updatedAt,hbT,hbC,...x}=d||{};return JSON.stringify(x)};
 /* v70: latido de conexión para que el entrenador vea si estás en línea (hbC) */
 function beatC(){if(!P||!FB?.db||!CID||!linked()||!LIVE?.exercises)return;FB.db.doc("live/"+CID).update({hbC:document.visibilityState==="visible"?Date.now():0}).catch(()=>{})}
-setInterval(beatC,20000);document.addEventListener("visibilitychange",beatC);addEventListener("online",beatC);
+setInterval(beatC,20000);document.addEventListener("visibilitychange",beatC);addEventListener("online",()=>{beatC();pushLive()});
+setInterval(()=>{if(P&&!finishingC&&navigator.onLine)pushLive()},15000);
 const liveFresh=d=>!!d&&Date.now()-(d.updatedAt||0)<8*3600e3;
 function pOpen(){return !!P&&!$("#player").hidden}
 function linked(){return !!P&&!!LIVE&&LIVE.startedAt===P.startedAt}
@@ -1832,11 +1833,18 @@ function fromLiveC(d){
     energyStart:d.energyStart||"",energyReason:d.energyReason||"",dlLevel:d.dlLevel||"",energyEnd:d.energyEnd||"",cardio:{machine:"",min:"",km:"",...(d.cardio||{})},cardioPlan:d.cardioPlan||null,notes:d.notes||"",
     plates:d.plates||{},bars:d.bars||{},xp:d.xp||{},ack:d.ack||"",dl:!!d.dl,pl:d.pl||{},lastFeel:d.lastFeel||null,lastAt:d.lastAt||0,draft:d.draft||null,sskip:d.sskip||{},hurt:d.hurt||[],warm:d.warm||{},startedAt:d.startedAt||Date.now(),startedBy:d.startedBy||"",rev:d.rev||0,synced:true}}
 function pushLive(){if(!P||!FB?.db||!CID||finishingC||P.saveIds)return;const data=toLiveC(P);const sg=liveSig(data);if(sg===lastSig)return;lastSig=sg;
-  P.rev=Math.max(P.rev||0,LIVE?.rev||0)+1;P.synced=true;FB.db.doc("live/"+CID).set({...data,rev:P.rev,updatedBy:DEV,updatedAt:Date.now(),hbC:document.visibilityState==="visible"?Date.now():0,hbT:LIVE?.hbT||0}).catch(()=>{})}
+  const p=P, expected=LIVE?.startedAt===p.startedAt?LIVE.rev||0:0;
+  if(p.rev>expected){lastSig="";return}
+  FB.db.publishWorkoutLive(CID,{...data,updatedBy:DEV,updatedAt:Date.now(),hbC:document.visibilityState==="visible"?Date.now():0},expected)
+    .then(ok=>{if(P!==p)return;if(ok){p.rev=Math.max(p.rev||0,expected+1);p.synced=true;saveP()}else lastSig=""})
+    .catch(()=>{if(P===p)lastSig=""})}
 function adopt(d){
   if(finishingC||P?.saveIds)return;
   if(bursting){pendingLive=d;return}
-  const prev=P;const n=fromLiveC(d);n.srcSig=prev?.srcSig;n.lastOver=prev?.lastOver;n.cardioSt=prev?.cardioSt;n.paused=!!prev?.paused;
+  const prev=P;const n=fromLiveC(d);
+  let changed=false;
+  if(prev){const merged=REPS_SYNC.mergeLogged(prev.res,n.res,prev.ex,n.ex);if(!merged)return;n.res=merged.next;changed=merged.changed}
+  n.short=prev?.short;n.recoveryPrompt=prev?.recoveryPrompt;n.recoveryCheck=prev?.recoveryCheck;n.srcSig=prev?.srcSig;n.lastOver=prev?.lastOver;n.cardioSt=prev?.cardioSt;n.paused=!!prev?.paused;
   /* v176: lo que llega del otro teléfono no trae las aproximaciones: se conservan las ya hechas y la que va en curso (antes se reiniciaban en bucle) */
   if(prev&&prev.startedAt===n.startedAt){n.warm={...(prev.warm||{}),...(n.warm||{})};const c=n.plan[n.i];if(prev.wi&&c&&c.ei===prev.wi.ei&&!n.res[c.ei]?.some(Boolean))n.wi=prev.wi}
   const sameStep=prev&&prev.i===n.i;
@@ -1845,7 +1853,7 @@ function adopt(d){
   if(prev?.phase==="mob"&&n.phase==="energy"){n.phase="mob";n.mob=prev.mob}
   const restOver=sameStep&&prev.phase==="rest"&&n.phase==="set"&&d.restEnd&&Date.now()>=d.restEnd-3000;
   if(keepAlarm){n.phase="alarm";n.alarmAt=prev.alarmAt}
-  P=n;lastSig=liveSig(toLiveC(P));
+  P=n;lastSig=changed?"":liveSig(toLiveC(P));saveP();if(changed)setTimeout(pushLive,0);
   if(keepAlarm)return;
   if(restOver)return startAlarm();
   if(n.phase!=="alarm")clearInterval(alarmTimer);
@@ -1861,8 +1869,9 @@ function onLive(d){
   const had=LIVE;LIVE=d;const first=!liveSeen;liveSeen=true;
   if(!d){lastSig="";if(P&&P.synced&&had&&had.startedAt===P.startedAt&&!P.res.some(r=>r.some(Boolean))&&!finishingC&&!P.saveIds){closePlayer();toast(`El entreno se cerró o se guardó en el teléfono de ${ME.trainer}`);render()}else if(!pOpen())render();return}
   if(P){
-    if(d.startedAt!==P.startedAt&&d.updatedBy!==DEV){ // otra sesión: la de mayor avance manda
+    if(d.startedAt!==P.startedAt){
       if(!liveFresh(d)){lastSig="";return pushLive()}
+      if(P.res.some(r=>r.some(Boolean)))return;
     }
     if(d.updatedBy!==DEV&&(d.rev||0)>=(P.rev||0)&&liveSig(d)!==lastSig)adopt(d);
     else if(!pOpen())render();
@@ -1873,13 +1882,13 @@ function onLive(d){
     try{navigator.vibrate?.([300,120,300])}catch(e){}toast(`${ME.trainer} inició tu entreno. Toca Sincronizar.`)}
   render();
 }
-function joinLive(){if(!liveFresh(LIVE))return;unlockAudio();keepAwake();setTimeout(beatC,400);P=fromLiveC(LIVE);lastSig=liveSig(toLiveC(P));
+function joinLive(){if(!liveFresh(LIVE))return;unlockAudio();keepAwake();setTimeout(beatC,400);P=fromLiveC(LIVE);saveP();lastSig=liveSig(toLiveC(P));
   $("#player").hidden=false;document.body.style.overflow="hidden";drawUI()}
 function minimize(){clearInterval(tick);$("#player").hidden=true;document.body.style.overflow="";
   if(P.phase==="rest"){tick=setInterval(()=>{if(!P||P.phase!=="rest"||!$("#player").hidden)return clearInterval(tick);if(Date.now()>=P.restEnd)startAlarm()},500)}
   render()}
 function reopen(){if(!P)return;$("#player").hidden=false;document.body.style.overflow="hidden";keepAwake();drawUI()}
-function exitWorkout(){const wasLinked=linked()||P?.synced;closePlayer();if(wasLinked){FB.db.doc("live/"+CID).delete().catch(()=>{});lastSig=""}render()}
+function exitWorkout(){const startedAt=P?.startedAt,wasLinked=linked()||P?.synced;closePlayer();if(wasLinked){FB.db.clearWorkoutLive(CID,startedAt).catch(()=>{});lastSig=""}render()}
 function liveBannerHTML(){
   if(P&&P.paused&&$("#player").hidden)return S.tab==="hoy"&&!S.progEx?"":pausedHTML(false);
   if(P&&$("#player").hidden)return `<div class="livebar"><span class="pulse"></span><div class="grow"><b>Entreno en curso</b><br><span class="muted">${esc(P.title)}${P.phase==="rest"?" · descansando":""}</span></div><button class="lb-go" id="live-cont">Continuar</button></div>`;
@@ -1936,9 +1945,9 @@ function canSwipeBack(){return false}
 function swipeBack(){}
 /* ===== Rutina pausada (se guarda en el teléfono para reanudar después) ===== */
 const PKEY="mi-entreno-pausa";
-function saveP(){try{if(P&&CID)localStorage.setItem(PKEY,JSON.stringify({cid:CID,P:{...P,ex:P.ex.map(e=>({...e,img:""}))}}));else localStorage.removeItem(PKEY);return true}catch(e){return false}}
-function restoreP(){try{const x=JSON.parse(localStorage.getItem(PKEY)||"null");if(!x||x.cid!==CID||!x.P||P)return;
-  if(REPS_SYNC.pending(clientSyncOwner(),CID,x.P.startedAt)){localStorage.removeItem(PKEY);return}
+function saveP(){try{if(P&&CID)localStorage.setItem(PKEY+":"+CID,JSON.stringify({cid:CID,P:{...P,ex:P.ex.map(e=>({...e,img:""}))}}));else if(CID){localStorage.removeItem(PKEY+":"+CID);const old=JSON.parse(localStorage.getItem(PKEY)||"null");if(old?.cid===CID)localStorage.removeItem(PKEY)}return true}catch(e){return false}}
+function restoreP(){try{const x=JSON.parse(localStorage.getItem(PKEY+":"+CID)||localStorage.getItem(PKEY)||"null");if(!x||x.cid!==CID||!x.P||P)return;
+  if(REPS_SYNC.pending(clientSyncOwner(),CID,x.P.startedAt)){saveP();return}
   P=x.P;P.ex.forEach(e=>{e.img=e.noImg?"":resolveImg(e.imgRef)||libImg(e.name)});$("#player").hidden=true;
   /* v149: si cerraste la app con la rutina activa, al volver se abre sola donde ibas. Solo se queda en "pausada" si tú la pausaste. */
   if(!P.paused)REOPEN=true}catch(e){}}
@@ -2158,7 +2167,7 @@ function hurtZone(z){const s=stepNow(),ei=s.ei,e=P.ex[ei];
 function hurtSkip(){const ei=stepNow().ei;P.hurtZ=null;closeSheet();P.sskip=P.sskip||{};
   P.plan.forEach(x=>{if(x.ei===ei&&!P.res[ei][x.si])P.sskip[skey(x)]=true});
   toast(`${P.ex[ei].name}: saltado`);saveP();pushLive();advance({noRest:true})}
-function syncP(){if(!P||!WEEK[P.k]||P.phase==="done"||P.dl||P.short)return;const ex=structuredClone(WEEK[P.k].ex);const sig=exSig(ex);if(P.srcSig===undefined){P.srcSig=sig;return}if(sig===P.srcSig)return;
+function syncP(){if(!P||!WEEK[P.k]||P.phase==="done"||P.dl||P.short||P.res.some(r=>r.some(Boolean)))return;const ex=structuredClone(WEEK[P.k].ex);const sig=exSig(ex);if(P.srcSig===undefined){P.srcSig=sig;return}if(sig===P.srcSig)return;
   P.srcSig=sig;ex.forEach((x,i)=>{const sw=P.swaps?.[exKey(x.name)];if(sw)ex[i]={...structuredClone(sw),img:resolveImg(sw.imgRef),sets:x.sets,ss:x.ss,rest:x.rest}});mergeP(ex);saveP();pushLive();if(pOpen()&&!bursting)drawUI();toast("Tu entrenador actualizó la rutina")}
 /* Precarga en segundo plano: motor 3D, personaje del cliente y pósters de su semana, para que la primera animación aparezca casi al instante.
    Solo una vez por sesión, cuando el cel está libre, y no si el usuario activó "ahorro de datos". */

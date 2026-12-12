@@ -95,7 +95,20 @@ async function start() {
     const snap = await tx.get(ref);
     if (snap.exists() && snap.data().startedAt === startedAt) tx.delete(ref);
   });
+  const publishWorkoutLive = (clientId, data, expectedRevision) => F.runTransaction(fs, async tx => {
+    const ref = F.doc(fs, "live/" + clientId);
+    const snap = await tx.get(ref);
+    const current = snap.data();
+    if (current?.startedAt && current.startedAt !== data.startedAt &&
+        Date.now() - (current.updatedAt || 0) < 8 * 3600e3) return false;
+    const revision = current?.startedAt === data.startedAt ? current.rev || 0 : 0;
+    if (revision !== expectedRevision) return false;
+    tx.set(ref, clean({...data, rev:revision+1,
+      hbC:data.hbC??current?.hbC??0, hbT:data.hbT??current?.hbT??0}));
+    return true;
+  });
   const db = {
+    publishWorkoutLive,
     commitWorkout,
     clearWorkoutLive,
     collection: path => ({ onSnapshot: (cb, err) => listen(F.collection(fs, path), cb, err) }),

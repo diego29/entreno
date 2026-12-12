@@ -90,3 +90,16 @@ test("outbox survives reload and retains conflicts", async () => {
   await reload().flush({commitWorkout:async()=>"confirmed",clearWorkoutLive:async()=>{}},secondOwner);
   assert.equal(reload().pending(secondOwner,client,startedAt),false);
 });
+
+test("concurrent live snapshots preserve independently recorded sets", () => {
+  const ctx={window:{}};
+  vm.runInNewContext(source("public/shared/workout-sync.js"),ctx);
+  const merge=ctx.window.REPS_SYNC.mergeLogged;
+  const exercises=[{name:"Remo",variantKey:"a"}];
+  const a={loggedAt:30,reps:"8"}, b={loggedAt:20,reps:"10"};
+  const merged=merge([[a,null]],[[null,b]],exercises,exercises);
+  assert.equal(merged.changed,true);
+  assert.equal(merged.next[0][0],a);
+  assert.equal(merged.next[0][1],b);
+  assert.equal(merge([[a]],[[b]],exercises,[{name:"Remo",variantKey:"b"}]),null);
+});
