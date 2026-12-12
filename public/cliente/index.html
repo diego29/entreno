@@ -469,6 +469,11 @@ textarea.inp{min-height:76px;resize:vertical}
 .burst-l svg{width:76px;height:76px;stroke-dasharray:30;stroke-dashoffset:30;transition:stroke-dashoffset .35s ease .42s}
 .burst-l b{font-family:var(--display);font-weight:800;font-size:54px;text-transform:uppercase;line-height:1}
 .burst-l span{font-size:15px;font-weight:600}
+.burst-record .burst-l{color:#211904;gap:9px}
+.burst-record .burst-l svg{width:clamp(84px,28vw,112px);height:auto;flex:none;stroke-dasharray:none;stroke-dashoffset:0}
+.burst-record .burst-l b{font-size:clamp(36px,13.6vw,54px)}
+.burst-record .burst-l span{line-height:1.45}
+.burst-record .burst-l strong{font-weight:800}
 .burst.in .burst-c{transform:scale(1)}.burst.in .burst-l{opacity:1;transform:none}.burst.in .burst-l svg{stroke-dashoffset:0}
 .burst.out{opacity:0;transition:opacity .4s}
 .burst.calm .burst-c{transform:scale(1);transition:none}.burst.calm .burst-l,.burst.calm .burst-l svg{transition:opacity .15s;transform:none;stroke-dashoffset:0}
@@ -1732,9 +1737,10 @@ function ivAction(v){const s=stepNow(),e=P.ex[s.ei],{tw}=ivTimes(e);const iv=P.i
   if(v==="skiprest"&&iv.ph==="rest"){P.iv={k:P.i,ph:"work",end:Date.now()+tw*1000};return draw()}
   if(v==="manual"){P.iv={k:P.i,ph:"manual"};return draw()}
   if(v==="redo"){P.res[s.ei][s.si]=null;P.iv={k:P.i,ph:"ready"};return draw()}}
-function burstWith(btn,color,title,sub,fn,immediate=false){const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;const r=btn.getBoundingClientRect();const cx=r.left+r.width/2,cy=r.top+r.height/2;
-  const R=Math.ceil(Math.hypot(Math.max(cx,innerWidth-cx),Math.max(cy,innerHeight-cy)))+4;const ov=document.createElement("div");ov.className="burst"+(reduce?" calm":"");
-  ov.innerHTML=`<span class="burst-c" style="left:${cx-R}px;top:${cy-R}px;width:${2*R}px;height:${2*R}px;background:${color}"></span><div class="burst-l">${ICON.check.replace('stroke-width="3.2"','stroke-width="3"')}<b>${title}</b><span>${sub}</span></div>`;
+const RECORD_TROPHY=`<svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128"><defs><linearGradient id="repsCup" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#FFE789"/><stop offset=".44" stop-color="#FFBF2D"/><stop offset="1" stop-color="#C77710"/></linearGradient><linearGradient id="repsRim" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#FFF1AB"/><stop offset="1" stop-color="#E9A21E"/></linearGradient><linearGradient id="repsBase" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#394354"/><stop offset="1" stop-color="#151A25"/></linearGradient></defs><ellipse cx="64" cy="116" rx="39" ry="4" fill="#6E4108" opacity=".16"/><path d="M36 25H16v7c0 17 11 28 29 28m47-35h20v7c0 17-11 28-29 28" fill="none" stroke="#8E500B" stroke-width="8" stroke-linejoin="round"/><path d="M35 24H16v7c0 16 10 26 27 28m50-35h19v7c0 16-10 26-27 28" fill="none" stroke="#E8A520" stroke-width="5" stroke-linejoin="round"/><path d="M54 69h20v9c0 7 4 12 11 16v5H43v-5c7-4 11-9 11-16Z" fill="url(#repsCup)" stroke="#9D590C" stroke-width="1.8" stroke-linejoin="round"/><path d="M58 76h7v9l-9 9h-7c6-6 9-11 9-18Z" fill="#FFE286"/><path d="M31 19h66l-3 21C91 61 79 75 64 75S37 61 34 40Z" fill="url(#repsCup)" stroke="#9D590C" stroke-width="1.8" stroke-linejoin="round"/><path d="M86 22h10l-3 18C90 60 79 73 65 74c11-8 17-24 21-52Z" fill="#B56A0E" opacity=".72"/><path d="M38 25h10c0 23 6 38 16 46-13-4-22-18-26-46Z" fill="#FFF1AA" opacity=".75"/><path d="m64 33 3.7 7.5 8.3 1.2-6 5.9 1.4 8.3-7.4-4-7.4 4 1.4-8.3-6-5.9 8.3-1.2Z" fill="#F3A51C" stroke="#AB6610" stroke-width="1.25" stroke-linejoin="round"/><path d="m64 33 3.7 7.5 8.3 1.2-12 1.7-7.4 12.5 1.4-8.3-6-5.9 8.3-1.2Z" fill="#FFDB6A"/><rect x="27" y="14" width="74" height="9" rx="4.5" fill="url(#repsRim)" stroke="#A8600B" stroke-width="1.4"/><path d="M34 17.3h53" stroke="#FFF2AA" stroke-width="1.5" stroke-linecap="round"/><path d="M39 97a3 3 0 0 1 3-3h44a3 3 0 0 1 3 3v14H39Z" fill="url(#repsBase)" stroke="#121722" stroke-width="1.2"/><rect x="48" y="98" width="32" height="9" rx="2" fill="url(#repsRim)"/><path d="M54 102.5h20" stroke="#875016" stroke-width="1.2" stroke-linecap="round"/><rect x="33" y="110" width="62" height="6" rx="2" fill="#151A24"/><path d="M108 8v8m-4-4h8M20 65v6m-3-3h6" stroke="#A75E12" stroke-width="1.45" stroke-linecap="round"/></svg>`;
+function burstWith(btn,color,title,sub,fn,immediate=false,record=false){const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;const r=btn.getBoundingClientRect();const cx=r.left+r.width/2,cy=r.top+r.height/2;
+  const R=Math.ceil(Math.hypot(Math.max(cx,innerWidth-cx),Math.max(cy,innerHeight-cy)))+4;const ov=document.createElement("div");ov.className="burst"+(reduce?" calm":"")+(record?" burst-record":"");
+  ov.innerHTML=`<span class="burst-c" style="left:${cx-R}px;top:${cy-R}px;width:${2*R}px;height:${2*R}px;background:${color}"></span><div class="burst-l">${record?RECORD_TROPHY:ICON.check.replace('stroke-width="3.2"','stroke-width="3"')}<b>${title}</b><span>${sub}</span></div>`;
   document.body.appendChild(ov);bursting=true;requestAnimationFrame(()=>requestAnimationFrame(()=>ov.classList.add("in")));
   const end=()=>{ov.classList.add("out");setTimeout(()=>{ov.remove();bursting=false;flushPending()},reduce?150:420)};
   if(immediate){try{fn()}finally{setTimeout(end,reduce?350:900)}}else setTimeout(()=>{try{fn()}finally{end()}},reduce?350:900)}
@@ -1748,13 +1754,14 @@ function logSet(feel,btn){if(bursting)return;const reps=$("#in-r").value.trim();
   const wasDone=!!P.res[s.ei][s.si]||!!P.sskip?.[skey(s)]||P.plan.some((x,i)=>i>P.i&&stepDone(x));
   const prevBest=Math.max(0,...hist.map(x=>x.maxW));const sessBest=Math.max(0,...P.res[s.ei].filter((r,i)=>r&&i!==s.si).map(r=>num(r.w)));
   const isPR=!wasDone&&w>0&&prevBest>0&&w>prevBest&&w>sessBest;
-  burstWith(btn,isPR?"#C8961E":FEEL[feel].c,isPR?"¡Nuevo récord!":FEEL[feel].t,isPR?`${esc(e.name)} · ${e.band?esc(ligaTxt(e,w)):fmtN(w)+" "+uOf(e)} (antes ${e.band?esc(ligaN(e,prevBest)):fmtN(prevBest)})`:`Serie ${s.si+1} de ${esc(e.name)}`,()=>{if(P.sskip)delete P.sskip[skey(s)];P.lastAt=Date.now();P.res[s.ei][s.si]={reps,w,feel,tgt:P.res[s.ei][s.si]?.tgt||tgtOf(s.ei,s.si),...(e.load?{plates:[...(P.plates[s.ei]||[])],bar:P.bars[s.ei]}:{}),...(Array.isArray(P.xp?.[s.ei])?{xp:[...P.xp[s.ei]],base:num(e.maxW)}:{})};P.lastFeel=feel;
+  const feedback=isPR?`Alcanzaste <strong>${e.band?esc(ligaTxt(e,w)):fmtN(w)+" "+esc(uOf(e))}</strong> en ${esc(e.name)}.`:`Serie ${s.si+1} de ${esc(e.name)}`;
+  burstWith(btn,isPR?"#FFD43B":FEEL[feel].c,isPR?"NUEVO RÉCORD":FEEL[feel].t,feedback,()=>{if(P.sskip)delete P.sskip[skey(s)];P.lastAt=Date.now();P.res[s.ei][s.si]={reps,w,feel,tgt:P.res[s.ei][s.si]?.tgt||tgtOf(s.ei,s.si),...(e.load?{plates:[...(P.plates[s.ei]||[])],bar:P.bars[s.ei]}:{}),...(Array.isArray(P.xp?.[s.ei])?{xp:[...P.xp[s.ei]],base:num(e.maxW)}:{})};P.lastFeel=feel;
     const nsi=P.res[s.ei].findIndex((x,i)=>i>s.si&&!x);
     if(!wasDone&&nsi>0&&autoOn(e)){const cp=curPlan(s.ei,nsi),to=cp.w,from=wLb(P.res[s.ei][s.si]);
       if(to>0&&Math.abs(to-from)>.01){if(e.load)P.plates[s.ei]=greedyPlates(to,P.bars[s.ei]||0,multOf(e));
         if(!e.load&&num(e.maxW)>0)P.xp[s.ei]=to>num(e.maxW)?greedyPlates(to,num(e.maxW),1):null;
         setTimeout(()=>toast(to>from?`¡Fácil con ${reps}! Siguiente serie: ${fmtN(to)} lb`:`${reps} reps: siguiente serie baja a ${fmtN(to)} lb`),950)}}
-    advance({edit:wasDone})},true)}
+    advance({edit:wasDone})},true,isPR)}
 function advance(o={}){const cur=stepNow();const e=P.ex[cur.ei];P.draft=null;const k=o.edit?frontierK():nextPending(P.i+1);
   if(k<0){setsOver(!o.edit);return draw()}
   const nx=P.plan[k];P.i=k;if(o.edit||o.noRest){P.phase=o.edit&&P.restEnd>Date.now()+1500?"rest":"set";return draw()}const same=nx.g===cur.g&&nx.si===cur.si;const rest=same?0:(e.rest||Math.max(...groupsOf(P.ex).find(g=>g.includes(cur.ei)).map(i=>P.ex[i].rest||0)));
