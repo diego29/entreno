@@ -1732,11 +1732,12 @@ function ivAction(v){const s=stepNow(),e=P.ex[s.ei],{tw}=ivTimes(e);const iv=P.i
   if(v==="skiprest"&&iv.ph==="rest"){P.iv={k:P.i,ph:"work",end:Date.now()+tw*1000};return draw()}
   if(v==="manual"){P.iv={k:P.i,ph:"manual"};return draw()}
   if(v==="redo"){P.res[s.ei][s.si]=null;P.iv={k:P.i,ph:"ready"};return draw()}}
-function burstWith(btn,color,title,sub,fn){const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;const r=btn.getBoundingClientRect();const cx=r.left+r.width/2,cy=r.top+r.height/2;
+function burstWith(btn,color,title,sub,fn,immediate=false){const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;const r=btn.getBoundingClientRect();const cx=r.left+r.width/2,cy=r.top+r.height/2;
   const R=Math.ceil(Math.hypot(Math.max(cx,innerWidth-cx),Math.max(cy,innerHeight-cy)))+4;const ov=document.createElement("div");ov.className="burst"+(reduce?" calm":"");
   ov.innerHTML=`<span class="burst-c" style="left:${cx-R}px;top:${cy-R}px;width:${2*R}px;height:${2*R}px;background:${color}"></span><div class="burst-l">${ICON.check.replace('stroke-width="3.2"','stroke-width="3"')}<b>${title}</b><span>${sub}</span></div>`;
   document.body.appendChild(ov);bursting=true;requestAnimationFrame(()=>requestAnimationFrame(()=>ov.classList.add("in")));
-  setTimeout(()=>{fn();ov.classList.add("out");setTimeout(()=>{ov.remove();bursting=false;flushPending()},reduce?150:420)},reduce?350:900)}
+  const end=()=>{ov.classList.add("out");setTimeout(()=>{ov.remove();bursting=false;flushPending()},reduce?150:420)};
+  if(immediate){try{fn()}finally{setTimeout(end,reduce?350:900)}}else setTimeout(()=>{try{fn()}finally{end()}},reduce?350:900)}
 function logSet(feel,btn){if(bursting)return;const reps=$("#in-r").value.trim();if(!reps){toast("Anota tus reps");return}
   const s=stepNow(),e=P.ex[s.ei];const w=num($("#in-w").value);
   /* v83: si el ejercicio lleva peso, no deja registrar en 0 (eso arruinaba la progresión) */
@@ -1753,7 +1754,7 @@ function logSet(feel,btn){if(bursting)return;const reps=$("#in-r").value.trim();
       if(to>0&&Math.abs(to-from)>.01){if(e.load)P.plates[s.ei]=greedyPlates(to,P.bars[s.ei]||0,multOf(e));
         if(!e.load&&num(e.maxW)>0)P.xp[s.ei]=to>num(e.maxW)?greedyPlates(to,num(e.maxW),1):null;
         setTimeout(()=>toast(to>from?`¡Fácil con ${reps}! Siguiente serie: ${fmtN(to)} lb`:`${reps} reps: siguiente serie baja a ${fmtN(to)} lb`),950)}}
-    advance({edit:wasDone})})}
+    advance({edit:wasDone})},true)}
 function advance(o={}){const cur=stepNow();const e=P.ex[cur.ei];P.draft=null;const k=o.edit?frontierK():nextPending(P.i+1);
   if(k<0){setsOver(!o.edit);return draw()}
   const nx=P.plan[k];P.i=k;if(o.edit||o.noRest){P.phase=o.edit&&P.restEnd>Date.now()+1500?"rest":"set";return draw()}const same=nx.g===cur.g&&nx.si===cur.si;const rest=same?0:(e.rest||Math.max(...groupsOf(P.ex).find(g=>g.includes(cur.ei)).map(i=>P.ex[i].rest||0)));
