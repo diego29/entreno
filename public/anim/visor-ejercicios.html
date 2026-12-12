@@ -57,6 +57,7 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outlin
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/curves/NURBSUtils.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/curves/NURBSCurve.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js"></script>
+<script src="avatares-reps.js?v=1"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/environments/RoomEnvironment.js"></script>
 <script>
@@ -4742,8 +4743,41 @@ document.getElementById('speed').onchange=e=>{speed=parseFloat(e.target.value)||
 let visible=true,shown=false;new IntersectionObserver(es=>{visible=es[0].isIntersecting}).observe(stage);   // no dibuja si no se ve (ahorra batería)
 function loop(ts){requestAnimationFrame(loop);if(last===null)last=ts;if(document.hidden||!visible){last=ts;return}if(MOBILE&&ts-last<30)return;const dt=ts-last;last=ts;   /* v91: en cel ~30 cuadros por segundo (la mitad de trabajo, se ve igual de fluido) */
   if(run)t=(t+dt*speed)%T;if(C){try{pose(progress(t))}catch(e){console.error(e)}try{rigFx()}catch(e){}if(C.bones.Hips){const h=C.bones.Hips.getWorldPosition(V());blob.position.x=h.x;blob.position.z=h.z}}if(CSD&&C){if(!CSAt)CSAt=ts+250;else if(ts>CSAt){CSD=0;CSAt=0;contactBake()}}placeCam();renderer.render(scene,cam);if(C&&!shown){shown=true;requestAnimationFrame(()=>document.documentElement.classList.add('ready'))}}
-applyMuscEJ();(window.__fbx||Promise.reject()).catch(()=>fetch('modelos/'+MOD+'.fbx').then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer()})).then(buf=>{
-  const m=buildModel(new THREE.FBXLoader().parse(buf,''),HGT[MOD],[...new Set([exId,...(Q.get('vars')||'').split(',')].filter(k=>EX[k]).flatMap(k=>Object.keys(EX[k].musc||{pec:1})))]);   /* v128: músculos de todas las variantes, para cambiar sin recargar */C=m;G.add(m.root);try{loadNormalMap()}catch(e){}
+applyMuscEJ();
+const avatar = window.RepsAvatars?.load(MOD, Q.get('avatar')==='clasico').catch(error=>{
+  console.warn('Se usará el avatar clásico:',error);
+  return null;
+});
+const classic = (window.__fbx||Promise.reject()).catch(()=>fetch('modelos/'+MOD+'.fbx').then(r=>{
+  if(!r.ok)throw new Error(r.status);
+  return r.arrayBuffer();
+}));
+Promise.all([classic,avatar]).then(([buffer,replacement])=>{
+  const muscles=[...new Set([exId,...(Q.get('vars')||'').split(',')]
+    .filter(k=>EX[k]).flatMap(k=>Object.keys(EX[k].musc||{pec:1})))];
+  const parse=()=>new THREE.FBXLoader().parse(buffer,'');
+  let root=parse();
+  if(replacement){
+    try{window.RepsAvatars.apply(root,replacement.decoded);C=buildModel(root,HGT[MOD],muscles)}
+    catch(error){
+      console.warn('Se usará el avatar clásico:',error);
+      G.remove(root);
+      replacement.texture.dispose();
+      replacement=null;
+      root=parse();
+    }
+  }
+  if(!replacement)C=buildModel(root,HGT[MOD],muscles);
+  G.add(C.root);
+  document.documentElement.dataset.avatar=replacement?'reps':'clasico';
+  if(replacement){
+    replacement.texture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+    C.bodyMats.forEach(material=>{
+      material.normalMap=replacement.texture;
+      material.normalScale.set(BODY_NRM,BODY_NRM);
+      material.needsUpdate=true;
+    });
+  }else{try{loadNormalMap()}catch(e){}}
   try{const env=envQ();if(env)C.bodyMats.forEach(mt=>{mt.envMap=env;mt.envMapIntensity=BODY_ENV;mt.needsUpdate=true})}catch(e){}   /* v126: reflejo de ambiente casi nulo (con .22 el cuerpo parecía resina); v157: .14 para el satinado */
   placeBody();placeEquipStatic();setMuscles(ex.musc||{pec:1});setCam();statusEl.hidden=true;
 }).catch(e=>{console.error(e);fail('No se pudo cargar el personaje. Revisa tu conexión.')});
