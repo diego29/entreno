@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hombros · Comparativa Reps</title>
+<style>
+:root{color-scheme:dark;--bg:#121418;--panel:#191c22;--line:#303640;--ink:#f2f3f5;--muted:#adb6c3;--accent:#ffac96;--radius:15px}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+main{max-width:1320px;margin:0 auto;padding:clamp(14px,3.5vw,42px)}
+header{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+h1{margin:0;font-size:clamp(27px,4vw,48px);line-height:1;letter-spacing:-.045em}header p{margin:8px 0 0;color:var(--muted)}
+.switches,.controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+button,select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:9px;min-height:40px;padding:7px 12px}
+button{cursor:pointer}button:hover,select:hover{border-color:var(--muted)}button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:650}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(6px,1.5vw,18px);position:relative}
+.card{min-width:0;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:#15181e}
+.card:last-child{border-color:#62473f}
+.card h2{font-size:clamp(13px,2vw,17px);font-weight:700;margin:0;background:var(--panel);padding:8px clamp(8px,2vw,16px);border-bottom:1px solid var(--line)}
+.card:last-child h2{color:var(--accent)}
+.viewport{position:relative;height:clamp(270px,min(52vw,56vh),530px);touch-action:none;cursor:grab}
+.viewport:active{cursor:grabbing}
+iframe{border:0;width:100%;height:100%;display:block;pointer-events:none}
+#status{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:1;background:#15181eee;border:1px solid var(--line);padding:10px 14px;border-radius:10px;width:max-content;max-width:90%;text-align:center;margin:0}
+.controls{margin-top:14px}
+#play{min-width:110px;font-weight:650}label{display:flex;align-items:center;gap:7px}
+.timeline{width:100%;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-top:10px}
+input[type=range]{width:100%;margin:0;accent-color:var(--accent);min-height:30px;cursor:pointer}output{color:var(--muted);font-variant-numeric:tabular-nums;min-width:3.5em;text-align:right}
+.tip{color:var(--muted);margin:4px 0 0;font-size:13px}
+@media(max-width:520px){main{padding-inline:10px}header{margin-bottom:12px}.viewport{height:clamp(255px,72vw,375px)}button,select{padding-inline:8px}.controls{gap:6px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><h1>Hombros · Reps</h1><p>Compara ambos modelos en la misma fase del movimiento.</p></div>
+  <div class="switches" aria-label="Ejercicio">
+    <button type="button" data-exercise="press-pecho-barra" aria-pressed="true">Press de banca</button>
+    <button type="button" data-exercise="elevacion-lateral-mancuernas" aria-pressed="false">Elevaciones laterales</button>
+  </div>
+</header>
+<section class="compare" aria-label="Comparativa en movimiento">
+  <section class="card"><h2>Antes</h2><div class="viewport"><iframe id="before" title="Maniquí anterior"></iframe></div></section>
+  <section class="card"><h2>Después</h2><div class="viewport"><iframe id="after" title="Maniquí nuevo"></iframe></div></section>
+  <p id="status" role="status">Cargando los modelos 3D…</p>
+</section>
+<div class="controls" aria-label="Reproducción y cámara">
+  <button id="play" type="button" disabled>Reproducir</button>
+  <label for="speed">Velocidad <select id="speed"><option value=".25">0.25×</option><option value=".5" selected>0.5×</option><option value="1">1×</option></select></label>
+  <label for="camera">Ángulo <select id="camera" aria-label="Ángulo de cámara"></select></label>
+  <button id="detail" type="button" aria-pressed="true">Detalle de hombros</button>
+</div>
+<div class="timeline">
+  <input id="time" type="range" min="0" max="1000" value="700" aria-label="Posición en el ciclo">
+  <output id="cycle" for="time">70 %</output>
+</div>
+<p class="tip">Arrastra cualquiera de las vistas para girar ambas.</p>
+</main>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const versions = ['before','after'];
+const players = new Map();
+const startPhase = .7;
+const cameraModes = {
+  'press-pecho-barra': [['Tres cuartos',0,0],['Lateral',-.55,-.2],['Desde la cabecera',-2.08,.02],['Desde arriba',0,.76]],
+  'elevacion-lateral-mancuernas': [['Tres cuartos',0,0],['Frente',.47,-.08],['Perfil',-1.10,0],['Espalda',-2.67,0]]
+};
+const state = {exercise:'press-pecho-barra',time:startPhase,detail:true,yaw:0,pitch:0,center:[0,0,0]};
+const status = byId('status'), play = byId('play'), time = byId('time'), camera = byId('camera');
+let playing = false, dirty = true, lastRender = 0, lastTick = null, failed = false;
+
+function chooseCenter() {
+  const centers = versions.map(v => players.get(v).centers[state.exercise]);
+  state.center = centers[0].map((value,i) => (value+centers[1][i])/2);
+}
+function updateCameraOptions() {
+  camera.replaceChildren(...cameraModes[state.exercise].map(([label],i)=>new Option(label,i)));
+  camera.value = '0';
+  state.yaw = 0;
+  state.pitch = 0;
+}
+function setPlaying(value) {
+  playing = value;
+  play.textContent = value ? 'Pausar' : 'Reproducir';
+  lastTick = null;
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (failed || players.size !== 2) return;
+  if (playing && now-lastRender < 33 && !dirty) return;
+  if (playing) {
+    if (lastTick !== null) {
+      const elapsed = Math.min(100,now-lastTick);
+      state.time = (state.time + elapsed * Number(byId('speed').value) / players.get('after').duration) % 1;
+    }
+    lastTick = now;
+  } else if (!dirty) return;
+  lastRender = now;
+  dirty = false;
+  try {
+    for (const version of versions) players.get(version).draw(state);
+    time.value = Math.round(state.time*1000);
+    byId('cycle').textContent = Math.round(state.time*100) + ' %';
+  } catch(error) { window.RepsComparison.error(null,error.message); }
+}
+window.RepsComparison = {
+  asset(version,name) {
+    if (name === 'mujer.fbx') return assetURL('./modelos/mujer.fbx');
+    if (name === 'mujer-reps.mesh.gz' || name === 'mujer-reps-n.webp')
+      return assetURL('./modelos/' + version + '-' + name);
+    if (['banco.glb','barras.glb','mancuernas.glb'].includes(name))
+      return assetURL('../modelos/' + name);
+    return null;
+  },
+  ready(version,player) {
+    if (failed) return;
+    players.set(version,player);
+    if (players.size === 2) {
+      chooseCenter();
+      status.hidden = true;
+      play.disabled = false;
+      dirty = true;
+      setPlaying(!matchMedia('(prefers-reduced-motion: reduce)').matches);
+    }
+  },
+  error(version,message) {
+    console.error(version,message);
+    failed = true;
+    setPlaying(false);
+    play.disabled = true;
+    status.hidden = false;
+    status.textContent = 'No se pudo iniciar el visor 3D. Abre el archivo en un navegador con WebGL.';
+  }
+};
+play.addEventListener('click',()=>setPlaying(!playing));
+time.addEventListener('input',()=>{
+  setPlaying(false);
+  state.time = Number(time.value)/1000;
+  dirty = true;
+});
+byId('detail').addEventListener('click',event=>{
+  state.detail = !state.detail;
+  event.currentTarget.setAttribute('aria-pressed',state.detail);
+  dirty = true;
+});
+camera.addEventListener('change',()=>{
+  [,state.yaw,state.pitch] = cameraModes[state.exercise][Number(camera.value)];
+  dirty = true;
+});
+document.querySelectorAll('[data-exercise]').forEach(button=>button.addEventListener('click',()=>{
+  state.exercise = button.dataset.exercise;
+  document.querySelectorAll('[data-exercise]').forEach(other=>other.setAttribute('aria-pressed',other===button));
+  updateCameraOptions();
+  state.time = startPhase;
+  lastTick = null;
+  if (players.size === 2) chooseCenter();
+  dirty = true;
+}));
+document.querySelectorAll('.viewport').forEach(viewport=>{
+  let previous;
+  viewport.addEventListener('pointerdown',event=>{
+    if (!event.isPrimary || event.button!==0) return;
+    viewport.setPointerCapture(event.pointerId);
+    previous = [event.clientX,event.clientY];
+  });
+  viewport.addEventListener('pointermove',event=>{
+    if (!previous || !event.isPrimary) return;
+    state.yaw -= (event.clientX-previous[0])*.012;
+    state.pitch = Math.max(-.75,Math.min(1.2,state.pitch + (event.clientY-previous[1])*.008));
+    previous = [event.clientX,event.clientY];
+    dirty = true;
+  });
+  viewport.addEventListener('lostpointercapture',()=>{previous=null;});
+});
+window.addEventListener('resize',()=>{dirty=true;});
+function script(source) {
+  return '<script>'+source.replace(/<\/script/gi,'<\\/script')+'<\/script>';
+}
+function assetURL(path) {
+  const directory = new URL('./', document.baseURI);
+  return new URL(path, directory).href;
+}
+function substitute(source, original, replacement) {
+  if (!source.includes(original)) throw new Error('Plantilla 3D incompatible');
+  return source.replace(original, () => replacement);
+}
+const boot = "(() => {\n  const version = document.documentElement.dataset.version;\n  const host = parent.RepsComparison;\n  window.comparisonHost = {\n    query: 'ej=press-pecho-barra&modelo=mujer&compact=1',\n    onReady: viewer => host.ready(version, viewer),\n    onError: message => host.error(version, message)\n  };\n  window.addEventListener('error', event => window.comparisonHost.onError(event.message));\n  window.comparisonLoads = [];\n  const originalFetch = window.fetch.bind(window);\n  const resolve = value => {\n    const url = new URL(String(value), parent.document.baseURI);\n    return host.asset(version, url.pathname.split('/').at(-1));\n  };\n  window.fetch = (url, options) => originalFetch(resolve(url) || url, options);\n  window.comparisonInstallLoaders = () => {\n    THREE.DefaultLoadingManager.setURLModifier(url => resolve(url) || url);\n    const loadGLTF = THREE.GLTFLoader.prototype.load;\n    THREE.GLTFLoader.prototype.load = function(url, success, progress, fail) {\n      if (!resolve(url)) return;\n      window.comparisonLoads.push(new Promise(settle => {\n        loadGLTF.call(this, url, model => {\n          try { success(model); } finally { settle(); }\n        }, progress, error => {\n          if (fail) fail(error);\n          settle();\n        });\n      }));\n    };\n  };\n})();\n";
+const controls = "  const diagnose = window.comparisonHost;\n  const configuration = {\n    'press-pecho-barra': {yaw: -1.06, pitch: .50, zoom: 2.05},\n    'elevacion-lateral-mancuernas': {yaw: -.47, pitch: .14, zoom: 1.97}\n  };\n  const centers = {};\n  let selectedExercise = null;\n  const shoulderPoint = () => C.bones.LeftArm.getWorldPosition(V()).lerp(C.bones.RightArm.getWorldPosition(V()), .5);\n  function selectExercise(id) {\n    selectedExercise = id;\n    exId = id;\n    ex = EX[id];\n    placeBody();\n    placeEquipStatic();\n    setMuscles({});\n    setCam();\n  }\n  for (const id of Object.keys(configuration)) {\n    selectExercise(id);\n    t = 0;\n    pose(1);\n    rigFx();\n    C.root.updateMatrixWorld(true);\n    centers[id] = shoulderPoint().toArray();\n  }\n  const embeddedViewer = {\n    centers,\n    duration: T,\n    draw(state) {\n      if (state.exercise !== selectedExercise) selectExercise(state.exercise);\n      t = state.time * T;\n      pose(progress(t));\n      rigFx();\n      const config = configuration[selectedExercise];\n      const isBench = selectedExercise === 'press-pecho-barra';\n      const aspectCorrection = Math.max(1, .79 / cam.aspect);\n      const distance = (state.detail ? config.zoom : (isBench ? 3.8 : 4.15)) * aspectCorrection;\n      const angle = state.yaw + config.yaw;\n      const elevation = Math.max(-.12, Math.min(1.35, state.pitch + config.pitch));\n      const focus = state.detail ? new THREE.Vector3(...state.center) : ex.cam.t.clone();\n      if (state.detail && isBench) focus.y += .06;\n      if (state.detail && !isBench) focus.y += .03;\n      cam.position.copy(focus).add(V(\n        distance * Math.sin(angle) * Math.cos(elevation),\n        distance * Math.sin(elevation),\n        distance * Math.cos(angle) * Math.cos(elevation)\n      ));\n      cam.lookAt(focus);\n      renderer.render(scene, cam);\n      document.documentElement.classList.add('ready');\n    }\n  };\n  if (!replacement) throw new Error('No se pudo abrir el modelo de la comparación.');\n  const startViewer = () => diagnose.onReady(embeddedViewer);\n  Promise.allSettled(window.comparisonLoads).then(startViewer);\n";
+
+async function initialize() {
+  const response = await fetch(assetURL('./motor.html'));
+  if (!response.ok) throw new Error('El motor 3D no está disponible.');
+  let source = await response.text();
+  source = source.replace(/<link[^>]*https:\/\/fonts[^>]*>/g,'');
+  source = substitute(source,'<html lang="es">','<html lang="es" data-version="__VERSION__">');
+  source = substitute(source,'<meta charset="utf-8">','<meta charset="utf-8">'+script(boot));
+  source = source.replace(/location\.search/g,'window.comparisonHost.query')
+    .replace(/if\(\/\^\[a-z0-9-\][^;]*;/,'');
+  source = substitute(source,'</style></head>',
+    '.compact .over{display:none}.compact .status:not([hidden]){display:flex}</style></head>');
+  source = substitute(source,'function fail(m){statusEl.hidden=false;statusEl.textContent=m}',
+    'function fail(m){statusEl.hidden=false;statusEl.textContent=m;window.comparisonHost.onError(m)}');
+  source = substitute(source,'<script src="avatares-reps.js?v=8"><\/script>','__AVATAR__');
+  const environmentEnd = 'examples/js/environments/RoomEnvironment.js"><\/script>';
+  source = substitute(source,environmentEnd,environmentEnd+script('window.comparisonInstallLoaders();'));
+  source = substitute(source,'  placeBody();placeEquipStatic();setMuscles(ex.musc||{pec:1});setCam();statusEl.hidden=true;',
+    '  statusEl.hidden=true;\n'+controls);
+  source = substitute(source,'requestAnimationFrame(loop);\n})();','})();')
+    .replace('{const iv=setInterval(()=>{if(MTG)return clearInterval(iv);mtInit()},300)}','');
+  for (const version of versions) {
+    const avatar = '<script src="' + assetURL('./avatar-' + version + '.js') + '"><\/script>';
+    byId(version).srcdoc = substitute(
+      substitute(source,'__VERSION__',version),'__AVATAR__',avatar);
+  }
+}
+updateCameraOptions();
+initialize().catch(error => window.RepsComparison.error(null,error.message));
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
