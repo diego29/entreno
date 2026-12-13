@@ -2898,7 +2898,8 @@ TSP(Object.keys(EX).filter(k=>/^jalon-pecho-/.test(k)&&k!=='jalon-pecho-abierto-
 /* v130: postura de press en banco (foto de Diego): pies abiertos y jalados hacia atrás, casi debajo de las rodillas (rodilla bien doblada),
    rodillas hacia afuera y un arco ligero de la espalda baja con glúteo y hombros en el banco. */
 ['press-pecho-barra','press-pecho-mancuernas'].forEach(k=>{EX[k].leg=sd=>({ankle:V(sd*.38,0,.36),pole:V(sd*.45,.35,1),fwd:V(sd*.3,0,1)})});
-TSP(['press-pecho-barra','press-pecho-mancuernas'],{spine:p=>({x:-9,w:[.6,.3,.1],head:3})});
+// Bench arch: modest lumbar extension, predominantly thoracic extension; pelvis remains anchored to the bench.
+TSP(['press-pecho-barra','press-pecho-mancuernas'],{spine:p=>({x:7,w:[.25,.35,.40],head:7})});
 /* v130: elevación lateral con grillete en el crossover (ya no usa su columna propia). La polea baja de la torre a la izquierda del
    usuario queda donde estaba la de la columna vieja; el cable cruza por delante hasta el grillete del brazo derecho y la pila sube. */
 function placeCrossLat(){EQ.cross.position.set(0,0,0);placeCross();crossParts(true);
@@ -4700,7 +4701,8 @@ Object.assign(EX,{
 
 // Chest review: bench-supported shoulders stay relatively stable; closed-chain pushes
 // allow modest scapular protraction near the top without changing hand anchors.
-['press-pecho-barra','press-pecho-piso-mancuernas','press-cerrado-piso-mancuernas','aperturas-piso-mancuernas','press-inclinado-sillon-mancuernas'].forEach(id=>{if(EX[id])EX[id].scap=(sd,p)=>V(0,0,-.014+.005*p);});
+['press-pecho-barra','press-pecho-mancuernas'].forEach(id=>{EX[id].scap=(sd,p)=>V(-.007,-.009,-.023+.004*p);EX[id].torsoHands=true;});
+['press-pecho-piso-mancuernas','press-cerrado-piso-mancuernas','aperturas-piso-mancuernas','press-inclinado-sillon-mancuernas'].forEach(id=>{if(EX[id])EX[id].scap=(sd,p)=>V(0,0,-.014+.005*p);});
 ['lagartijas','lagartijas-mochila','lagartijas-pies-sillon','lagartija-sillon-manos','lagartija-pared','lagartija-rodillas'].forEach(id=>{if(EX[id])EX[id].scap=(sd,p)=>V(.003*p,0,.018*p-.006*(1-p));});
 ['press-pecho-maquina','press-pecho-nautilus','press-pecho-nautilus-cerrado','pec-fly-maquina'].forEach(id=>{if(EX[id])EX[id].scap=(sd,p)=>V(0,0,-.012+.010*p);});
 if(EX['fondos-maquina-hammer'])EX['fondos-maquina-hammer'].scap=(sd,p)=>V(0,-.008*p,-.005);
