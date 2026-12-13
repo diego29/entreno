@@ -218,6 +218,21 @@
     const lateral = left && right ? left.clone().sub(right).normalize() : null;
     const up = neck && head ? head.clone().sub(neck).normalize() : null;
     const relative = new THREE.Vector3();
+    const femaleFrames = {};
+    if (!male && up && lateral) {
+      for (const side of ['Left','Right']) {
+        const pivot = landmark(side+'Arm'), elbow = landmark(side+'ForeArm');
+        if (!pivot || !elbow) continue;
+        const axis = elbow.clone().sub(pivot), length = axis.length();
+        if (length < 1) continue;
+        axis.normalize();
+        const top = up.clone().addScaledVector(axis,-up.dot(axis)).normalize();
+        // Reps viewer uses positive Z as anterior in its anatomical frame.
+        const front = new THREE.Vector3(0,0,1);
+        front.addScaledVector(axis,-front.dot(axis)).addScaledVector(top,-front.dot(top)).normalize();
+        femaleFrames[side] = {pivot,axis,length,top,front};
+      }
+    }
     function refineShoulders(p) {
       if (!neck || !shoulderCenter || !up || halfWidth < 1 || !lateral) return;
       relative.copy(p).sub(shoulderCenter);
@@ -245,7 +260,33 @@
       const cap = smooth(.94,1.08,along)*(1-smooth(1.22,1.46,along));
       const shell = smooth(.08,.20,distance)*(1-smooth(.48,.75,distance));
       const aboveAxilla = smooth(-.32,-.06,y);
-      p.addScaledVector(radial,(male?.085:.12)*cap*shell*aboveAxilla);
+      if (male) {
+        p.addScaledVector(radial,.085*cap*shell*aboveAxilla);
+      } else {
+        // Female: three overlapping heads on one continuous muscle envelope.
+        // The source pose is T; measure along the actual humeral axis.
+        const frame = signedX >= 0 ? femaleFrames.Left : femaleFrames.Right;
+        if (!frame) return;
+        const q = p.clone().sub(frame.pivot);
+        const t = q.dot(frame.axis)/frame.length;
+        q.addScaledVector(frame.axis,-q.dot(frame.axis));
+        const radius = q.length();
+        if (radius < 1e-5) return;
+        const a = q.dot(frame.front)/radius;
+        const u = q.dot(frame.top)/radius;
+        // Broad proximal origin, rounded belly, tapered common insertion.
+        const anterior = smooth(.12,.85,a);
+        const posterior = smooth(.12,.85,-a);
+        const middle = smooth(.05,.85,u);
+        const proximal = smooth(-.12,.08,t);
+        const anteriorBelly = proximal*(1-smooth(.20,.48,t));
+        const middleBelly = proximal*(1-smooth(.24,.52,t));
+        const posteriorBelly = proximal*(1-smooth(.18,.48,t));
+        const envelope = smooth(.10,.22,radius/halfWidth)*(1-smooth(.48,.76,radius/halfWidth));
+        const axilla = smooth(-.55,-.12,u);
+        const strength = (.10*anterior*anteriorBelly+.15*middle*middleBelly+.12*posterior*posteriorBelly)*envelope*axilla;
+        p.addScaledVector(q,strength);
+      }
 
     }
 
