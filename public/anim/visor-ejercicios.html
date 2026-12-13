@@ -786,7 +786,8 @@ EQ.tbar=new THREE.Group();scene.add(EQ.tbar);
 function pushdown(s,sd,p,x0,x1){const S=C.rest[s+'Arm'].p,L2=C.L.fore*.98,ex_=Math.max(Math.abs(S.x),C.met.torsoW+.065);   // codo por fuera del torso
   const E=V(sd*ex_,S.y-Math.sqrt(Math.max(.01,C.L.arm*C.L.arm*.92-(ex_-Math.abs(S.x))**2)),S.z+.1);
   const zmin=C.met.thighZ+.1,fEnd=Math.max(4,Math.asin(Math.max(0,Math.min(1,(zmin-E.z)/L2)))/D2R);   // al estirar, la mano (y la barra) queda delante de los muslos
-  const f=(108-(108-fEnd)*p)*D2R,x=x1==null?ex_-.02:x1;
+  // Slightly deeper starting flexion: forearm rises above horizontal while the elbow target stays fixed.
+  const f=(125-(125-fEnd)*p)*D2R,x=x1==null?ex_-.02:x1;
   return V(sd*(x0+(x-x0)*p),E.y-L2*Math.cos(f),E.z+L2*Math.sin(f))}
 const standLegs=sd=>{const pF=C.rest[(sd<0?'Right':'Left')+'Foot'].p;return{ankle:V(pF.x,0,pF.z+.02),pole:V(0,.2,1),fwd:V(sd*.1,0,1)}};
 Object.assign(EX,{
