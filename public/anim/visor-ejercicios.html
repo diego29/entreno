@@ -821,7 +821,7 @@ Object.assign(EX,{
   'extension-triceps-polea-barra':{nombre:'Extensión de tríceps en polea con barra',grupo:'Brazo',equip:'cross',show:['cable','tbar','cross'],musc:{triceps:1},
     body:{stand:true,rx:10},leg:standLegs,cable:{dist:.48,y:Sw=>Math.min(1.9,Sw.y+.5)},
     arm:{pole:sd=>V(sd*.15,0,-1),ext:10,curl:[45,75,50],axis:sd=>V(1,0,0),stableHumerus:true,pushdownClearance:true},place:()=>placeCrossFP(),
-    hand:(s,sd,p)=>pushdown(s,sd,p,.13,.13),
+    hand:(s,sd,p)=>pushdown(s,sd,p,.17,.17),
     after:(p,gw)=>{const a=gw('Right'),b=gw('Left'),m=a.clone().add(b).multiplyScalar(.5);EQ.tbar.position.copy(m);
       cb.ropes.forEach(r=>r.visible=false);cb.ends.forEach(r=>r.visible=false);cb.sleeve.visible=false;
       const top=m.clone().add(V(0,.06,0));cb.clip.position.copy(top);cb.clip.lookAt(CB.P);between(cb.cab,top,CB.P);cxUp(p)},
