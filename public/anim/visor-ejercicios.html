@@ -589,7 +589,7 @@ const EX={
     body:{rx:8,seat:.48},
     leg:sd=>({ankle:V(sd*.2,0,.38),pole:V(0,.6,1),fwd:V(0,0,1)}),
     arm:{pole:sd=>V(sd*.25,.25,-1),ext:5,curl:[45,75,50],axis:sd=>V(0,0,-sd)},
-    hand:(s,sd,p)=>{const D=DIP,y=D.yS+(D.yE-D.yS)*p,a=Math.asin(Math.max(-1,Math.min(1,(D.Py-y)/D.Rr))),z=D.Pz-D.Rr*Math.cos(a);return toLocalP(V(sd*D.gx,y+.08,z))},
+    hand:(s,sd,p)=>{const D=DIP,y=D.yS+(D.yE-D.yS)*p,a=Math.asin(Math.max(-1,Math.min(1,(D.Py-y)/D.Rr))),z=D.Pz-D.Rr*Math.cos(a);if(ex.equip==='mdip'){GRIP_PT[s]=toLocalP(V(sd*D.gx,y,z));GRIP_AX[s]=toLocalD(V(0,Math.sin(a),Math.cos(a)));GRIP_R[s]=.022;}return toLocalP(V(sd*D.gx,y+.08,z))},
     after:(p,gw)=>{const g=gw('Right');dip.lever.rotation.x=Math.atan2(g.y-DIP.Py,-(g.z-DIP.Pz));
       const pads=SIDES.map(([s],i)=>{const h=C.bones[s+'UpLeg'].getWorldPosition(V()),k=C.bones[s+'Leg'].getWorldPosition(V()),q=h.lerp(k,.8).add(V(0,.115,0));
         dip.kneePads[i].position.copy(q);dip.kneePads[i].rotation.set(0,0,Math.PI/2);return q});
@@ -2333,7 +2333,9 @@ function pcPlace(){if(!PCG||!MACH)return;const k=ex.mq||'lfc',B=PCB[k],g=PCG[k];
   g.seat.position.set(0,seat.position.y,.02);g.back.position.copy(back.position).setZ(back.position.z-hz);g.back.quaternion.copy(back.quaternion);
   // pivote fijo de la máquina; la mano sigue un círculo alrededor de él (abajo al frente en la Life Fitness, arriba en la Nautilus)
   const yb=MACH.yb,zb=MACH.zb,hd=ex.hd||0;Object.assign(MACH,{Py:B.PY,Pz:B.PZ+hz,xL:B.XL,dn:k==='nvc',hx:ex.hx==null?-.09:ex.hx});
-  if(MACH.dn)MACH.R=Math.hypot(yb-MACH.Py,zb-MACH.Pz);
+  MACH.R=Math.max(.15,Math.hypot(yb-MACH.Py,zb-MACH.Pz));
+  // Keep both endpoints inside the actual pivot circle.
+  MACH.zt=Math.max(MACH.Pz-MACH.R*.985,Math.min(MACH.Pz+MACH.R*.985,MACH.zt));
   levers.forEach((L,i)=>{const sd=i?1:-1;L.position.set(sd*B.XL,B.PY,B.PZ+hz);const o=g.lev[i];o.scale.set(i?-1:1,MACH.R/(B.R0+hd),1);o.rotation.x=MACH.dn?Math.PI:0});
   if(g.leva)g.leva.position.set(0,B.PY,B.PZ);pcLift(0)}
 function pcLift(p){if(!PCG||ex.equip!=='machine')return;const k=ex.mq||'lfc',B=PCB[k],g=PCG[k],u=B.lift*p,N={...PCB,...B};
@@ -2666,14 +2668,14 @@ function buildDip2(){const g=EQ.mdip;while(g.children.length)g.remove(g.children
   DPQ.rol=[0,1].map(()=>mk(CY(.052,.17,24),MP,g));DPQ.bar=mk(CY(.018,1,12),M.bar,g);DPQ.link=mk(B(1,1,1),m,g);
   ex.cam.t=V(0,.6,(zB+zF)/2);
 }
-function dip2After(p,gw){const gg=gw('Right'),a=Math.atan2(gg.y-DIP.Py,-(gg.z-DIP.Pz));DPQ.lev.forEach(L=>L.rotation.x=a);
+function dip2After(p,gw){const y=DIP.yS+(DIP.yE-DIP.yS)*p,a=Math.asin(Math.max(-1,Math.min(1,(y-DIP.Py)/DIP.Rr)));DPQ.lev.forEach(L=>L.rotation.x=a);
   const q=SIDES.map(([s])=>{const h=C.bones[s+'UpLeg'].getWorldPosition(V()),k=C.bones[s+'Leg'].getWorldPosition(V());return h.lerp(k,.8).add(V(0,.15,0))});
   DPQ.rol.forEach((r,i)=>{r.position.copy(q[i]);r.rotation.set(0,0,Math.PI/2)});between(DPQ.bar,q[0],q[1]);
   const c=q[0].clone().add(q[1]).multiplyScalar(.5),k=DPQ.col(c.y);bar3(DPQ.link,c.clone().add(V(0,0,-.03)),k.clone().add(V(0,0,.03)),.06)}
 
 Object.assign(EX,{
   'press-hombro-maquina-hammer':{...EX['press-hombro-maquina-hammer'],body:{rx:-27,seat:.47},place:buildHSP2,after:hspAfter,cam:{t:V(0,1,0),yaw:-.62,pitch:.22,dist:4.7}},
-  'fondos-maquina-hammer':{...EX['fondos-maquina-hammer'],equip:'mdip',show:['mdip'],place:buildDip2,after:dip2After,cam:{t:V(0,.6,.3),yaw:-2.25,pitch:.3,dist:4.4}}
+  'fondos-maquina-hammer':{...EX['fondos-maquina-hammer'],equip:'mdip',show:['mdip'],noHF:true,place:buildDip2,after:dip2After,cam:{t:V(0,.6,.3),yaw:-2.25,pitch:.3,dist:4.4}}
 });
 
 /* ===================== JALÓN NAUTILUS y REMO T — diseño v2 según fotos de referencia =====================
@@ -4723,6 +4725,8 @@ Object.assign(EX,{
 ['lagartijas','lagartijas-mochila','lagartijas-pies-sillon','lagartija-sillon-manos','lagartija-pared','lagartija-rodillas'].forEach(id=>{if(EX[id])EX[id].scap=(sd,p)=>V(.003*p,0,.018*p-.006*(1-p));});
 ['press-pecho-maquina','press-pecho-nautilus','press-pecho-nautilus-cerrado','pec-fly-maquina'].forEach(id=>{if(EX[id])EX[id].scap=(sd,p)=>V(0,0,-.012+.010*p);});
 if(EX['fondos-maquina-hammer'])EX['fondos-maquina-hammer'].scap=(sd,p)=>V(0,-.008*p,-.005);
+// Rigid machine links must never be translated by the generic handle-fitting pass.
+['press-pecho-maquina','press-pecho-nautilus','press-pecho-nautilus-cerrado','cruce-poleas-abajo'].forEach(id=>{EX[id].noHF=true;});
 function pose(p){
   if(ex.soloEquipo){if(ex.anim)ex.anim(p);return}
   hfRestore();
@@ -4744,7 +4748,8 @@ function pose(p){
   const gw=s=>G.localToWorld(grips[s].c.clone()),gax=s=>grips[s].ax.clone().applyQuaternion(G.quaternion);
   if(ex.equip==='barbell'){const a=gw('Right'),b=gw('Left');EQ.barbell.position.copy(a.add(b).multiplyScalar(.5))}
   if(ex.equip==='dumbbell'){EQ.dbR.position.copy(gw('Right'));alignY(EQ.dbR,gax('Right'));EQ.dbL.position.copy(gw('Left'));alignY(EQ.dbL,gax('Left'))}
-  if(ex.equip==='machine'&&MACH){['Right','Left'].forEach((s,i)=>{const g=gw(s);levers[i].rotation.x=Math.atan2(g.z-MACH.Pz,g.y-MACH.Py)})}
+  if(ex.equip==='machine'&&MACH){const z=MACH.zb+(MACH.zt-MACH.zb)*p,y=(MACH.dn?-1:1)*Math.sqrt(Math.max(0,MACH.R*MACH.R-(z-MACH.Pz)**2));
+    const angle=Math.atan2(z-MACH.Pz,y)-(MACH.dn?Math.PI:0);levers.forEach(L=>{L.rotation.x=Math.atan2(Math.sin(angle),Math.cos(angle));});}
   if(ex.equip==='machine'&&PCQ.cam)PCQ.cam.rotation.x=(levers[0].rotation.x+levers[1].rotation.x)/2;
   if(ex.equip==='machine')pcLift(p);
   if(ex.verde)movNeck(ex.neckYaw?ex.neckYaw():0);
