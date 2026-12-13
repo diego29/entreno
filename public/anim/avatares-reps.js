@@ -228,7 +228,9 @@
       const trap = smooth(.12,.30,x)*(1-smooth(.55,.85,x));
       const outer = smooth(.48,.85,x)*(1-smooth(1.05,1.40,x));
       const ridge = smooth(-.02,.25,y)*(1-smooth(neckY,neckY+.25,y));
-      p.addScaledVector(up,halfWidth*band*(.105*outer-.13*trap*ridge));
+      // Further reduce remaining upper trapezius elevation by 20% at the center of the mask.
+      const correctedRidge = Math.max(0,y-.13*band*trap*ridge);
+      p.addScaledVector(up,halfWidth*band*(.105*outer-.13*trap*ridge-.20*trap*ridge*correctedRidge));
     }
 
     function blendFor(influences) {
