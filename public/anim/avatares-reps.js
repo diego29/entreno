@@ -231,6 +231,19 @@
       // Further reduce remaining upper trapezius elevation by 20% at the center of the mask.
       const correctedRidge = Math.max(0,y-.13*band*trap*ridge);
       p.addScaledVector(up,halfWidth*band*(.105*outer-.13*trap*ridge-.20*trap*ridge*correctedRidge));
+      // Rounded deltoid cap in the source T pose. Expand radially around
+      // the proximal humerus, not around the neck or the entire upper arm.
+      const signedX = relative.dot(lateral);
+      const pivot = signedX >= 0 ? left : right;
+      const radial = p.clone().sub(pivot);
+      const axial = radial.dot(lateral);
+      radial.addScaledVector(lateral,-axial);
+      const distance = radial.length()/halfWidth;
+      const along = Math.abs(signedX)/halfWidth;
+      const cap = smooth(.80,1.03,along)*(1-smooth(1.20,1.55,along));
+      const shell = smooth(.08,.20,distance)*(1-smooth(.48,.75,distance));
+      p.addScaledVector(radial,.18*cap*shell);
+
     }
 
     function blendFor(influences) {
