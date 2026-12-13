@@ -589,7 +589,7 @@ const EX={
     body:{rx:8,seat:.48},
     leg:sd=>({ankle:V(sd*.2,0,.38),pole:V(0,.6,1),fwd:V(0,0,1)}),
     arm:{pole:sd=>V(sd*.25,.25,-1),ext:5,curl:[45,75,50],axis:sd=>V(0,0,-sd)},
-    hand:(s,sd,p)=>{const D=DIP,y=D.yS+(D.yE-D.yS)*p,a=Math.asin(Math.max(-1,Math.min(1,(D.Py-y)/D.Rr))),z=D.Pz-D.Rr*Math.cos(a);if(ex.equip==='mdip'){GRIP_PT[s]=toLocalP(V(sd*D.gx,y,z));GRIP_AX[s]=toLocalD(V(0,Math.sin(a),Math.cos(a)));GRIP_R[s]=.022;}return toLocalP(V(sd*D.gx,y+.08,z))},
+    hand:(s,sd,p)=>{const D=DIP,y=D.yS+(D.yE-D.yS)*p,a=Math.asin(Math.max(-1,Math.min(1,(D.Py-y)/D.Rr))),z=D.Pz-D.Rr*Math.cos(a);if(ex.equip==='mdip'){const ang=dip2Angle(p),gp=V(sd*D.gx,D.Py+D.Rr*Math.sin(ang),D.Pz-D.Rr*Math.cos(ang)),ax=V(0,Math.sin(ang),-Math.cos(ang));GRIP_PT[s]=toLocalP(gp);GRIP_AX[s]=toLocalD(ax);GRIP_R[s]=.022;return toLocalP(gp.clone().add(V(0,.075,0)));}return toLocalP(V(sd*D.gx,y+.08,z))},
     after:(p,gw)=>{const g=gw('Right');dip.lever.rotation.x=Math.atan2(g.y-DIP.Py,-(g.z-DIP.Pz));
       const pads=SIDES.map(([s],i)=>{const h=C.bones[s+'UpLeg'].getWorldPosition(V()),k=C.bones[s+'Leg'].getWorldPosition(V()),q=h.lerp(k,.8).add(V(0,.115,0));
         dip.kneePads[i].position.copy(q);dip.kneePads[i].rotation.set(0,0,Math.PI/2);return q});
@@ -2668,7 +2668,8 @@ function buildDip2(){const g=EQ.mdip;while(g.children.length)g.remove(g.children
   DPQ.rol=[0,1].map(()=>mk(CY(.052,.17,24),MP,g));DPQ.bar=mk(CY(.018,1,12),M.bar,g);DPQ.link=mk(B(1,1,1),m,g);
   ex.cam.t=V(0,.6,(zB+zF)/2);
 }
-function dip2After(p,gw){const y=DIP.yS+(DIP.yE-DIP.yS)*p,a=Math.asin(Math.max(-1,Math.min(1,(y-DIP.Py)/DIP.Rr)));DPQ.lev.forEach(L=>L.rotation.x=a);
+function dip2Angle(p){const D=DIP,a0=Math.asin(Math.max(-1,Math.min(1,(D.yS-D.Py)/D.Rr))),a1=Math.asin(Math.max(-1,Math.min(1,(D.yE-D.Py)/D.Rr)));return a0+(a1-a0)*p;}
+function dip2After(p,gw){const a=dip2Angle(p);DPQ.lev.forEach(L=>L.rotation.x=a);
   const q=SIDES.map(([s])=>{const h=C.bones[s+'UpLeg'].getWorldPosition(V()),k=C.bones[s+'Leg'].getWorldPosition(V());return h.lerp(k,.8).add(V(0,.15,0))});
   DPQ.rol.forEach((r,i)=>{r.position.copy(q[i]);r.rotation.set(0,0,Math.PI/2)});between(DPQ.bar,q[0],q[1]);
   const c=q[0].clone().add(q[1]).multiplyScalar(.5),k=DPQ.col(c.y);bar3(DPQ.link,c.clone().add(V(0,0,-.03)),k.clone().add(V(0,0,.03)),.06)}
@@ -3620,7 +3621,7 @@ function armTargets(s,sd){const A=ex.arm,S=C.rest[s+'Arm'].p,reach=0.96*(C.L.arm
 
 /* ---------- ciclo: arriba → baja 2 s → pausa → empuja 1.2 s → arriba ---------- */
 const T_HOLD=500,T_DOWN=2000,T_PAUSE=300,T_UP=1200,T=T_HOLD+T_DOWN+T_PAUSE+T_UP;
-const ease=x=>x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2;
+const ease=x=>{x=Math.max(0,Math.min(1,x));return ex&&ex.grupo==='Pecho'?x*x*x*(10+x*(-15+6*x)):x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2;};
 function progress(t){if(t<T_HOLD)return 1;t-=T_HOLD;if(t<T_DOWN)return 1-ease(t/T_DOWN);t-=T_DOWN;if(t<T_PAUSE)return 0;t-=T_PAUSE;return ease(t/T_UP)}
 /* v114: el músculo se enciende al empujar (fase concéntrica) y baja un poco al regresar: se ve que trabaja, no un parche fijo */
 function EFF(){if(/^plancha/.test(exId))return .95;let x=t;if(x<T_HOLD)return 1-.16*ease(x/T_HOLD);x-=T_HOLD;if(x<T_DOWN)return .84-.12*ease(x/T_DOWN);x-=T_DOWN;if(x<T_PAUSE)return .72;x-=T_PAUSE;return .72+.28*ease(Math.min(1,x/T_UP))}
@@ -3698,7 +3699,7 @@ function hfExtract(m,comp){const grp=new THREE.Group();m.parent.add(grp);grp.pos
 /* no se mueven: la barra en la espalda (sentadillas: va sobre los trapecios), la barra Z (sus tramos en ángulo ya los toma la mano)
    y la elevación lateral en máquina (se empuja con el antebrazo; la manija es solo de apoyo) */
 const HF_NO=new Set(['sentadilla-libre','sentadilla-smith','curl-biceps-barra-z']);
-function hfBuild(grips){if(HF_NO.has(exId)){HF.list=[];return}HF.list=[];scene.updateMatrixWorld(true);const meshes=hfMeshes(),byObj=new Map();
+function hfBuild(grips){if(ex.noHF||HF_NO.has(exId)){HF.list=[];return}HF.list=[];scene.updateMatrixWorld(true);const meshes=hfMeshes(),byObj=new Map();
   ['Right','Left'].forEach(s=>{const g=grips[s];if(!g||!g.grab||ex.noHF)return;const Gc=G.localToWorld(g.c.clone()),ax=g.ax.clone().applyQuaternion(G.quaternion).normalize();
     // la manija: entre lo que está a <5 cm de la palma, primero lo oscuro (hule/puño) y que sea un tubo; si no, lo más cercano a <11 cm
     const near=hfNearest(Gc,meshes,.16,true);let nb=null,tb=null;
@@ -4755,7 +4756,7 @@ function pose(p){
   if(ex.verde)movNeck(ex.neckYaw?ex.neckYaw():0);
   if(ex.after)ex.after(p,gw,grips);
   liftTowers(p);
-  try{hfApply(grips)}catch(e){console.error(e);HF.list=[]}
+  if(!ex.noHF)try{hfApply(grips)}catch(e){console.error(e);HF.list=[]}
   paint(ex.verde?.82+.18*Math.sin(TAU*MOV2()):EFF());
   torsoPost();
 }
@@ -4814,7 +4815,7 @@ function setPlay(){playBtn.innerHTML=run?ICON_PAUSE:ICON_PLAY;playBtn.setAttribu
 playBtn.addEventListener('pointerdown',e=>e.stopPropagation());playBtn.onclick=()=>{run=!run;setPlay()};
 document.getElementById('speed').onchange=e=>{speed=parseFloat(e.target.value)||1};
 let visible=true,shown=false;new IntersectionObserver(es=>{visible=es[0].isIntersecting}).observe(stage);   // no dibuja si no se ve (ahorra batería)
-function loop(ts){requestAnimationFrame(loop);if(last===null)last=ts;if(document.hidden||!visible){last=ts;return}if(MOBILE&&ts-last<30)return;const dt=ts-last;last=ts;   /* v91: en cel ~30 cuadros por segundo (la mitad de trabajo, se ve igual de fluido) */
+function loop(ts){requestAnimationFrame(loop);if(last===null)last=ts;if(document.hidden||!visible){last=ts;return}const chestMachine=ex&&['machine','mdip','fly','cross'].includes(ex.equip)&&ex.grupo==='Pecho';if(MOBILE&&!chestMachine&&ts-last<30)return;if(MOBILE&&chestMachine&&ts-last<15)return;const dt=ts-last;last=ts;   /* v91: en cel ~30 cuadros por segundo (la mitad de trabajo, se ve igual de fluido) */
   if(run)t=(t+dt*speed)%T;if(C){try{pose(progress(t))}catch(e){console.error(e)}try{rigFx()}catch(e){}if(C.bones.Hips){const h=C.bones.Hips.getWorldPosition(V());blob.position.x=h.x;blob.position.z=h.z}}if(CSD&&C){if(!CSAt)CSAt=ts+250;else if(ts>CSAt){CSD=0;CSAt=0;contactBake()}}placeCam();renderer.render(scene,cam);if(C&&!shown){shown=true;requestAnimationFrame(()=>document.documentElement.classList.add('ready'))}}
 applyMuscEJ();
 const avatar = window.RepsAvatars?.load(MOD, Q.get('avatar')==='clasico').catch(error=>{
