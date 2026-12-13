@@ -39,6 +39,8 @@ button{cursor:pointer}
 .eyebrow{font-size:11.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
 h1{font-family:var(--display);font-weight:800;font-size:clamp(34px,6vw,52px);line-height:.92;text-transform:uppercase;margin:4px 0 0;text-wrap:balance}
 .head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.head .links{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.head .links a{color:inherit;text-decoration:none}
 .head .sum{color:var(--muted);font-size:14px;margin-top:6px}
 .who{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .btn{height:42px;padding:0 16px;border-radius:13px;border:1px solid var(--line);background:var(--surface);font-weight:700;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:transform .12s ease}
@@ -129,7 +131,10 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical;line-
 <div class="wrap">
   <header class="head">
     <div><div class="eyebrow">Entreno · motor 3D</div><h1>Biblioteca 3D</h1><div class="sum" id="sum">Cargando ejercicios…</div></div>
-    <div class="who" id="who"></div>
+    <div class="links">
+      <a class="btn" href="../anim/comparativa-hombros/">Hombros antes y después</a>
+      <div class="who" id="who"></div>
+    </div>
   </header>
   <section class="tools" aria-label="Filtros">
     <div class="trow">
