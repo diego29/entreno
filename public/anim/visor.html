@@ -60,7 +60,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/curves/NURBSUtils.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/curves/NURBSCurve.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js"></script>
-<script src="avatares-reps.js?v=1"></script>
+<script src="avatares-reps.js?v=2"></script>
 <script>
 (function(){
 /* Catálogo de animaciones. Para agregar más ejercicios se suma una entrada aquí y en ANIMS de Tempo y Reps. */
@@ -139,19 +139,32 @@ const ringM=add(new THREE.TorusGeometry(.018,.004,10,24),metal,0,0,0);
 const cable=add(new THREE.CylinderGeometry(.0045,.0045,1,8),dark,0,0,0);
 
 const SEC=[.6,.2,.19],SEC_K=.46;
-let root=null,armR,armL,restR,restL,parentInvR,parentInvL,foreR,handR,colorAttr,weights=[],baseCol=[.25,.26,.28],hot;
+let root=null,armR,armL,restR,restL,parentInvR,parentInvL,foreR,handR,colorAttr,shoulders,weights=[],baseCol=[.25,.26,.28],hot;
 const UP=new THREE.Vector3(0,1,0),X=new THREE.Vector3(1,0,0),Z=new THREE.Vector3(0,0,1);
 function boneOf(obj,n){let f=null;obj.traverse(o=>{if(!f&&o.isBone&&o.name.replace(/^mixamorig:?/,'')===n)f=o});return f}
 
 function setup(obj,height){
-  weights=[];colorAttr=null;
+  weights=[];colorAttr=null;shoulders=null;
   root=obj;scene.add(root);
   const meshes=[];
   root.traverse(o=>{if(o.isSkinnedMesh||o.isMesh){meshes.push(o);o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false}});
   root.updateMatrixWorld(true);
-  const box=new THREE.Box3();meshes.forEach(m=>box.expandByObject(m));
+  const restBounds=()=>{
+    const bounds=new THREE.Box3(),v=new THREE.Vector3();
+    const posed=meshes.some(mesh=>mesh.userData.repsAvatar);
+    meshes.forEach(mesh=>{
+      if(!posed||!mesh.isSkinnedMesh){bounds.expandByObject(mesh);return}
+      const p=mesh.geometry.attributes.position;
+      for(let i=0;i<p.count;i++){
+        mesh.boneTransform(i,v.fromBufferAttribute(p,i));
+        bounds.expandByPoint(v.applyMatrix4(mesh.matrixWorld));
+      }
+    });
+    return bounds;
+  };
+  const box=restBounds();
   root.scale.multiplyScalar(height/(box.max.y-box.min.y));root.updateMatrixWorld(true);
-  const box2=new THREE.Box3();meshes.forEach(m=>box2.expandByObject(m));
+  const box2=restBounds();
   root.position.y-=box2.min.y;root.position.x-=(box2.min.x+box2.max.x)/2;root.position.z-=(box2.min.z+box2.max.z)/2;
   root.updateMatrixWorld(true);
   armR=boneOf(root,'RightArm');armL=boneOf(root,'LeftArm');foreR=boneOf(root,'RightForeArm');handR=boneOf(root,'RightHand');
@@ -159,7 +172,7 @@ function setup(obj,height){
   const J=armR.getWorldPosition(new THREE.Vector3());
   meshes.forEach(m=>{
     const joints=/joint/i.test(m.name);
-    m.material=new THREE.MeshStandardMaterial({color:joints?0x8f9094:0xffffff,roughness:joints?.4:.74,metalness:joints?.25:0,skinning:!!m.isSkinnedMesh,vertexColors:!joints});
+    m.material=new THREE.MeshStandardMaterial({color:joints?0x8f9094:0xffffff,roughness:joints?.4:.74,metalness:joints?.25:0,skinning:!!m.isSkinnedMesh,vertexColors:!joints,morphTargets:!!m.userData.repsAvatar&&!!m.morphTargetInfluences});
     if(joints||!m.isSkinnedMesh)return;
     m.skeleton.update();
     const pos=m.geometry.attributes.position,n=pos.count,col=new Float32Array(n*3),v=new THREE.Vector3();
@@ -182,11 +195,38 @@ function setup(obj,height){
   restR=armR.getWorldQuaternion(new THREE.Quaternion());restL=armL.getWorldQuaternion(new THREE.Quaternion());
   parentInvR=armR.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
   parentInvL=armL.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
+  shoulders=shoulderRig(root,meshes.find(m=>m.userData.repsAvatar));
   const lower=THREE.MathUtils.degToRad(80);
   hot={dR:new THREE.Quaternion().setFromAxisAngle(Z,lower),dL:new THREE.Quaternion().setFromAxisAngle(Z,-lower)};
   armL.quaternion.copy(parentInvL).multiply(new THREE.Quaternion().copy(hot.dL).multiply(restL));
   pose(0);
-  return {root,armR,armL,foreR,handR,restR,parentInvR,colorAttr,weights,hot,handIdx:Math.round((cc.y-HMIN)/HOLE)};
+  return {root,armR,armL,foreR,handR,restR,parentInvR,colorAttr,weights,hot,shoulders,handIdx:Math.round((cc.y-HMIN)/HOLE)};
+}
+
+function shoulderRig(model, mesh) {
+  if(!mesh)return null;
+  const hips=boneOf(model,'Hips'),spine=boneOf(model,'Spine2')||boneOf(model,'Spine');
+  if(!hips||!spine)return null;
+  const sides=[['Right',armR,foreR],['Left',armL,boneOf(model,'LeftForeArm')]].map(([side,arm,elbow])=>{
+    const helper=boneOf(model,side+'ShoulderHelper'),twist=boneOf(model,side+'ArmTwist');
+    return {arm,elbow,helper,twist,rest:arm.quaternion.clone(),helperRest:helper?.quaternion.clone(),
+      twistRest:twist?.quaternion.clone(),morph:mesh.morphTargetDictionary?.['shoulder_up_'+side[0]]};
+  });
+  const rot=new THREE.Quaternion(),half=new THREE.Quaternion(),upper=new THREE.Vector3(),down=new THREE.Vector3(),tmp=new THREE.Vector3();
+  return ()=>{
+    hips.getWorldPosition(down).sub(spine.getWorldPosition(tmp));
+    for(const part of sides){
+      const {arm,elbow,helper,twist,rest,helperRest,twistRest,morph}=part;
+      rot.copy(rest).invert().multiply(arm.quaternion);
+      if(helper)helper.quaternion.copy(helperRest).multiply(half.identity().slerp(rot,.5));
+      if(twist)twist.quaternion.copy(twistRest).multiply(half.setFromAxisAngle(UP,-Math.atan2(rot.w<0?-rot.y:rot.y,Math.abs(rot.w))));
+      if(morph!==undefined&&elbow){
+        elbow.getWorldPosition(upper).sub(arm.getWorldPosition(tmp));
+        const t=THREE.MathUtils.clamp((THREE.MathUtils.radToDeg(upper.angleTo(down))-100)/70,0,1);
+        mesh.morphTargetInfluences[morph]=t*t*(3-2*t);
+      }
+    }
+  };
 }
 
 const red=[.75,.015,.008];
@@ -197,6 +237,7 @@ function pose(a){
   tmpQ.copy(rx).multiply(hot.dR).multiply(restR);
   armR.quaternion.copy(parentInvR).multiply(tmpQ);
   root.updateMatrixWorld(true);
+  if(shoulders)shoulders();
   handR.getWorldPosition(wpH);foreR.getWorldPosition(wpF);
   dir.subVectors(wpH,wpF).normalize();
   cc.copy(wpH).addScaledVector(dir,-0.035);
@@ -260,7 +301,7 @@ function loadModel(k){
   }
   return loading[k];
 }
-function apply(m){({root,armR,armL,foreR,handR,restR,parentInvR,colorAttr,weights,hot}=m);document.documentElement.dataset.avatar=m.avatar}
+function apply(m){({root,armR,armL,foreR,handR,restR,parentInvR,colorAttr,weights,hot,shoulders}=m);document.documentElement.dataset.avatar=m.avatar}
 async function use(k){
   if(!root)statusEl.hidden=false;
   try{

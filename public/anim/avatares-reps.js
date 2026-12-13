@@ -22,13 +22,127 @@
   async function load(model, classic) {
     if (classic || typeof DecompressionStream !== 'function') return null;
     const path = 'modelos/' + model + '-reps';
-    const response = await fetch(path + '.mesh.gz?v=1');
+    const response = await fetch(path + '.mesh.gz?v=2');
     if (!response.ok || !response.body) throw new Error('Malla Reps no disponible');
     const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
     const decoded = decode(await new Response(stream).arrayBuffer());
     const texture = await new THREE.TextureLoader().loadAsync(path + '-n.webp?v=1');
     texture.flipY = true;
     return {decoded, texture};
+  }
+
+  const helperSources = {
+    ShoulderHelper: 'Arm', ArmTwist: 'Arm',
+    ElbowHelper: 'ForeArm', ForeArmTwist: 'ForeArm', UpLegTwist: 'UpLeg'
+  };
+  const referenceCell = 3; // Coordinates in the shared FBX scene are centimeters.
+  const referenceRadius = 6;
+  const morphStrength = .65;
+
+  function classicReference(mesh, localSkin) {
+    const {attributes, morphAttributes, morphTargetsRelative} = mesh.geometry;
+    const {position, skinIndex, skinWeight} = attributes;
+    const helpers = mesh.skeleton.bones.flatMap((bone, index) => {
+      const match = /^(Left|Right)(ShoulderHelper|ArmTwist|ElbowHelper|ForeArmTwist|UpLegTwist)$/.exec(nameOf(bone.name));
+      if (!match) return [];
+      const donor = mesh.skeleton.bones.findIndex(b => nameOf(b.name) === match[1] + helperSources[match[2]]);
+      return donor < 0 ? [] : [{index, donor}];
+    });
+    const donorFor = new Map(helpers.map(({index, donor}) => [index, donor]));
+    const morphs = (morphAttributes.position || []).filter(a => /^(shoulder_up|elbow_flex|hip_flex)_[LR]$/.test(a.name));
+    if (!helpers.length && !morphs.length) return null;
+    const bins = new Map(), seen = new Set();
+    const p = new THREE.Vector3(), d = new THREE.Vector3(), v = new THREE.Vector3();
+    const linear = localSkin.map(m => new THREE.Matrix3().setFromMatrix4(m));
+    const influences = new Array(4);
+    for (let i = 0; i < position.count; i++) {
+      const row = 4 * i;
+      mesh.boneTransform(i, p.fromBufferAttribute(position, i)).applyMatrix4(mesh.matrixWorld);
+      const key = [p.x, p.y, p.z].map(n => Math.round(n * 1000)).join(',');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const cell = [p.x, p.y, p.z].map(n => Math.floor(n / referenceCell)).join(',');
+      if (!bins.has(cell)) bins.set(cell, []);
+
+      for (let j = 0; j < 4; j++) influences[j] = [skinIndex.array[row + j], skinWeight.array[row + j]];
+      const byDonor = new Map();
+      for (const [bone, weight] of influences) {
+        const donor = donorFor.get(bone) ?? bone;
+        byDonor.set(donor, (byDonor.get(donor) || 0) + weight);
+      }
+      const shares = influences.flatMap(([bone, weight]) => {
+        const donor = donorFor.get(bone);
+        if (donor === undefined || weight <= 0) return [];
+        return [[bone, donor, weight / byDonor.get(donor)]];
+      });
+      const deltas = morphs.map(attribute => {
+        d.fromBufferAttribute(attribute, i);
+        if (!morphTargetsRelative) d.sub(v.fromBufferAttribute(position, i));
+        if (!d.lengthSq()) return null;
+        const delta = new THREE.Vector3();
+        for (const [bone, weight] of influences) {
+          if (weight) delta.addScaledVector(v.copy(d).applyMatrix3(linear[bone]), weight);
+        }
+        return delta;
+      });
+      bins.get(cell).push({x:p.x, y:p.y, z:p.z, shares, deltas});
+    }
+    return {bins, morphs};
+  }
+
+  function sampleReference(reference, point) {
+    if (!reference) return [];
+    const neighbors = [];
+    const cell = Math.floor;
+    for (let x = cell((point.x-referenceRadius)/referenceCell); x <= cell((point.x+referenceRadius)/referenceCell); x++) {
+      for (let y = cell((point.y-referenceRadius)/referenceCell); y <= cell((point.y+referenceRadius)/referenceCell); y++) {
+        for (let z = cell((point.z-referenceRadius)/referenceCell); z <= cell((point.z+referenceRadius)/referenceCell); z++) {
+          for (const sample of reference.bins.get([x,y,z].join(',')) || []) {
+            const ds = (sample.x-point.x)**2 + (sample.y-point.y)**2 + (sample.z-point.z)**2;
+            if (ds >= referenceRadius**2 || (neighbors.length === 4 && ds >= neighbors[3].ds)) continue;
+            const index = neighbors.findIndex(hit => ds < hit.ds);
+            neighbors.splice(index < 0 ? neighbors.length : index, 0, {sample, ds});
+            if (neighbors.length > 4) neighbors.pop();
+          }
+        }
+      }
+    }
+    const total = neighbors.reduce((sum, hit) => sum + 1 / (.35 + hit.ds), 0);
+    for (const hit of neighbors) {
+      const a = Math.max(0, Math.min(1, (referenceRadius - Math.sqrt(hit.ds)) / 3));
+      hit.factor = (a*a*(3-2*a)) / ((.35 + hit.ds) * total);
+    }
+    return neighbors;
+  }
+
+  function reweight(original, neighbors) {
+    const weights = new Map(original);
+    const additions = new Map();
+    for (const {sample, factor} of neighbors) {
+      for (const [helper, donor, share] of sample.shares) {
+        const amount = (weights.get(donor) || 0) * share * factor * .85;
+        if (amount > 0) {
+          const entry = additions.get(helper) || {donor, amount:0};
+          entry.amount += amount;
+          additions.set(helper, entry);
+        }
+      }
+    }
+    // Keep four influences for Three.js skinning. Drop small additions before taking
+    // weight from their donor so discarded helpers cannot change another joint.
+    if (!additions.size) return original;
+    const adjusted = new Map(weights);
+    for (const [bone, {donor, amount}] of additions) {
+      adjusted.set(donor, adjusted.get(donor) - amount);
+      adjusted.set(bone, amount);
+    }
+    const selected = Array.from(adjusted).sort((a, b) => b[1] - a[1]).slice(0, 4);
+    const keep = new Map(selected);
+    for (const [bone, {donor, amount}] of additions) {
+      if (!keep.has(bone) && keep.has(donor)) keep.set(donor, keep.get(donor) + amount);
+    }
+    const total = Array.from(keep.values()).reduce((sum, weight) => sum + weight, 0);
+    return Array.from(keep, ([bone, weight]) => [bone, weight / total]);
   }
 
   function apply(root, decoded) {
@@ -59,30 +173,61 @@
     const unpose = new THREE.Matrix3();
     const point = new THREE.Vector3();
     const normal = new THREE.Vector3();
+    const delta = new THREE.Vector3();
+    const reference = classicReference(mesh, localSkin);
+    const hasAuthoredHelpers = decoded.names.some(name => /Helper$|Twist$/.test(name));
+    const correctives = (reference?.morphs || []).map(morph => {
+      const attr = new THREE.BufferAttribute(new Float32Array(vertexCount * 3), 3);
+      attr.name = morph.name;
+      return attr;
+    });
+
+    function blendFor(influences) {
+      blend.elements.fill(0);
+      for (const [bone, weight] of influences) {
+        const elements = localSkin[bone].elements;
+        for (let k = 0; k < 16; k++) blend.elements[k] += elements[k] * weight;
+      }
+    }
 
     for (let i = 0; i < vertexCount; i++) {
       const offset = start + i * recordSize;
-      blend.elements.fill(0);
+      const original = [];
       let weightSum = 0;
       for (let j = 0; j < 4; j++) {
         const bone = remap[data.getUint8(offset + 13 + j)];
         const raw = data.getUint8(offset + 17 + j);
         if (bone === undefined) throw new Error('Índice de hueso inválido');
-        const w = raw / 255;
-        skinIndex[i * 4 + j] = bone;
-        skinWeight[i * 4 + j] = w;
+        if (raw) original.push([bone, raw / 255]);
         weightSum += raw;
-        if (raw) {
-          const elements = localSkin[bone].elements;
-          for (let k = 0; k < 16; k++) blend.elements[k] += elements[k] * w;
-        }
       }
-      if (weightSum !== 255 || Math.abs(blend.determinant()) < 1e-6) throw new Error('Pesos Reps inválidos');
-      blend.invert();
+      if (weightSum !== 255) throw new Error('Pesos Reps inválidos');
       point.set(data.getInt16(offset, true), data.getInt16(offset + 2, true), data.getInt16(offset + 4, true))
-        .multiplyScalar(.01).applyMatrix4(worldToLocal).applyMatrix4(blend).toArray(position, i * 3);
+        .multiplyScalar(.01);
+      const neighbors = sampleReference(reference, point);
+      let influences = hasAuthoredHelpers ? original : reweight(original, neighbors);
+      blendFor(influences);
+      if (Math.abs(blend.determinant()) < 1e-6) {
+        influences = original;
+        blendFor(influences);
+      }
+      if (Math.abs(blend.determinant()) < 1e-6) throw new Error('Pesos Reps inválidos');
+      influences.forEach(([bone, weight], j) => {
+        skinIndex[i * 4 + j] = bone;
+        skinWeight[i * 4 + j] = weight;
+      });
+      blend.invert();
+      unpose.setFromMatrix4(blend);
+      point.applyMatrix4(worldToLocal).applyMatrix4(blend).toArray(position, i * 3);
       normal.set(data.getInt8(offset + 10), data.getInt8(offset + 11), data.getInt8(offset + 12))
-        .applyMatrix3(normalToLocal).applyMatrix3(unpose.setFromMatrix4(blend)).normalize().toArray(normals, i * 3);
+        .applyMatrix3(normalToLocal).applyMatrix3(unpose).normalize().toArray(normals, i * 3);
+      correctives.forEach((attr, k) => {
+        delta.set(0, 0, 0);
+        for (const {sample, factor} of neighbors) {
+          if (sample.deltas[k]) delta.addScaledVector(sample.deltas[k], factor);
+        }
+        delta.multiplyScalar(morphStrength).applyMatrix3(unpose).toArray(attr.array, i * 3);
+      });
       uv[i * 2] = data.getUint16(offset + 6, true) / 65535;
       uv[i * 2 + 1] = data.getUint16(offset + 8, true) / 65535;
     }
@@ -99,11 +244,16 @@
     geometry.setAttribute('skinIndex', new THREE.BufferAttribute(skinIndex, 4));
     geometry.setAttribute('skinWeight', new THREE.BufferAttribute(skinWeight, 4));
     geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+    if (correctives.length) {
+      geometry.morphAttributes.position = correctives;
+      geometry.morphTargetsRelative = true;
+    }
     geometry.computeBoundingSphere();
     const previous = mesh.geometry;
     mesh.geometry = geometry;
     mesh.morphTargetDictionary = undefined;
     mesh.morphTargetInfluences = undefined;
+    mesh.updateMorphTargets();
     mesh.userData.repsAvatar = true;
     previous.dispose();
     return mesh;
