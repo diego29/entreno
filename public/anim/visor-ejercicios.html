@@ -221,7 +221,7 @@ function bodyStyle(mt){mt.metalness=0;mt.roughness=BODY_ROUGH;
 const RQI=new THREE.Quaternion(),RQ1=new THREE.Quaternion(),RQ2=new THREE.Quaternion(),RYA=new THREE.Vector3(0,1,0);
 function rBasis(n,out){return out.copy(C.restL[n]).invert().multiply(C.bones[n].quaternion)}
 function rSet(n,rel){const b=C.bones[n];if(b)b.quaternion.copy(C.restL[n]).multiply(rel)}
-const rTw=q=>q.w<0?2*Math.atan2(-q.y,-q.w):2*Math.atan2(q.y,q.w),rSS=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
+const rTw=q=>Math.hypot(q.y,q.w)<1e-6?0:q.w<0?2*Math.atan2(-q.y,-q.w):2*Math.atan2(q.y,q.w),rSS=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
 /* v127: articulación del antebrazo separada. El brazo resolvía la supinación/pronación girando el hueso ForeArm completo sobre su eje
    (hasta ~150° en el curl con barra Z), así que la piel giraba desde el codo y el antebrazo se adelgazaba y torcía como envoltura de dulce.
    Ahora el ForeArm se queda solo con la bisagra del codo y el giro pasa a la muñeca (Hand); ForeArmTwist toma la mitad a media
@@ -310,10 +310,12 @@ function aim(name,dir,ref0,refWant){
   q.multiply(RW);
   curWorldQ(b.parent,tq);b.quaternion.copy(tq.invert().multiply(q));
 }
-function ik(S,T,L1,L2,pole,maxFlex){const d=T.clone().sub(S);let dist=d.length();const dir=d.clone().normalize();dist=Math.min(dist,L1+L2-1e-4);
+function ik(S,T,L1,L2,pole,maxFlex){const d=T.clone().sub(S);let dist=d.length();const dir=dist>1e-8?d.clone().multiplyScalar(1/dist):V(0,-1,0);dist=Math.min(dist,L1+L2-1e-4);
   const g=(180-(maxFlex||LIM.elbowMaxFlex))*D2R;dist=Math.max(dist,Math.sqrt(L1*L1+L2*L2-2*L1*L2*Math.cos(g)));   // flexión máxima
   const a=(L1*L1+dist*dist-L2*L2)/(2*dist),h=Math.sqrt(Math.max(0,L1*L1-a*a));
-  const p=pole.clone().addScaledVector(dir,-pole.dot(dir)).normalize();
+  const p=pole.clone().addScaledVector(dir,-pole.dot(dir));
+  // Degenerate poles must not collapse the limb or change its segment length.
+  if(p.lengthSq()<1e-12){const fallback=Math.abs(dir.z)<.9?V(0,0,1):V(0,1,0);p.copy(fallback).addScaledVector(dir,-fallback.dot(dir));}p.normalize();
   return{E:S.clone().addScaledVector(dir,a).addScaledVector(p,h),T:S.clone().addScaledVector(dir,dist)}}
 const toLocalP=p=>p.clone().sub(G.position).applyQuaternion(Ginv),toLocalD=d=>d.clone().applyQuaternion(Ginv);
 const FRONT=V(0,0,1),UPB=V(0,1,0),PALM0=V(0,-1,0);
@@ -336,6 +338,8 @@ function poseArm(s,sd,T,pole,axis,ext,curl,palmWant,_pass2){
   const R=C.rest,S=R[s+'Arm'].p,res=ik(S,T,C.L.arm,C.L.fore,pole),E=res.E,W=res.T;
   const up=E.clone().sub(S).normalize(),fo=W.clone().sub(E).normalize();
   let palm=palmWant?palmWant.clone().addScaledVector(fo,-palmWant.dot(fo)).normalize():axis.clone().normalize().cross(fo).normalize();      // palma pedida o eje del agarre × antebrazo
+  // Preserve a valid wrist frame when the requested grip axis is parallel to the forearm.
+  if(palm.lengthSq()<1e-10){palm=V(0,0,1).addScaledVector(fo,-fo.z);if(palm.lengthSq()<1e-10)palm=V(sd,0,0).addScaledVector(fo,-sd*fo.x);palm.normalize();}
   if(_pass2&&GRIP_AX[s]){const pa=GRIP_AX[s].clone().cross(fo);if(pa.lengthSq()>1e-4){pa.normalize();if(pa.dot(palm)<0)pa.negate();palm=pa}}   // v130: palma según el eje REAL del puño
   // Neutral-grip and EZ-bar curls: keep humeral roll tied to the torso, not to the
   // projected forearm (which becomes ill-conditioned near elbow extension).
@@ -404,7 +408,11 @@ function poseLeg(s,ankleW,poleW,fwdW,floor,upW){
   const R=C.rest,H=R[s+'UpLeg'].p;ankleW=ankleW.clone();if(floor!=='abs')ankleW.y=R[s+'Foot'].p.y+.003+(floor||0);const T=toLocalP(ankleW),pole=toLocalD(poleW),fwd=toLocalD(fwdW).normalize(),upL=toLocalD(upW||UPV);
   const res=ik(H,T,C.L.thigh,C.L.shin,pole,LIM.kneeMaxFlex),K=res.E,A=res.T;
   const th=K.clone().sub(H).normalize(),sh=A.clone().sub(K).normalize();
+  // At near full extension the knee bend plane is poorly conditioned; use the foot heading
+  // as a reference only in that narrow range, preserving the original flexed pose.
   const kneeFront=sh.clone().addScaledVector(th,-sh.dot(th)).negate();
+  const kneeRef=fwd.clone().addScaledVector(th,-fwd.dot(th));
+  if(kneeFront.lengthSq()<.0025&&kneeRef.lengthSq()>1e-8){const w=1-rSS(0,.05,kneeFront.length());if(kneeFront.lengthSq()>1e-10)kneeFront.normalize();kneeFront.lerp(kneeRef.normalize(),w);}
   aim(s+'UpLeg',th,FRONT,kneeFront);
   aim(s+'Leg',sh,FRONT,fwd.clone().addScaledVector(sh,-fwd.dot(sh)));
   const d0=C.chain[s+'Foot'],dn=-d0.y,fw=Math.sqrt(Math.max(0,1-dn*dn));      // pie plano: misma inclinación que de pie
