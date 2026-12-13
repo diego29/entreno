@@ -337,7 +337,11 @@ function poseArm(s,sd,T,pole,axis,ext,curl,palmWant,_pass2){
   const up=E.clone().sub(S).normalize(),fo=W.clone().sub(E).normalize();
   let palm=palmWant?palmWant.clone().addScaledVector(fo,-palmWant.dot(fo)).normalize():axis.clone().normalize().cross(fo).normalize();      // palma pedida o eje del agarre × antebrazo
   if(_pass2&&GRIP_AX[s]){const pa=GRIP_AX[s].clone().cross(fo);if(pa.lengthSq()>1e-4){pa.normalize();if(pa.dot(palm)<0)pa.negate();palm=pa}}   // v130: palma según el eje REAL del puño
-  aim(s+'Arm',up,FRONT,fo.clone().addScaledVector(up,-fo.dot(up)));
+  // Neutral-grip curls: keep the humeral roll tied to the torso, not to the
+  // projected forearm (which becomes ill-conditioned near elbow extension).
+  // IK joint positions and the forearm/hand grip solver remain unchanged.
+  const armFront=ex.arm&&ex.arm.stableHumerus?FRONT:fo.clone().addScaledVector(up,-fo.dot(up));
+  aim(s+'Arm',up,FRONT,armFront);
   aim(s+'ForeArm',fo,PALM0,palm);
   const extQ=new THREE.Quaternion().setFromAxisAngle(fo.clone().cross(palm).normalize(),-ext*D2R); // dorso de la mano hacia atrás
   const hd=fo.clone().applyQuaternion(extQ),hp=palm.clone().applyQuaternion(extQ);
@@ -1555,7 +1559,7 @@ function ropeAfter(gw,grips){const a=gw('Right'),b=gw('Left'),m=a.clone().add(b)
   [['Right',a],['Left',b]].forEach(([s,g],i)=>{let ax=grips[s].ax.clone().applyQuaternion(G.quaternion).normalize();if(ax.dot(att.clone().sub(g))<0)ax.negate();
     const top=g.clone().addScaledVector(ax,.05),knob=g.clone().addScaledVector(ax,-.07);bar3(cb.ropes[i*2],att,top,1);bar3(cb.ropes[i*2+1],top,knob,1);cb.ends[i].position.copy(knob).addScaledVector(ax,-.02);alignY(cb.ends[i],ax)});
   cb.sleeve.position.copy(att);alignY(cb.sleeve,dir);cb.clip.position.copy(att).addScaledVector(dir,.04);cb.clip.lookAt(CB.P);between(cb.cab,att.clone().addScaledVector(dir,.06),CB.P)}
-const CURL_ARM=(grip,axis)=>({pole:sd=>V(0,-1,0),ext:0,curl:[55,80,60],axis:sd=>axis,palm:sd=>CURL.palm[sd]||V(0,0,1)});
+const CURL_ARM=(grip,axis)=>({pole:sd=>V(0,-1,0),ext:0,curl:[55,80,60],axis:sd=>axis,palm:sd=>CURL.palm[sd]||V(0,0,1),stableHumerus:grip==='neutro'});
 
 Object.assign(EX,{
   'curl-biceps-barra-z':{nombre:'Curl de bíceps con barra Z',grupo:'Brazo',equip:'ezb',show:['ez'],musc:{biceps:1,braquiorradial:.4},
