@@ -182,6 +182,36 @@
       return attr;
     });
 
+    // Refine the upper torso in the source pose, before inverse skinning.
+    // Use anatomical landmarks so the same correction scales to either avatar.
+    const landmark = name => {
+      const index = byName.get(name);
+      return index === undefined ? null : skeleton.bones[index].getWorldPosition(new THREE.Vector3());
+    };
+    const neck = landmark('Neck');
+    const left = landmark('LeftArm'), right = landmark('RightArm');
+    const head = landmark('Head');
+    const smooth = (a,b,x) => { const t = Math.max(0,Math.min(1,(x-a)/(b-a))); return t*t*(3-2*t); };
+    const shoulderCenter = left && right ? left.clone().add(right).multiplyScalar(.5) : null;
+    const halfWidth = left && right ? left.distanceTo(right)*.5 : 0;
+    const lateral = left && right ? left.clone().sub(right).normalize() : null;
+    const up = neck && head ? head.clone().sub(neck).normalize() : null;
+    const relative = new THREE.Vector3();
+    function refineShoulders(p) {
+      if (!neck || !shoulderCenter || !up || halfWidth < 1 || !lateral) return;
+      relative.copy(p).sub(shoulderCenter);
+      const x = Math.abs(relative.dot(lateral))/halfWidth;
+      const y = relative.dot(up)/halfWidth;
+      const neckY = neck.clone().sub(shoulderCenter).dot(up)/halfWidth;
+      // Taper to zero at the neck, upper arm and chest. Lift outer shoulder
+      // surface and soften the medial trapezius ridge without stretching limbs.
+      const band = smooth(-.65,-.12,y)*(1-smooth(neckY+.12,neckY+.55,y));
+      const trap = smooth(.12,.30,x)*(1-smooth(.55,.85,x));
+      const outer = smooth(.48,.85,x)*(1-smooth(1.05,1.40,x));
+      const ridge = smooth(-.02,.25,y)*(1-smooth(neckY,neckY+.25,y));
+      p.addScaledVector(up,halfWidth*band*(.105*outer-.13*trap*ridge));
+    }
+
     function blendFor(influences) {
       blend.elements.fill(0);
       for (const [bone, weight] of influences) {
@@ -218,6 +248,7 @@
       });
       blend.invert();
       unpose.setFromMatrix4(blend);
+      refineShoulders(point);
       point.applyMatrix4(worldToLocal).applyMatrix4(blend).toArray(position, i * 3);
       normal.set(data.getInt8(offset + 10), data.getInt8(offset + 11), data.getInt8(offset + 12))
         .applyMatrix3(normalToLocal).applyMatrix3(unpose).normalize().toArray(normals, i * 3);
