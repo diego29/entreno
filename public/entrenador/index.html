@@ -758,7 +758,7 @@ const DAYS=[["lun","L","Lunes"],["mar","M","Martes"],["mie","X","Miércoles"],["
 const GROUPS=["Pecho","Espalda","Hombro","Bíceps","Tríceps","Brazo","Core","Pierna","Glúteo","Pantorrilla","Cardio","Otro"];
 const RETIRED_TRI=new Set(["extension-triceps-polea-neutro","extension-triceps-polea-prono","extension-triceps-polea-doble-d"]);
 function retiredTri(x){return RETIRED_TRI.has(String(x.img||"").replace(/^anim:/,""))||/^l_extension_triceps_polea_(neutro|prono|doble_d)$/.test(x.id||"")||/^extensi[oó]n de tr[ií]ceps en polea con (agarre (neutro|prono)|doble d)$/i.test(String(x.name||"").trim());}
-function armGroup(x){if(x.pattern==="flex_codo")return "Bíceps";if(x.pattern==="ext_codo")return "Tríceps";if(x.group==="Brazo"){if(/b[ií]ceps|martillo|predicador/i.test(x.name||""))return "Bíceps";if(/tr[ií]ceps|press franc[eé]s/i.test(x.name||""))return "Tríceps";}return x.group;}
+function armGroup(x){if(/^(?:anim:)?(?:fondos-silla|press-cerrado-piso-mancuernas)$/.test(String(x.img||""))||/^fondos de tr[ií]ceps en una silla$|^press cerrado en el piso con mancuernas/i.test(String(x.name||"")))return "Tríceps";if(x.pattern==="flex_codo")return "Bíceps";if(x.pattern==="ext_codo")return "Tríceps";if(x.group==="Brazo"){if(/b[ií]ceps|martillo|predicador/i.test(x.name||""))return "Bíceps";if(/tr[ií]ceps|press franc[eé]s/i.test(x.name||""))return "Tríceps";}return x.group;}
 function activeLibrary(){return Object.values(S.library).filter(x=>!retiredTri(x)).map(x=>({...x,group:armGroup(x)}));}
 const ICON={
   up:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 15l6-6 6 6"/></svg>',
