@@ -63,7 +63,31 @@ function pairUp(ex){const n=ex.length,memo=new Map();
       const t=best(used|(1<<i)|(1<<j));if(t.p+1>r.p||(t.p+1===r.p&&t.s+sc>r.s))r={p:t.p+1,s:t.s+sc,seq:[[i,j]].concat(t.seq)}}
     memo.set(used,r);return r};
   return best(0).seq.flatMap(g=>g.length===2?[{...ex[g[0]],ss:true},{...ex[g[1]],ss:false}]:[{...ex[g[0]],ss:false}])}
-function makeWeek(lib,a){
+function gymEquipment(x){
+  const name=x.name||"";
+  if(x.equip==="db"||/mancuerna/i.test(name))return"manc";
+  if(/polea|cable/i.test(name))return"polea";
+  if(x.load==="plates1"||/m[aá]quina|smith|hack|prensa|nautilus|hammer|tko/i.test(name))return"maq";
+  if(x.load||x.equip==="fixbar"||/con barra|barra z/i.test(name))return"barra";
+  if(x.bw||BODYW.test(name)||/lagartija|dominada/i.test(name))return"cuerpo";
+  return"";
+}
+function fitSession(exercises, minutes, priority, allowPairs){
+  const time=Math.max(10,Number(minutes)||0)*60;
+  const counts=exercises.map(e=>({...e,sets:Math.max(1,Number(e.sets)||1),ss:false}));
+  const score=e=>(priority.has(e.pattern)?4:0)+(ISOL.test(e.pattern||"")?0:2);
+  counts.sort((a,b)=>score(b)-score(a));
+  const plan=()=>allowPairs?pairUp(counts.map(e=>({...e}))):counts;
+  const seconds=ex=>180+ex.reduce((total,e)=>total+Number(e.sets)*(e.uni?80:45)+Number(e.sets)*(e.ss?0:Number(e.rest)||0),0);
+  while(counts.length>1&&seconds(plan())>time){
+    const last=counts.at(-1);
+    if(last.sets>1)last.sets--;
+    else counts.pop();
+  }
+  if(counts.length===1)while(counts[0].sets>1&&seconds(counts)>time)counts[0].sets--;
+  return plan();
+}
+function makeWeek(lib,a,context={}){
   /* v158: lesiones (zona, nivel, lado, movimiento que duele y diagnóstico) con PERFIL.reglas; músculos prioritarios,
      actividad diaria y cardio del cuestionario.
      v159: formato por tiempo (PERFIL.formato), mínimo 4 ejercicios por día, sin repetir el patrón de una zona
@@ -88,6 +112,7 @@ function makeWeek(lib,a){
   const F=PERFIL.formato(a),reps=PERFIL.reps(a),pesado=a.act==="fisico";
   const prio=(a.prio||[]).filter(p=>PERFIL.PRIO[p]),prioPats=new Set(prio.flatMap(p=>PERFIL.PRIO[p]));
   const absMode=prio.includes("abdomen")?"si":a.abs;
+  const gymPrefs=new Set((a.preferGym||[]).filter(x=>x!=="ning"));
   const machine=x=>/m[aá]quina|polea|prensa|smith|hack|jal[oó]n/i.test(x.name||"");
   const isUni=x=>!!x.uni||/una (mano|pierna)|unilateral|alternad|concentrado|b[uú]lgara|zancada/i.test(x.name||"");
   const hurtPat=p=>!!R.note(p||"");      // el patrón carga una zona con molestia (no diagnosticada)
@@ -98,21 +123,21 @@ function makeWeek(lib,a){
         return{id:"fb_silla"+(used.has("fb_silla")?"2":""),name:"Sentadilla a la silla",pattern:pat,bw:true,lvl:0,
           notes:"Siéntate despacio en la orilla de una silla y párate sin impulsarte con las manos"};
       const o=(home?[...casaL,...all.filter(x=>homeOK(x,eq)&&!casaL.some(c=>exKey(c.name)===exKey(x.name||"")))]:all).filter(x=>x.pattern===pat&&!R.banned(x)&&!dayN.has(exKey(x.name||"")));
-      if(o.length){o.sort((p,q)=>(usedK(p,home)-usedK(q,home))||(home?homeRank2(q)-homeRank2(p):0)||(uni?(isUni(q)*2+/mancuerna/i.test(q.name||"")-isUni(p)*2-/mancuerna/i.test(p.name||"")):0)||(nuevo&&!home?(machine(q)-machine(p)):0)||(p.name||"").localeCompare(q.name||""));return o[0]}
+      if(o.length){o.sort((p,q)=>(usedK(p,home)-usedK(q,home))||(home?homeRank2(q)-homeRank2(p):Number(gymPrefs.has(gymEquipment(q)))-Number(gymPrefs.has(gymEquipment(p))))||(uni?(isUni(q)*2+/mancuerna/i.test(q.name||"")-isUni(p)*2-/mancuerna/i.test(p.name||"")):0)||(nuevo&&!home?(machine(q)-machine(p)):0)||(p.name||"").localeCompare(q.name||""));return o[0]}
       if(home&&HOMEFB[pat]){let nm=HOMEFB[pat];if(pat==="ext_codo"&&eq.has("banco"))nm="Fondos en banco o silla";if(pat==="empuje_h"&&exp===0)nm="Flexiones con rodillas apoyadas";if(pat==="jalon_v"&&eq.has("barra"))continue;
         if(R.banned({pattern:pat,name:nm})||dayN.has(exKey(nm)))continue;
         return{id:"fb_"+pat+(used.has("fb_"+pat)?"2":""),name:nm,pattern:pat,bw:true}}}return null};
   const n=PERFIL.diasOk(a),DK=diasK(a,n);
   const plan=a.dur==="20"?DK.map((_,i)=>XPRESS[i%2]):SPLITS[n];
   plan.forEach(([title,pats],di)=>{
+    const direct=new Set(pats.flatMap(p=>p.split("|")));
+    const earlier=prio.flatMap(p=>PERFIL.PRIO[p]).find(p=>direct.has(p));
+    const accessory=prio.flatMap(p=>PERFIL.PRIO[p]).find(p=>!R.bannedPat(p)&&ISOL.test(p));
+    const lead=earlier||(di>=2&&!risk&&a.dur!=="20"?accessory:null);
+    if(lead)pats=[lead,...pats.filter(p=>p!==lead)];
     const home=a.lugar==="casa"||(a.lugar==="ambos"&&di%2===1);let ex=[];const cap=F.nEx;
     const add=(pt,strict)=>{const L=pick(pt,home,ex,strict);if(!L)return false;used.add(L.id);if(home)(usedNeed[L.pattern]=usedNeed[L.pattern]||new Set()).add(L.need||"bw");ex.push(mk(L,false));return true};
     for(const pt of pats){if(ex.length>=cap)break;add(pt)}
-    /* músculo prioritario: un ejercicio más de ese grupo si el día lo trabaja (no en express ni en biseries; ahí solo +1 serie) */
-    if(prio.length&&!F.ss&&a.dur!=="20"){const dayP=new Set(pats.flatMap(x=>x.split("|")));
-      for(const pr of prio){const g=PERFIL.PRIO[pr];if(pr==="abdomen"||!g.some(x=>dayP.has(x)))continue;
-        const have=new Set(ex.map(e=>e.pattern));const pat=g.find(x=>!have.has(x))||g.find(x=>dayP.has(x));
-        if(pat&&add(pat))break}}
     /* v159: si las lesiones dejaron el día corto, se rellena con patrones permitidos de otro grupo */
     const min=Math.min(cap,4);let tt=title;
     if(ex.length<min){const kind=F.multi?"multi":/Superior|Empuje|Jal/.test(title)?"sup":/Inferior|Pierna/.test(title)?"inf":"todo";
@@ -123,12 +148,16 @@ function makeWeek(lib,a){
     const abs=absMode==="si"||(absMode==="alg"&&di%2===0);
     if(abs&&!ex.some(e=>/core/.test(e.pattern))){const L=pick(di%2?"core_flex|core_estab":"core_estab|core_flex",home,ex);if(L){used.add(L.id);ex.push(mk(L,true))}}
     let cd=null;if(cp&&(!cp.alterno||di%2===0)){cd={machine:cp.machine,min:cp.min};if(home&&cd.machine!=="Bicicleta fija")cd.machine="Caminar afuera"}
+    const budget={20:30,45:60,60:75}[a.dur]||60;
+    const estimated=3+ex.reduce((n,e)=>n+(Number(e.sets)||0)*((e.uni?80:45)+(e.ss?0:Number(e.rest)||0))/60,0);
+    if(estimated>budget)ex=fitSession(ex,budget,prioPats,F.ss);
     if(ex.length)week[DK[di]]={title:tt+(a.lugar==="ambos"?(home?" · casa":" · gym"):""),exercises:ex,...(cd?{cardio:cd}:{})}});
   function mk(L,core){const iso=ISOL.test(L.pattern||"");let sets=F.sets;
     if(core)sets=2;
     else{if(nuevo&&iso&&!risk)sets=Math.max(2,sets-1);
       if(pesado&&a.dur==="60"&&!iso&&!risk)sets=Math.max(2,sets-1);   // trabajo físico pesado: una serie menos en los básicos (solo en 60+)
-      if(prioPats.has(L.pattern)&&!risk)sets=Math.min(4,sets+1)}
+      if(context.recovery==="baja")sets=Math.max(1,sets-1);
+      if(context.tolerated?.[L.pattern]&&exp>=2&&!risk)sets=Math.min(4,sets+1)}
     const bwC=L.bw||(L.casa&&!L.need);   // en casa sin mancuernas ni ligas: peso corporal o mochila
     let rp=/core_estab/.test(L.pattern)?(L.reps||"30"):core?"15":bwC&&!risk?"12-15":reps;
     if(rp==="6-8"&&hurtPat(L.pattern))rp="8-10";                   // nada pesado donde hay molestia
@@ -139,5 +168,5 @@ function makeWeek(lib,a){
     return{name:L.name,pattern:L.pattern||"",...(L.bw||L.casa?{}:{libId:L.id}),sets:String(sets),reps:rp,rest:String(iso||core?F.restIso:F.rest),
       weight:bandW,unit:L.band?"liga":"lb",...(L.band?{band:L.band}:{}),media:L.media||"",notes:nt,...(L.img?{img:L.img}:{}),load:L.load||"",bar:L.bar??"",equip:L.equip||"",uni:!!L.uni,barType:L.barType||"",ss:false}}
   return week}
-window.ARMAR={makeWeek,casaCat,SDAYS,diasK,ISOL};
+window.ARMAR={makeWeek,fitSession,casaCat,SDAYS,diasK,ISOL};
 })();

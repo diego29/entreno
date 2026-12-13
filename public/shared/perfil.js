@@ -66,6 +66,7 @@
     {id:"exp",sec:"Sobre ti",t:"¿Cuánto tiempo llevas entrenando con pesas?",o:[["0","Nunca o casi nunca"],["1","Menos de 6 meses"],["2","De 6 meses a 2 años"],["3","Más de 2 años"]]},
     {id:"act",sec:"Sobre ti",t:"¿Cómo es tu día normal?",h:"Fuera del gym.",o:[["sentado","Sentado casi todo el día","Oficina, escuela, manejar"],["pie","De pie o caminando buena parte","Tienda, mesero, maestro"],["fisico","Trabajo físico pesado","Cargar, construcción, almacén"]]},
     {id:"lugar",sec:"Dónde y con qué",t:"¿Dónde vas a entrenar?",o:[["gym","En el gym","Con máquinas, poleas y pesos libres"],["casa","En casa"],["ambos","Las dos","Unos días gym y otros en casa"]]},
+    {id:"preferGym",sec:"Dónde y con qué",t:"¿Qué equipo prefieres en el gimnasio?",h:"Puedes elegir varias opciones.",multi:1,none:"ning",when:function(a){return (a.lugar==="gym"||a.lugar==="ambos")&&+a.exp>=2},o:[["maq","Máquinas"],["manc","Mancuernas"],["barra","Barras"],["polea","Poleas"],["cuerpo","Peso corporal"],["ning","Sin preferencias"]]},
     {id:"equipo",sec:"Dónde y con qué",t:"¿Qué material tienes en casa?",h:"Elige todo lo que tengas. Con eso armamos tu rutina.",multi:1,none:"nada",when:function(a){return a.lugar&&a.lugar!=="gym"},o:[["manc","Mancuernas básicas"],["ligasC","Ligas cortas"],["ligasL","Ligas largas"],["tapete","Tapete"],["nada","Nada, solo mi cuerpo"]]},
     {id:"manc",sec:"Dónde y con qué",t:"¿Cómo son tus mancuernas?",when:function(a){return a.lugar!=="gym"&&(a.equipo||[]).indexOf("manc")>=0},o:[["par","Un solo par","Mismo peso para todo"],["varias","Dos o tres pares","Ligeras, medianas y pesadas"],["ajus","Ajustables","Puedo cambiar el peso"]]},
     /* v164: qué puede hacer hoy con su propio peso. De aquí arranca la escalera de cada patrón en casa
@@ -143,6 +144,7 @@
       :{nEx:6,ss:true,sets:3,rest:120,restIso:120,rir:"2–3",txt:"3 biseries de 3 series · 2 min entre biseries"};
     else f={nEx:nuevo?5:6,ss:false,sets:3,rest:a.obj==="grasa"?90:120,restIso:a.obj==="grasa"?60:90,rir:nuevo?"2–3":"1–2",
       txt:(nuevo?"5":"6")+" ejercicios × 3 series · "+(a.obj==="grasa"?"90 s":"2 min")+" en básicos"};
+    if(nuevo||a.obj==="volver"||a.obj==="salud"||a.act==="fisico")f.sets=2;
     if(r){f.sets=2;f.rest=Math.max(f.rest,emb?120:90);f.restIso=Math.max(f.restIso,emb?120:90);f.rir="3+"}
     f.intens=f.rir==="1–2"?"Pesado: que te queden 1–2 reps":f.rir==="2–3"?"Media: que te queden 2–3 reps":"Suave: que te queden 3 o más reps";
     return f}

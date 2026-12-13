@@ -57,18 +57,72 @@ async function start() {
     onSnapshot: (cb, err) => F.onSnapshot(r, s => cb(s.exists() ? { id: s.id, ...s.data() } : null), e => err && err(errCode(e)))
   });
   const listen = (q, cb, err) => F.onSnapshot(q, s => cb(wrapSnap(s)), e => err && err(errCode(e)));
+  // Create-only write preconditions apply to Coach as well as Cliente.
+  // Unlike a queued set(), an unsuccessful request cannot overwrite an existing workout.
+  const encodeValue = value => {
+    if (value == null) return {nullValue: null};
+    if (typeof value === "string") return {stringValue: value};
+    if (typeof value === "boolean") return {booleanValue: value};
+    if (typeof value === "number") return Number.isSafeInteger(value)
+      ? {integerValue: String(value)} : {doubleValue: value};
+    if (Array.isArray(value)) return {arrayValue: {values: value.map(encodeValue)}};
+    return {mapValue: {fields: encodeFields(value)}};
+  };
+  const encodeFields = data => Object.fromEntries(Object.entries(data).map(([key, value]) => [key, encodeValue(value)]));
+  const databasePath = "projects/" + firebaseConfig.projectId + "/databases/(default)/documents";
+  const commitWorkout = async item => {
+    const user = auth.currentUser;
+    if (!user) throw new Error("Authentication required");
+    const token = await user.getIdToken();
+    const response = await fetch("https://firestore.googleapis.com/v1/" + databasePath + ":commit", {
+      method: "POST",
+      headers: {"Authorization": "Bearer " + token, "Content-Type": "application/json"},
+      body: JSON.stringify({writes: item.docs.map(({path, data}) => ({
+        update: {name: databasePath + "/" + path, fields: encodeFields(clean(data))},
+        currentDocument: {exists: false}
+      }))}),
+      signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined
+    });
+    if (response.ok) return "confirmed";
+    if (![400, 403, 409, 412].includes(response.status)) throw new Error("Workout commit " + response.status);
+    // A concurrent closer, or a request whose acknowledgment was lost, may have saved it.
+    const snap = await timeout(F.getDocFromServer(F.doc(fs, "sessions/" + item.workout)), 12000);
+    if (!snap.exists() || snap.data().clientId !== item.clientId) throw new Error("Workout commit " + response.status);
+    return snap.data().saveAttempt === item.attempt ? "confirmed" : "conflict";
+  };
+  const clearWorkoutLive = (clientId, startedAt) => F.runTransaction(fs, async tx => {
+    const ref = F.doc(fs, "live/" + clientId);
+    const snap = await tx.get(ref);
+    if (snap.exists() && snap.data().startedAt === startedAt) tx.delete(ref);
+  });
+  const publishWorkoutLive = (clientId, data, expectedRevision) => F.runTransaction(fs, async tx => {
+    const ref = F.doc(fs, "live/" + clientId);
+    const snap = await tx.get(ref);
+    const current = snap.data();
+    if (current?.startedAt && current.startedAt !== data.startedAt &&
+        Date.now() - (current.updatedAt || 0) < 8 * 3600e3) return false;
+    const revision = current?.startedAt === data.startedAt ? current.rev || 0 : 0;
+    if (revision !== expectedRevision) return false;
+    tx.set(ref, clean({...data, rev:revision+1,
+      hbC:data.hbC??current?.hbC??0, hbT:data.hbT??current?.hbT??0}));
+    return true;
+  });
   const db = {
+    publishWorkoutLive,
+    commitWorkout,
+    clearWorkoutLive,
     collection: path => ({ onSnapshot: (cb, err) => listen(F.collection(fs, path), cb, err) }),
     query: (path, field, value) => ({
       onSnapshot: (cb, err) => listen(F.query(F.collection(fs, path), F.where(field, "==", value)), cb, err),
       get: async () => wrapSnap(await timeout(F.getDocs(F.query(F.collection(fs, path), F.where(field, "==", value))), 12000))
     }),
     doc: path => wrapRef(F.doc(fs, path)),
-    batchSet: async (items) => { // [{path, data}] en bloques de 400
+    batchSet: async (items, opt) => { // [{path, data}] en bloques de 400
+      if (opt?.confirm && items.length > 400) throw { code: "batch_too_large" };
       for (let i = 0; i < items.length; i += 400) {
         const b = F.writeBatch(fs);
         items.slice(i, i + 400).forEach(it => b.set(F.doc(fs, it.path), clean(it.data)));
-        await write(b.commit());
+        await write(b.commit(), opt?.confirm);
       }
     }
   };

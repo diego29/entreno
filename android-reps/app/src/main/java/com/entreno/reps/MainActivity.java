@@ -16,6 +16,13 @@ import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.MimeTypeMap;
+import android.webkit.ServiceWorkerClient;
+import android.webkit.ServiceWorkerController;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Collections;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -47,6 +54,14 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         RestReceiver.ensureChannel(this);
         takeAuth(getIntent());
+        if (BuildConfig.BUNDLED_BETA) {
+            ServiceWorkerController.getInstance().setServiceWorkerClient(new ServiceWorkerClient() {
+                @Override
+                public WebResourceResponse shouldInterceptRequest(WebResourceRequest request) {
+                    return betaAsset(request);
+                }
+            });
+        }
         web = new WebView(this);
         setContentView(web);
         WebSettings s = web.getSettings();
@@ -59,6 +74,11 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "RepsNative");
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return BuildConfig.BUNDLED_BETA ? betaAsset(request) : null;
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
@@ -74,6 +94,33 @@ public class MainActivity extends Activity {
             getSharedPreferences("reps", MODE_PRIVATE).edit().putBoolean("setup", true).apply();
             if (needsNotifPermission()) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
             else askBattery();
+        }
+    }
+
+    private WebResourceResponse betaAsset(WebResourceRequest request) {
+        Uri url = request.getUrl();
+        if (!"GET".equals(request.getMethod()) || !"https".equals(url.getScheme())
+                || !HOST.equals(url.getHost()) || (url.getPort() != -1 && url.getPort() != 443)) {
+            return null;
+        }
+        String path = url.getPath();
+        if (path == null || !path.matches("/[A-Za-z0-9/_.-]*") || path.contains("..")) return null;
+        if (path.endsWith("/")) path += "index.html";
+        if (!path.substring(path.lastIndexOf('/') + 1).contains(".")) path += "/index.html";
+        try {
+            InputStream stream = getAssets().open("reps-web" + path);
+            String extension = path.substring(path.lastIndexOf('.') + 1);
+            String mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension);
+            if (extension.equals("js")) mime = "application/javascript";
+            if (extension.equals("webmanifest")) mime = "application/manifest+json";
+            if (extension.equals("glb")) mime = "model/gltf-binary";
+            if (mime == null) mime = "application/octet-stream";
+            String encoding = mime.startsWith("text/") || mime.equals("application/javascript")
+                    || mime.equals("application/json") || mime.equals("application/manifest+json") ? "UTF-8" : null;
+            return new WebResourceResponse(mime, encoding, 200, "OK",
+                    Collections.singletonMap("Cache-Control", "no-store"), stream);
+        } catch (IOException ex) {
+            return null;
         }
     }
 
