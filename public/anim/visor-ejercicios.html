@@ -792,7 +792,7 @@ const standLegs=sd=>{const pF=C.rest[(sd<0?'Right':'Left')+'Foot'].p;return{ankl
 Object.assign(EX,{
   'extension-triceps-polea-soga':{nombre:'Extensión de tríceps en polea con soga',grupo:'Brazo',equip:'cross',show:['cable','cross'],musc:{triceps:1},
     body:{stand:true,rx:10},leg:standLegs,cable:{dist:.48,y:Sw=>Math.min(1.9,Sw.y+.5)},
-    arm:{pole:sd=>V(sd*.15,0,-1),ext:5,curl:[50,80,60],axis:sd=>V(0,-sd,0),palm:sd=>V(-sd,0,0)},place:()=>placeCrossFP(),
+    arm:{pole:sd=>V(sd*.15,0,-1),ext:5,curl:[50,80,60],axis:sd=>V(0,-sd,0),palm:sd=>V(-sd,0,0),stableHumerus:true},place:()=>placeCrossFP(),
     hand:(s,sd,p)=>pushdown(s,sd,p,.08,null),
     after:(p,gw,grips)=>{const a=gw('Right'),b=gw('Left'),m=a.clone().add(b).multiplyScalar(.5),dir=CB.P.clone().sub(m).normalize(),att=m.clone().addScaledVector(dir,.28);
       cb.ropes.forEach(r=>r.visible=true);cb.ends.forEach(r=>r.visible=true);cb.sleeve.visible=true;
@@ -802,7 +802,7 @@ Object.assign(EX,{
     cam:{t:V(0,1.2,.25),yaw:-1.25,pitch:.15,dist:4.3}},
   'extension-triceps-polea-barra':{nombre:'Extensión de tríceps en polea con barra',grupo:'Brazo',equip:'cross',show:['cable','tbar','cross'],musc:{triceps:1},
     body:{stand:true,rx:10},leg:standLegs,cable:{dist:.48,y:Sw=>Math.min(1.9,Sw.y+.5)},
-    arm:{pole:sd=>V(sd*.15,0,-1),ext:10,curl:[45,75,50],axis:sd=>V(1,0,0)},place:()=>placeCrossFP(),
+    arm:{pole:sd=>V(sd*.15,0,-1),ext:10,curl:[45,75,50],axis:sd=>V(1,0,0),stableHumerus:true},place:()=>placeCrossFP(),
     hand:(s,sd,p)=>pushdown(s,sd,p,.13,.13),
     after:(p,gw)=>{const a=gw('Right'),b=gw('Left'),m=a.clone().add(b).multiplyScalar(.5);EQ.tbar.position.copy(m);
       cb.ropes.forEach(r=>r.visible=false);cb.ends.forEach(r=>r.visible=false);cb.sleeve.visible=false;
@@ -3763,7 +3763,7 @@ Object.assign(EX,{
     cam:{t:V(0,1.15,0),yaw:-.75,pitch:.15,dist:4.2}},
   // FLEXIÓN DE CODO · curl de bíceps alternado con giro (supino)
   'curl-biceps-mancuernas':{nombre:'Curl de bíceps alternado con mancuernas',grupo:'Brazo',equip:'dumbbell',show:['dbR','dbL'],musc:{biceps:1,braquial:.5},
-    body:{stand:true},leg:standLegs,arm:CURL_ARM('sup',V(1,0,0)),clear:.03,hand:(s,sd,p)=>curlHand(s,sd,p,{a0:6,a1:134,grip:'sup',alt:true,ex:.12,ez:.04}),
+    body:{stand:true},leg:standLegs,arm:{...CURL_ARM('sup',V(1,0,0)),stableHumerus:true},clear:.03,hand:(s,sd,p)=>curlHand(s,sd,p,{a0:6,a1:134,grip:'sup',alt:true,ex:.12,ez:.04}),
     after:p=>curlAltAfter(p),cam:{t:V(0,1.1,0),yaw:.75,pitch:.1,dist:3.3}},
   // HOMBRO POSTERIOR · pájaros: cadera atrás, torso inclinado ~60°, brazos abren hacia los lados hasta la línea de los hombros
   'pajaros-mancuernas':{nombre:'Pájaros (apertura posterior inclinado) con mancuernas',grupo:'Hombro',equip:'dumbbell',show:['dbR','dbL'],musc:{deltPost:1,espalda:.6},
@@ -4414,7 +4414,7 @@ const PULLA={a0:6,a1:78};
 Object.assign(EX,{
   // FLEXIÓN DE CODO · curl pisando la liga con los dos pies, una punta en cada mano
   'curl-liga-larga':{nombre:'Curl de bíceps con liga larga',grupo:'Brazo',equip:'casa',liga:'larga',ligaDef:1,show:['liga'],musc:{biceps:1,braquial:.5},
-    body:{stand:true},leg:standLegs,arm:CURL_ARM('sup',V(1,0,0)),clear:.03,gripR:.011,hand:(s,sd,p)=>curlHand(s,sd,p,{a0:8,a1:130,grip:'sup',ex:.07,ez:.05}),
+    body:{stand:true},leg:standLegs,arm:{...CURL_ARM('sup',V(1,0,0)),stableHumerus:true},clear:.03,gripR:.011,hand:(s,sd,p)=>curlHand(s,sd,p,{a0:8,a1:130,grip:'sup',ex:.07,ez:.05}),
     after:(p,gw,grips)=>{ligaIni();ligaPies2(gw,grips);ligaFin()},cam:{t:V(0,1,0),yaw:.75,pitch:.1,dist:3.4}},
   // HOMBRO LATERAL · a una mano: una punta bajo el pie derecho y la otra en la mano derecha; la izquierda en la cintura
   'elevacion-lateral-liga':{nombre:'Elevación lateral con liga larga a una mano',grupo:'Hombro',equip:'casa',liga:'larga',ligaDef:0,show:['liga'],musc:{deltLat:1,deltAnt:.3},
