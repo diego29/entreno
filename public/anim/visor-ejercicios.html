@@ -334,8 +334,25 @@ function snapGrip(s,c){const L=gripCands();if(!L.length)return;let best=null,bd=
     if(d<bd){bd=d;best={pt,a,r:m.geometry.parameters.radiusTop*Math.abs(m.scale.x)}}});
   if(best){GRIP_PT[s]=best.pt;GRIP_AX[s]=best.a;GRIP_R[s]=best.r}}
 function gripR(){if(ex.gripR)return ex.gripR;return{machine:.023,lat:.021,barbell:.0145,ez:.0145,fbar:.0145,dumbbell:.016,cross:.017}[ex.equip]||.018}
+// Cable pushdowns: constrain the actual IK elbow circle, including grip refinement passes.
+function pushdownElbowPole(S,res,sd,pole){
+  const dir=res.T.clone().sub(S).normalize(),v=res.E.clone().sub(S),center=S.clone().addScaledVector(dir,v.dot(dir)),radial=res.E.clone().sub(center),h=radial.length();
+  const outward=V(sd,0,0),lat=outward.clone().addScaledVector(dir,-outward.dot(dir)),l=lat.length();
+  if(h<1e-6||l<1e-6)return pole;
+  const m=C.met,sy=C.rest.RightArm.p.y,hy=C.rest.Hips.p.y,cy=(hy+sy)/2-.02,ry=(sy-hy)/2+.07;
+  const edge=(m.torsoW+.01)*Math.sqrt(Math.max(0,1-Math.pow((res.E.y-cy)/ry,2)));
+  const minX=Math.max(Math.abs(S.x)-.005,edge+.05);
+  if(sd*res.E.x>=minX)return pole;
+  lat.multiplyScalar(1/l);radial.multiplyScalar(1/h);
+  const k=Math.max(-1,Math.min(1,(minX-sd*center.x)/(h*l)));
+  const tangent=radial.clone().addScaledVector(lat,-radial.dot(lat));
+  if(tangent.lengthSq()<1e-10){tangent.copy(dir).cross(lat);if(tangent.y>0)tangent.negate();}
+  return lat.multiplyScalar(k).addScaledVector(tangent.normalize(),Math.sqrt(Math.max(0,1-k*k)));
+}
 function poseArm(s,sd,T,pole,axis,ext,curl,palmWant,_pass2){
-  const R=C.rest,S=R[s+'Arm'].p,res=ik(S,T,C.L.arm,C.L.fore,pole),E=res.E,W=res.T;
+  const R=C.rest,S=R[s+'Arm'].p;let res=ik(S,T,C.L.arm,C.L.fore,pole);
+  if(ex.arm&&ex.arm.pushdownClearance){pole=pushdownElbowPole(S,res,sd,pole);res=ik(S,T,C.L.arm,C.L.fore,pole);}
+  const E=res.E,W=res.T;
   const up=E.clone().sub(S).normalize(),fo=W.clone().sub(E).normalize();
   let palm=palmWant?palmWant.clone().addScaledVector(fo,-palmWant.dot(fo)).normalize():axis.clone().normalize().cross(fo).normalize();      // palma pedida o eje del agarre × antebrazo
   // Preserve a valid wrist frame when the requested grip axis is parallel to the forearm.
@@ -359,7 +376,7 @@ function poseArm(s,sd,T,pole,axis,ext,curl,palmWant,_pass2){
   const gD=grab?Math.min(.085,(C.kd[s]||.095)-rG-.006):.085;
   // agarre fijo (palanca de máquina): GRIP_PT[s] es el centro real del puño; la muñeca se resuelve para que la palma quede sobre él
   const n2=_pass2||0;
-  if(grab&&!n2&&!GRIP_PT[s])snapGrip(s,W.clone().addScaledVector(hd,.085).addScaledVector(hp,.03));
+  if(grab&&!n2&&!GRIP_PT[s]&&!(ex.arm&&ex.arm.pushdownClearance))snapGrip(s,W.clone().addScaledVector(hd,.085).addScaledVector(hp,.03));
   if(grab&&n2<3){const Gp=GRIP_PT[s]||(n2?null:W.clone().addScaledVector(hd,.085).addScaledVector(hp,.03));
     if(Gp){if(!n2&&!GRIP_PT[s])GRIP_PT[s]=Gp;return poseArm(s,sd,Gp.clone().addScaledVector(hd,-gD).addScaledVector(hp,-po),pole,axis,ext,curl,palmWant,n2+1)}}
   if(n2){GRIP_PT[s]=null;GRIP_AX[s]=null;GRIP_R[s]=null}
@@ -793,7 +810,7 @@ const standLegs=sd=>{const pF=C.rest[(sd<0?'Right':'Left')+'Foot'].p;return{ankl
 Object.assign(EX,{
   'extension-triceps-polea-soga':{nombre:'Extensión de tríceps en polea con soga',grupo:'Brazo',equip:'cross',show:['cable','cross'],musc:{triceps:1},
     body:{stand:true,rx:10},leg:standLegs,cable:{dist:.48,y:Sw=>Math.min(1.9,Sw.y+.5)},
-    arm:{pole:sd=>V(sd*.15,0,-1),ext:5,curl:[50,80,60],axis:sd=>V(0,-sd,0),palm:sd=>V(-sd,0,0),stableHumerus:true},place:()=>placeCrossFP(),
+    arm:{pole:sd=>V(sd*.15,0,-1),ext:5,curl:[50,80,60],axis:sd=>V(0,-sd,0),palm:sd=>V(-sd,0,0),stableHumerus:true,pushdownClearance:true},place:()=>placeCrossFP(),
     hand:(s,sd,p)=>pushdown(s,sd,p,.08,null),
     after:(p,gw,grips)=>{const a=gw('Right'),b=gw('Left'),m=a.clone().add(b).multiplyScalar(.5),dir=CB.P.clone().sub(m).normalize(),att=m.clone().addScaledVector(dir,.28);
       cb.ropes.forEach(r=>r.visible=true);cb.ends.forEach(r=>r.visible=true);cb.sleeve.visible=true;
@@ -803,7 +820,7 @@ Object.assign(EX,{
     cam:{t:V(0,1.2,.25),yaw:-1.25,pitch:.15,dist:4.3}},
   'extension-triceps-polea-barra':{nombre:'Extensión de tríceps en polea con barra',grupo:'Brazo',equip:'cross',show:['cable','tbar','cross'],musc:{triceps:1},
     body:{stand:true,rx:10},leg:standLegs,cable:{dist:.48,y:Sw=>Math.min(1.9,Sw.y+.5)},
-    arm:{pole:sd=>V(sd*.15,0,-1),ext:10,curl:[45,75,50],axis:sd=>V(1,0,0),stableHumerus:true},place:()=>placeCrossFP(),
+    arm:{pole:sd=>V(sd*.15,0,-1),ext:10,curl:[45,75,50],axis:sd=>V(1,0,0),stableHumerus:true,pushdownClearance:true},place:()=>placeCrossFP(),
     hand:(s,sd,p)=>pushdown(s,sd,p,.13,.13),
     after:(p,gw)=>{const a=gw('Right'),b=gw('Left'),m=a.clone().add(b).multiplyScalar(.5);EQ.tbar.position.copy(m);
       cb.ropes.forEach(r=>r.visible=false);cb.ends.forEach(r=>r.visible=false);cb.sleeve.visible=false;
@@ -2867,7 +2884,7 @@ EX['jalon-pecho-cerrado-triangulo']={...EX['jalon-pecho-doble-d'],oculto:true};
 EX['jalon-pecho-soga']={...EX['jalon-pecho-cerrado-neutro'],oculto:true};
 // tríceps en polea con los agarres cerrados
 const TRB=EX['extension-triceps-polea-barra'];
-function mkTri(id,nombre,k,v){const W=AGD[k].g;EX[id]={...TRB,nombre,var:v,ag:k,show:['cable','cross','ag'],arm:Object.assign(armOf(k),{pole:sd=>V(sd*.15,0,-1)}),
+function mkTri(id,nombre,k,v){const W=AGD[k].g;EX[id]={...TRB,nombre,var:v,ag:k,show:['cable','cross','ag'],arm:Object.assign(armOf(k),{pole:sd=>V(sd*.15,0,-1),stableHumerus:true,pushdownClearance:true}),
   hand:(s,sd,p)=>pushdown(s,sd,p,W,W),
   after:(p,gw)=>{cb.ropes.forEach(r=>r.visible=false);cb.ends.forEach(r=>r.visible=false);cb.sleeve.visible=false;EQ.tbar.visible=false;
     const e=agAt(k,gw);cb.clip.position.copy(e);cb.clip.lookAt(CB.P);between(cb.cab,e,CB.P);cxUp(p)}}}
