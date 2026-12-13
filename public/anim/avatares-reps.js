@@ -28,6 +28,7 @@
     const decoded = decode(await new Response(stream).arrayBuffer());
     const texture = await new THREE.TextureLoader().loadAsync(path + '-n.webp?v=1');
     texture.flipY = true;
+    decoded.model = model;
     return {decoded, texture};
   }
 
@@ -177,6 +178,7 @@
     const delta = new THREE.Vector3();
     const reference = classicReference(mesh, localSkin);
     const before = new URLSearchParams(location.search).get('anatomia') === 'antes';
+    const male = decoded.model === 'hombre';
     // Raise both shoulder pivots along the anatomical neck axis; preserve
     // segment lengths and let the existing pose engine use the new rest joints.
     if (!before) {
@@ -185,7 +187,7 @@
       if (l && r && neck && head) {
         const a = l.getWorldPosition(new THREE.Vector3()), b = r.getWorldPosition(new THREE.Vector3());
         const up = head.getWorldPosition(new THREE.Vector3()).sub(neck.getWorldPosition(new THREE.Vector3())).normalize();
-        const lift = a.distanceTo(b)*.025;
+        const lift = a.distanceTo(b)*(male?.008:.012);
         for (const arm of [l,r]) {
           const target = arm.getWorldPosition(new THREE.Vector3()).addScaledVector(up,lift);
           arm.position.copy(arm.parent.worldToLocal(target));
@@ -224,13 +226,13 @@
       const neckY = neck.clone().sub(shoulderCenter).dot(up)/halfWidth;
       // Taper to zero at the neck, upper arm and chest. Lift outer shoulder
       // surface and soften the medial trapezius ridge without stretching limbs.
-      const band = smooth(-.65,-.12,y)*(1-smooth(neckY+.12,neckY+.55,y));
+      const band = smooth(-.25,.04,y)*(1-smooth(neckY+.12,neckY+.55,y));
       const trap = smooth(.12,.30,x)*(1-smooth(.55,.85,x));
-      const outer = smooth(.48,.85,x)*(1-smooth(1.05,1.40,x));
+      const outer = smooth(.76,.95,x)*(1-smooth(1.08,1.30,x));
       const ridge = smooth(-.02,.25,y)*(1-smooth(neckY,neckY+.25,y));
       // Further reduce remaining upper trapezius elevation by 20% at the center of the mask.
       const correctedRidge = Math.max(0,y-.13*band*trap*ridge);
-      p.addScaledVector(up,halfWidth*band*(.105*outer-.13*trap*ridge-.20*trap*ridge*correctedRidge));
+      p.addScaledVector(up,halfWidth*band*(.065*outer-.13*trap*ridge-.20*trap*ridge*correctedRidge));
       // Rounded deltoid cap in the source T pose. Expand radially around
       // the proximal humerus, not around the neck or the entire upper arm.
       const signedX = relative.dot(lateral);
@@ -240,9 +242,10 @@
       radial.addScaledVector(lateral,-axial);
       const distance = radial.length()/halfWidth;
       const along = Math.abs(signedX)/halfWidth;
-      const cap = smooth(.80,1.03,along)*(1-smooth(1.20,1.55,along));
+      const cap = smooth(.94,1.08,along)*(1-smooth(1.22,1.46,along));
       const shell = smooth(.08,.20,distance)*(1-smooth(.48,.75,distance));
-      p.addScaledVector(radial,.18*cap*shell);
+      const aboveAxilla = smooth(-.32,-.06,y);
+      p.addScaledVector(radial,(male?.085:.12)*cap*shell*aboveAxilla);
 
     }
 
@@ -291,7 +294,18 @@
         for (const {sample, factor} of neighbors) {
           if (sample.deltas[k]) delta.addScaledVector(sample.deltas[k], factor);
         }
-        delta.multiplyScalar(morphStrength).applyMatrix3(unpose).toArray(attr.array, i * 3);
+        let strength = morphStrength;
+        if (!before && /^shoulder_up_/.test(attr.name) && shoulderCenter && halfWidth > 1 && lateral && up) {
+          // Keep the latissimus and thorax out of the shoulder corrective.
+          const sourceX = data.getInt16(offset,true)*.01;
+          const sourceY = data.getInt16(offset+2,true)*.01;
+          const sourceZ = data.getInt16(offset+4,true)*.01;
+          relative.set(sourceX,sourceY,sourceZ).sub(shoulderCenter);
+          const x = Math.abs(relative.dot(lateral))/halfWidth;
+          const y = relative.dot(up)/halfWidth;
+          strength *= smooth(.65,.98,x)*smooth(-.55,-.15,y);
+        }
+        delta.multiplyScalar(strength).applyMatrix3(unpose).toArray(attr.array, i * 3);
       });
       uv[i * 2] = data.getUint16(offset + 6, true) / 65535;
       uv[i * 2 + 1] = data.getUint16(offset + 8, true) / 65535;
