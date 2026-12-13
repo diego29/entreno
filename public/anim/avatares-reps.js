@@ -167,14 +167,33 @@
     const indices = new Uint16Array(indexCount);
     const worldToLocal = mesh.matrixWorld.clone().invert();
     const normalToLocal = new THREE.Matrix3().getNormalMatrix(worldToLocal);
-    const localSkin = skeleton.bones.map((bone, i) => mesh.bindMatrixInverse.clone()
+    const makeLocalSkin = () => skeleton.bones.map((bone, i) => mesh.bindMatrixInverse.clone()
       .multiply(bone.matrixWorld).multiply(skeleton.boneInverses[i]).multiply(mesh.bindMatrix));
+    let localSkin = makeLocalSkin();
     const blend = new THREE.Matrix4();
     const unpose = new THREE.Matrix3();
     const point = new THREE.Vector3();
     const normal = new THREE.Vector3();
     const delta = new THREE.Vector3();
     const reference = classicReference(mesh, localSkin);
+    const before = new URLSearchParams(location.search).get('anatomia') === 'antes';
+    // Raise both shoulder pivots along the anatomical neck axis; preserve
+    // segment lengths and let the existing pose engine use the new rest joints.
+    if (!before) {
+      const get = n => skeleton.bones[byName.get(n)];
+      const l = get('LeftArm'), r = get('RightArm'), neck = get('Neck'), head = get('Head');
+      if (l && r && neck && head) {
+        const a = l.getWorldPosition(new THREE.Vector3()), b = r.getWorldPosition(new THREE.Vector3());
+        const up = head.getWorldPosition(new THREE.Vector3()).sub(neck.getWorldPosition(new THREE.Vector3())).normalize();
+        const lift = a.distanceTo(b)*.025;
+        for (const arm of [l,r]) {
+          const target = arm.getWorldPosition(new THREE.Vector3()).addScaledVector(up,lift);
+          arm.position.copy(arm.parent.worldToLocal(target));
+        }
+        root.updateMatrixWorld(true);
+        localSkin = makeLocalSkin();
+      }
+    }
     const hasAuthoredHelpers = decoded.names.some(name => /Helper$|Twist$/.test(name));
     const correctives = (reference?.morphs || []).map(morph => {
       const attr = new THREE.BufferAttribute(new Float32Array(vertexCount * 3), 3);
@@ -248,7 +267,7 @@
       });
       blend.invert();
       unpose.setFromMatrix4(blend);
-      refineShoulders(point);
+      if (!before) refineShoulders(point);
       point.applyMatrix4(worldToLocal).applyMatrix4(blend).toArray(position, i * 3);
       normal.set(data.getInt8(offset + 10), data.getInt8(offset + 11), data.getInt8(offset + 12))
         .applyMatrix3(normalToLocal).applyMatrix3(unpose).normalize().toArray(normals, i * 3);
