@@ -3551,7 +3551,24 @@ function dbPressHand(c){const at=(s,sd,p)=>{const S=C.rest[s+'Arm'].p,th=(c.t0+(
   return (s,sd,p)=>{const r=at(s,sd,p),gap=Math.max(0,.21-Math.abs(at(s,sd,1).H.x));                        // hombros angostos: arriba se abre lo justo para que las mancuernas no choquen
     DBP[sd]=r.u;r.H.x+=sd*gap*p*p;return r.H}}
 {const a=60*D2R,e=EX['press-pecho-mancuernas'];      // acostado: codos a ~60° del torso, bajan un poco por debajo del hombro; arriba, mancuernas sobre los hombros
-  Object.assign(e,{torsoHands:true,hand:dbPressHand({t0:-18,t1:80,lean:0,up:V(0,0,1),out:sd=>V(sd*Math.sin(a),-Math.cos(a),0)}),
+  const base=dbPressHand({t0:-18,t1:80,lean:0,up:V(0,0,1),out:sd=>V(sd*Math.sin(a),-Math.cos(a),0)});
+  Object.assign(e,{torsoHands:true,hand:(s,sd,p)=>{
+    const H=base(s,sd,p),S=C.rest[s+'Arm'].p,axis=V(1,-sd*Math.tan(20*D2R),0).normalize();
+    // Lower the inner dumbbell head to the pectoral surface, not the wrist to the torso.
+    // The head radius is .064 m; the inner head center is .105 m from the grip.
+    const restS=TORSO.save?TORSO.save[s].p:S,delta=S.clone().sub(restS);
+    const chestZ=C.met.chestZ+delta.z;
+    const bottom=V(sd*(C.met.torsoW+.090),restS.y-.13+delta.y,chestZ+.067);
+    const res=ik(S,H,C.L.arm,C.L.fore,DBP[sd]),fo=res.T.clone().sub(res.E).normalize();
+    const palm=axis.clone().cross(fo).normalize(),q=new THREE.Quaternion().setFromAxisAngle(fo.clone().cross(palm).normalize(),-e.arm.ext*D2R);
+    const hd=fo.clone().applyQuaternion(q),hp=palm.clone().applyQuaternion(q);
+    const normal=res.T.clone().addScaledVector(hd,.085).addScaledVector(hp,.03);
+    const blend=1-sstep(p/.65),grip=normal.clone().lerp(bottom,blend);
+    // The target is the grip center, and the IK refinement positions the wrist under it.
+    GRIP_PT[s]=grip;GRIP_AX[s]=axis;GRIP_R[s]=.015;
+    const wrist=grip.clone().addScaledVector(hd,-.075).addScaledVector(hp,-.031);
+    return H.clone().lerp(wrist,blend);
+  },
     arm:{...e.arm,pole:sd=>DBP[sd]||V(sd,0,0),axis:sd=>V(1,-sd*Math.tan(20*D2R),0)},
     scap:(sd,p)=>V(0,0,-.018+.006*p)})}             // abajo las escápulas se juntan contra el banco; arriba el hombro acompaña
 {const b=28*D2R,e=EX['press-hombro-mancuernas-banco']; // sentado: codos ~28° por delante del plano del cuerpo; abajo, mancuernas a la altura de las orejas
