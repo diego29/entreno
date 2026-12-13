@@ -2891,6 +2891,8 @@ function mkTri(id,nombre,k,v){const W=AGD[k].g;EX[id]={...TRB,nombre,var:v,ag:k,
 mkTri('extension-triceps-polea-neutro','Extensión de tríceps en polea con agarre neutro','ag_neutro','Agarre neutro');
 mkTri('extension-triceps-polea-prono','Extensión de tríceps en polea con agarre prono','ag_prono','Agarre prono');
 mkTri('extension-triceps-polea-doble-d','Extensión de tríceps en polea con doble D','ag_doble_d','Doble D');
+// Keep legacy routine IDs playable, but expose only rope and straight bar for new selections.
+['extension-triceps-polea-neutro','extension-triceps-polea-prono','extension-triceps-polea-doble-d'].forEach(id=>{EX[id]={...EX['extension-triceps-polea-barra'],oculto:true};});
 TSP(Object.keys(EX).filter(k=>/^jalon-pecho-/.test(k)&&k!=='jalon-pecho-abierto-barra'),{torsoHands:true,spine:JAL.spine,scap:JAL.scap});
 
 /* v130: postura de press en banco (foto de Diego): pies abiertos y jalados hacia atrás, casi debajo de las rodillas (rodilla bien doblada),
