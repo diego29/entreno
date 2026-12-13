@@ -1524,7 +1524,15 @@ Object.assign(EX,{
 const CURL={palm:{},alt:{side:'Right',lastP:0}};
 function curlHand(s,sd,p,o){const S=C.rest[s+'Arm'].p,L1=C.L.arm*.99,L2=C.L.fore*.97,ex2=o.ex??.045,ez=o.ez??.03;
   const pp=o.alt?(CURL.alt.side===s?p:0):p,a=(o.a0+(o.a1-o.a0)*pp)*D2R;
-  const E=S.clone().add(V(sd*ex2,-Math.sqrt(Math.max(.01,L1*L1-ex2*ex2-ez*ez)),ez)),f=V(-sd*(o.fx||0),-Math.cos(a),Math.sin(a)).normalize();
+  // For free-weight hammer curls, estimate lateral clearance from the existing torso envelope.
+  // Sample the upper arm at 45% length; the shoulder joint itself must stay connected.
+  let elbowX=ex2;
+  if(o.hang){const m=C.met,sy=C.rest.RightArm.p.y,hy=C.rest.Hips.p.y,cy=(hy+sy)/2-.02,ry=(sy-hy)/2+.07;
+    const y=S.y-.45*L1,section=Math.sqrt(Math.max(0,1-((y-cy)/ry)**2));
+    const edge=(m.torsoW+.01)*section,armRadius=.045,margin=.008;
+    elbowX=Math.max(L1*Math.sin(5*D2R),Math.min(L1*Math.sin(15*D2R),Math.max(ex2,(edge+armRadius+margin-Math.abs(S.x))/.45)));
+  }
+  const E=S.clone().add(V(sd*elbowX,-Math.sqrt(Math.max(.01,L1*L1-elbowX*elbowX-ez*ez)),ez)),f=V(-sd*(o.fx||0),-Math.cos(a),Math.sin(a)).normalize();
   // Standing hammer curl: retain a small lateral carrying angle at the bottom.
   // Fade it out as the elbow flexes; leave the neutral palm target unchanged.
   if(o.hang){const w=1-rSS(0,.30,pp);f.x+=sd*.09*w;f.normalize();}
