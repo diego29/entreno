@@ -337,7 +337,7 @@ function poseArm(s,sd,T,pole,axis,ext,curl,palmWant,_pass2){
   const up=E.clone().sub(S).normalize(),fo=W.clone().sub(E).normalize();
   let palm=palmWant?palmWant.clone().addScaledVector(fo,-palmWant.dot(fo)).normalize():axis.clone().normalize().cross(fo).normalize();      // palma pedida o eje del agarre × antebrazo
   if(_pass2&&GRIP_AX[s]){const pa=GRIP_AX[s].clone().cross(fo);if(pa.lengthSq()>1e-4){pa.normalize();if(pa.dot(palm)<0)pa.negate();palm=pa}}   // v130: palma según el eje REAL del puño
-  // Neutral-grip curls: keep the humeral roll tied to the torso, not to the
+  // Neutral-grip and EZ-bar curls: keep humeral roll tied to the torso, not to the
   // projected forearm (which becomes ill-conditioned near elbow extension).
   // IK joint positions and the forearm/hand grip solver remain unchanged.
   const armFront=ex.arm&&ex.arm.stableHumerus?FRONT:fo.clone().addScaledVector(up,-fo.dot(up));
@@ -1525,6 +1525,9 @@ const CURL={palm:{},alt:{side:'Right',lastP:0}};
 function curlHand(s,sd,p,o){const S=C.rest[s+'Arm'].p,L1=C.L.arm*.99,L2=C.L.fore*.97,ex2=o.ex??.045,ez=o.ez??.03;
   const pp=o.alt?(CURL.alt.side===s?p:0):p,a=(o.a0+(o.a1-o.a0)*pp)*D2R;
   const E=S.clone().add(V(sd*ex2,-Math.sqrt(Math.max(.01,L1*L1-ex2*ex2-ez*ez)),ez)),f=V(-sd*(o.fx||0),-Math.cos(a),Math.sin(a)).normalize();
+  // Standing hammer curl: retain a small lateral carrying angle at the bottom.
+  // Fade it out as the elbow flexes; leave the neutral palm target unchanged.
+  if(o.hang){const w=1-rSS(0,.30,pp);f.x+=sd*.09*w;f.normalize();}
   ex.arm.pole=()=>E.clone().sub(S);
   CURL.palm[sd]=o.grip==='neutro'?V(-sd,0,0):V(0,Math.sin(a),Math.cos(a)).multiplyScalar(o.grip==='z'?.85:1).add(V(o.grip==='z'?-sd*.5:0,0,0)).normalize();
   return E.clone().addScaledVector(f,L2)}   // ojo: no mover E (el polo del codo lo usa)
@@ -1559,17 +1562,17 @@ function ropeAfter(gw,grips){const a=gw('Right'),b=gw('Left'),m=a.clone().add(b)
   [['Right',a],['Left',b]].forEach(([s,g],i)=>{let ax=grips[s].ax.clone().applyQuaternion(G.quaternion).normalize();if(ax.dot(att.clone().sub(g))<0)ax.negate();
     const top=g.clone().addScaledVector(ax,.05),knob=g.clone().addScaledVector(ax,-.07);bar3(cb.ropes[i*2],att,top,1);bar3(cb.ropes[i*2+1],top,knob,1);cb.ends[i].position.copy(knob).addScaledVector(ax,-.02);alignY(cb.ends[i],ax)});
   cb.sleeve.position.copy(att);alignY(cb.sleeve,dir);cb.clip.position.copy(att).addScaledVector(dir,.04);cb.clip.lookAt(CB.P);between(cb.cab,att.clone().addScaledVector(dir,.06),CB.P)}
-const CURL_ARM=(grip,axis)=>({pole:sd=>V(0,-1,0),ext:0,curl:[55,80,60],axis:sd=>axis,palm:sd=>CURL.palm[sd]||V(0,0,1),stableHumerus:grip==='neutro'});
+const CURL_ARM=(grip,axis)=>({pole:sd=>V(0,-1,0),ext:0,curl:[55,80,60],axis:sd=>axis,palm:sd=>CURL.palm[sd]||V(0,0,1),stableHumerus:grip==='neutro'||grip==='z'});
 
 Object.assign(EX,{
   'curl-biceps-barra-z':{nombre:'Curl de bíceps con barra Z',grupo:'Brazo',equip:'ezb',show:['ez'],musc:{biceps:1,braquiorradial:.4},
     body:{stand:true},leg:standLegs,arm:CURL_ARM('z',V(1,0,0)),clear:.03,hand:(s,sd,p)=>curlHand(s,sd,p,{a0:16,a1:138,grip:'z',ex:.06,ez:.06,fx:-.05}),
     after:(p,gw)=>{const m=gw('Right').add(gw('Left')).multiplyScalar(.5);EQ.ez.position.copy(m);EQ.ez.rotation.set(-(16+122*p)*D2R*.6,0,0)},cam:{t:V(0,1.1,0),yaw:.75,pitch:.1,dist:3.3}},
   'curl-martillo-alterno':{nombre:'Curl martillo alternado con mancuernas',grupo:'Brazo',equip:'dumbbell',show:['dbR','dbL'],musc:{braquiorradial:1,biceps:.7},
-    body:{stand:true},leg:standLegs,arm:CURL_ARM('neutro',V(0,0,1)),clear:.03,hand:(s,sd,p)=>curlHand(s,sd,p,{a0:4,a1:132,grip:'neutro',alt:true,ex:.06}),
+    body:{stand:true},leg:standLegs,arm:CURL_ARM('neutro',V(0,0,1)),clear:.03,hand:(s,sd,p)=>curlHand(s,sd,p,{a0:4,a1:132,grip:'neutro',alt:true,ex:.025,ez:.015,hang:true}),
     after:p=>curlAltAfter(p),cam:{t:V(0,1.1,0),yaw:.75,pitch:.1,dist:3.3}},
   'curl-martillo':{nombre:'Curl martillo con mancuernas',grupo:'Brazo',equip:'dumbbell',show:['dbR','dbL'],musc:{braquiorradial:1,biceps:.7},
-    body:{stand:true},leg:standLegs,arm:CURL_ARM('neutro',V(0,0,1)),clear:.03,hand:(s,sd,p)=>curlHand(s,sd,p,{a0:4,a1:132,grip:'neutro',ex:.06}),
+    body:{stand:true},leg:standLegs,arm:CURL_ARM('neutro',V(0,0,1)),clear:.03,hand:(s,sd,p)=>curlHand(s,sd,p,{a0:4,a1:132,grip:'neutro',ex:.025,ez:.015,hang:true}),
     cam:{t:V(0,1.1,0),yaw:.75,pitch:.1,dist:3.3}},
   'curl-predicador-maquina':{nombre:'Curl de bíceps predicador en máquina',grupo:'Brazo',equip:'prea',show:['prea'],musc:{biceps:1,braquiorradial:.4},
     body:{rx:14,seat:.55},leg:sd=>({ankle:V(sd*.2,0,.5),pole:V(0,.6,1),fwd:V(sd*.1,0,1)}),arm:CURL_ARM('sup',V(1,0,0)),clear:.02,
