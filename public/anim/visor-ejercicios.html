@@ -1533,9 +1533,8 @@ function curlHand(s,sd,p,o){const S=C.rest[s+'Arm'].p,L1=C.L.arm*.99,L2=C.L.fore
     elbowX=Math.max(L1*Math.sin(5*D2R),Math.min(L1*Math.sin(15*D2R),Math.max(ex2,(edge+armRadius+margin-Math.abs(S.x))/.45)));
   }
   const E=S.clone().add(V(sd*elbowX,-Math.sqrt(Math.max(.01,L1*L1-elbowX*elbowX-ez*ez)),ez)),f=V(-sd*(o.fx||0),-Math.cos(a),Math.sin(a)).normalize();
-  // Standing hammer curl: retain a small lateral carrying angle at the bottom.
-  // Fade it out as the elbow flexes; leave the neutral palm target unchanged.
-  if(o.hang){const w=1-rSS(0,.30,pp);f.x+=sd*.09*w;f.normalize();}
+  // Hammer curl: flex in the plane of the upper arm, with no independent lateral elbow bend.
+  if(o.hang){const u=E.clone().sub(S).normalize(),v=V(0,0,1);v.addScaledVector(u,-v.dot(u)).normalize();f.copy(u).multiplyScalar(Math.cos(a)).addScaledVector(v,Math.sin(a)).normalize();}
   ex.arm.pole=()=>E.clone().sub(S);
   CURL.palm[sd]=o.grip==='neutro'?V(-sd,0,0):V(0,Math.sin(a),Math.cos(a)).multiplyScalar(o.grip==='z'?.85:1).add(V(o.grip==='z'?-sd*.5:0,0,0)).normalize();
   return E.clone().addScaledVector(f,L2)}   // ojo: no mover E (el polo del codo lo usa)
