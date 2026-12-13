@@ -4750,7 +4750,7 @@ function pose(p){
   if(ex.equip==='barbell'){const a=gw('Right'),b=gw('Left');EQ.barbell.position.copy(a.add(b).multiplyScalar(.5))}
   if(ex.equip==='dumbbell'){EQ.dbR.position.copy(gw('Right'));alignY(EQ.dbR,gax('Right'));EQ.dbL.position.copy(gw('Left'));alignY(EQ.dbL,gax('Left'))}
   if(ex.equip==='machine'&&MACH){const z=MACH.zb+(MACH.zt-MACH.zb)*p,y=(MACH.dn?-1:1)*Math.sqrt(Math.max(0,MACH.R*MACH.R-(z-MACH.Pz)**2));
-    const angle=Math.atan2(z-MACH.Pz,y)-(MACH.dn?Math.PI:0);levers.forEach(L=>{L.rotation.x=Math.atan2(Math.sin(angle),Math.cos(angle));});}
+    const angle=Math.atan2(z-MACH.Pz,y);levers.forEach(L=>{L.rotation.x=angle;});}
   if(ex.equip==='machine'&&PCQ.cam)PCQ.cam.rotation.x=(levers[0].rotation.x+levers[1].rotation.x)/2;
   if(ex.equip==='machine')pcLift(p);
   if(ex.verde)movNeck(ex.neckYaw?ex.neckYaw():0);
