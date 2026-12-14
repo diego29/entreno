@@ -48,6 +48,15 @@ def digest(raw):
 
 def import_atlas(source, out):
     text = source.read_text(encoding="utf-8")
+    config_match = re.search(r"(?ms)^const CONFIG=(\{.*?^\});$", text)
+    if not config_match:
+        raise ValueError("Missing approved render configuration")
+    render_config = json.loads(config_match.group(1))["render"]
+    shader_start = text.index("vec2 cell(vec3 i)")
+    shader_end = text.index("void main()", shader_start)
+    shader_template = text[shader_start:shader_end]
+    if "float anatomy(vec3 p,float d)" not in shader_template:
+        raise ValueError("Missing approved anatomical boundary functions")
     labels = extract(text, "labels")
     assets = extract(text, "assets")
     fields = extract(text, "anatomicalFields")
@@ -55,8 +64,13 @@ def import_atlas(source, out):
         raise ValueError("Wrong atlas version or incomplete anatomy")
     manifest = {"version": "3.14", "coordinateSpace": "original centered static mesh",
                 "registeredToRig": False, "labels": labels, "roleMap": ROLES,
+                "sourceHtmlSha256": digest(source.read_bytes()),
+                "renderConfig": render_config,
+                "shaderTemplate": "anatomy-source.glsl.txt",
+                "fieldCoordinates": "abs(x), y, z; centered unit-height source pose",
+                "fieldIndex": "x + nx * (y + ny * z)",
                 "unmappedIds": UNMAPPED, "models": {}}
-    files = {}
+    files = {"anatomy-source.glsl.txt": shader_template.encode("utf-8")}
     for name, (mesh_hash, field_hash, count) in EXPECTED.items():
         asset, field = assets[name], fields[name]
         mesh_gz, mesh = decode(asset)
@@ -77,7 +91,9 @@ def import_atlas(source, out):
             "meshSha256": mesh_hash, "fieldSha256": field_hash,
             "dims": dims, "origin": field["origin"], "step": field["step"],
             "distanceMax": field["distanceMax"], "fieldLayout": "uint8 label, uint8 distance",
-            "meshLayout": "six little-endian int16 values per vertex: xyz and normal, divided by 32767",
+            "meshLayout": {"strideBytes": 12, "position": "3 little-endian int16 at byte 0, normalized by 32767",
+                           "normal": "3 signed int8 at byte 6, normalized by 127",
+                           "unusedBytes": [9, 10, 11], "primitive": "non-indexed triangles"},
         }
     # Write only after both models have passed validation.
     out.mkdir(parents=True, exist_ok=True)
