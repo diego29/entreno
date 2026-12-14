@@ -36,7 +36,7 @@ async function start() {
   catch (e) { try { fs = F.initializeFirestore(app, { experimentalAutoDetectLongPolling: true }); } catch (e2) { fs = F.getFirestore(app); } }
 
   // Nunca dejar la app colgada esperando al servidor
-  const timeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej({ code: "timeout", message: "El servidor no respondió en " + Math.round(ms / 1000) + " s" }), ms))]);
+  const timeout = async (p, ms) => { let timer; try { return await Promise.race([p, new Promise((_, rej) => { timer=setTimeout(() => rej({ code: "timeout", message: "El servidor no respondió en " + Math.round(ms / 1000) + " s" }), ms); })]); } finally { clearTimeout(timer); } };
   const writeErr = e => window.dispatchEvent(new CustomEvent("fb-write-error", { detail: errCode(e) }));
   // Escrituras: si el servidor tarda, seguimos (quedan en cola y se envían al reconectar); un rechazo posterior se avisa con fb-write-error
   const write = async (p, confirm) => {
@@ -46,7 +46,7 @@ async function start() {
   };
 
   const clean = d => JSON.parse(JSON.stringify(d, (k, v) => v === undefined ? null : v));
-  const wrapSnap = snap => ({ docs: snap.docs.map(d => ({ id: d.id, data: () => d.data() })) });
+  const wrapSnap = snap => ({ docs: snap.docs.map(d => ({ id: d.id, data: () => d.data() })), fromCache: !!snap.metadata.fromCache, hasPendingWrites: !!snap.metadata.hasPendingWrites });
   const errCode = e => ({ code: e?.code === "permission-denied" ? "permission_denied" : (e?.code || "unavailable"), message: e?.message || "" });
   const wrapRef = r => ({
     cached: async () => {
@@ -65,9 +65,9 @@ async function start() {
     delete: () => write(F.deleteDoc(r)),
     onSnapshot: (cb, err) => F.onSnapshot(r, s => cb(s.exists() ? { id: s.id, ...s.data() } : null), e => err && err(errCode(e)))
   });
-  const listen = (q, cb, err) => F.onSnapshot(q, s => cb(wrapSnap(s)), e => err && err(errCode(e)));
+  const listen = (q, cb, err, metadata=false) => F.onSnapshot(q, {includeMetadataChanges:metadata}, s => cb(wrapSnap(s)), e => err && err(errCode(e)));
   const db = {
-    collection: path => ({ onSnapshot: (cb, err) => listen(F.collection(fs, path), cb, err) }),
+    collection: path => ({ onSnapshot: (cb, err, metadata=false) => listen(F.collection(fs, path), cb, err, metadata) }),
     query: (path, field, value) => ({
       onSnapshot: (cb, err) => listen(F.query(F.collection(fs, path), F.where(field, "==", value)), cb, err),
       get: async () => wrapSnap(await timeout(F.getDocs(F.query(F.collection(fs, path), F.where(field, "==", value))), 12000))
@@ -212,7 +212,7 @@ async function start() {
     configured: true, db, assets, push,
     auth: {
       get user() { return current || auth.currentUser || null; },
-      onUser: f => { subs.add(f); f(current); return () => subs.delete(f); },
+      onUser: f => { subs.add(f); f(current || auth.currentUser || null); return () => subs.delete(f); },
       google: async () => {
         const p = new A.GoogleAuthProvider();
         try { await A.signInWithPopup(auth, p); }
