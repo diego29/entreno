@@ -716,7 +716,7 @@ html.bigtext .line,html.bigtext .card,html.bigtext .ex,html.bigtext .day,html.bi
 @keyframes qzPulse{to{box-shadow:0 0 0 26px transparent}}
 @media (prefers-reduced-motion:reduce){.qz *,.qz{animation:none!important;transition:none!important}.qo[aria-pressed="true"] .qck svg{opacity:1;transform:none}.qz-done .ring path{stroke-dashoffset:0}}
 </style>
-<link rel="stylesheet" href="../shared/liquid.css?v=176">
+<link rel="stylesheet" href="../shared/liquid.css?v=93">
 
 <style id="kinetic-glass-v176">
 /* ===== v176: Kinetic Glass (estética unificada, botones táctiles y cuestionario fotográfico) ===== */
@@ -800,7 +800,6 @@ html.bigtext .line,html.bigtext .card,html.bigtext .ex,html.bigtext .day,html.bi
 <nav class="tabs" aria-label="Secciones"><div>
   <button class="tab on" data-tab="hoy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Hoy</button>
   <button class="tab" data-tab="semana"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Semana</button>
-  <button class="tab" data-tab="atlas" aria-label="Atlas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="4" r="2"/><path d="M3 8l9 1 9-1M12 9v5m0 0-5 8m5-8 5 8"/></svg>Atlas</button>
   <button class="tab" data-tab="progreso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 20h18M5 16l4-5 4 3 6-8"/></svg>Mi progreso</button>
 </div></nav>
 <script src="../shared/liquid.js" defer></script>
@@ -856,7 +855,7 @@ const TODAY=new Date();TODAY.setHours(12,0,0,0);
 const monday=new Date(TODAY);monday.setDate(TODAY.getDate()-((TODAY.getDay()+6)%7));
 let LOGS=[],SESSIONS=[];
 let UNIT={};function rebuildUnits(){UNIT={};Object.values(WEEK).forEach(d=>d.ex.forEach(e=>UNIT[exKey(e.name)]=uOf(e)));LOGS.forEach(l=>{const k=exKey(l.exName);if(!UNIT[k]){const u=l.sets?.at(-1)?.unit;if(u)UNIT[k]=u}})}const uN=n=>UNIT[exKey(n)]||"kg";
-const S={tab:location.hash==="#atlas"?"atlas":"hoy",progEx:null,progMetric:"maxW",weekSel:null,progGroup:"Todos"};
+const S={tab:"hoy",progEx:null,progMetric:"maxW",weekSel:null,progGroup:"Todos"};
 
 const TILEI={chart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg>',
   cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -890,23 +889,13 @@ function doneWhen(k){const m=iso(monday);return SESSIONS.find(s=>s.day===k&&s.da
 function render(){
   if(QF.open)return;   // v156: el cuestionario ocupa la pantalla
   if(window.__waitClient&&!CLIENT)return;   // v101: nunca pintar una sesión vacía mientras llegan tus datos
-  const navTab=COACH&&(S.tab==="semana"||S.tab==="progreso"||S.tab==="atlas")?"mas":S.tab;
+  const navTab=COACH&&(S.tab==="semana"||S.tab==="progreso")?"mas":S.tab;
   document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("on",t.dataset.tab===navTab));
   {const f=$("#coachf"),on=COACH&&!!CF;if(f)f.hidden=!on;$("#app").hidden=on;if(!on)document.documentElement.classList.remove("cfull");if(on)return}
   const y=window.scrollY;
   if(COACH&&(S.tab==="clientes"||S.tab==="mas")){$("#app").innerHTML=(S.tab==="clientes"?viewClientsC():viewMas());window.scrollTo(0,y);
     const vk=S.tab;if(vk!==ANIMV){ANIMV=vk;[...$("#app").children].forEach((c,i)=>{c.classList.add("rise");c.style.animationDelay=Math.min(i,4)*0.03+"s"})}return}
-  if(S.tab==="atlas"){
-    if(!$("#repsAtlas")){
-      const sex=myQuiz()?.pers==="mujer"?"mujer":"hombre";
-      $("#app").innerHTML=`<div class="top" style="margin-bottom:8px"><button class="icon-btn" data-appback aria-label="Volver">${ICON.back}</button><div class="grow"><div class="eyebrow">Atlas 3D</div><h1 style="font-size:24px">Mapa muscular</h1></div></div>
-      <iframe id="repsAtlas" title="Atlas muscular interactivo" src="../atlas/?mode=app&sex=${sex}" style="display:block;width:100%;height:calc(100dvh - 182px - env(safe-area-inset-bottom,0px) - env(safe-area-inset-top,0px));min-height:480px;border:0;border-radius:22px"></iframe>`;
-      ANIMV="atlas";
-    }
-    return;
-  }
-  if(location.hash==="#atlas")history.replaceState(history.state,"",location.pathname+location.search);
-  const backRow=COACH&&(S.tab==="semana"||S.tab==="progreso"||S.tab==="atlas")?`<button class="embback" data-appback aria-label="Regresar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>${S.progEx?"Mi progreso":"Más"}</button>`:"";
+  const backRow=COACH&&(S.tab==="semana"||S.tab==="progreso")?`<button class="embback" data-appback aria-label="Regresar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>${S.progEx?"Mi progreso":"Más"}</button>`:"";
   $("#app").innerHTML=backRow+(navigator.onLine?"":`<div class="preview">Sin internet: tu entreno se guarda y se envía al reconectar</div>`)+liveBannerHTML()+(S.tab==="hoy"&&!P?notifBanner():"")+(S.tab==="hoy"?viewHoy():S.tab==="semana"?viewSemana():viewProgreso());
   drawChart();window.scrollTo(0,y);
   const vk=S.tab+"|"+(S.progEx||"");if(vk!==ANIMV){ANIMV=vk;[...$("#app").children].forEach((c,i)=>{c.classList.add("rise");c.style.animationDelay=Math.min(i,4)*0.03+"s"})}
@@ -2019,7 +2008,7 @@ function handleBack(){
   if(pOpen()){confirmBox("¿Cerrar la rutina?","Se queda pausada y la puedes reanudar cuando quieras.","Pausar y cerrar","Seguir entrenando").then(ok=>{if(ok)pauseWorkout()});return}
   if(COACH){   // v97: atrás en la app del coach: cierra lo de encima del panel, luego regresa a la pantalla de donde vino
     if(CF){let h=false;try{h=!!$("#coachf")?.contentWindow?.__embedBack?.()}catch(e){}if(h)return;CF=null;if(S.tab==="vivo")S.tab="hoy";window.scrollTo(0,0);render();return}
-    if(S.tab==="semana"||S.tab==="progreso"||S.tab==="atlas"){if(S.progEx){S.progEx=null;render();return}S.tab="mas";window.scrollTo(0,0);render();return}}
+    if(S.tab==="semana"||S.tab==="progreso"){if(S.progEx){S.progEx=null;render();return}S.tab="mas";window.scrollTo(0,0);render();return}}
   if(!isMain()){S.tab="hoy";S.progEx=null;window.scrollTo(0,0);render();return}
   return "exit"}
 window.__appBack=()=>{const r=handleBack();if(r==="exit")askExit()};
@@ -2394,7 +2383,6 @@ function coachLiveCard(){if(!COACH)return"";const ids=Object.keys(LV).filter(id=
   return `<button class="card livec" data-tab="vivo"><i></i><span class="grow"><b>${ids.length} cliente${ids.length===1?"":"s"} entrenando ahora</b><small>${det}</small></span><span class="lv">Ver</span></button>`}
 function viewMas(){const it=(attr,ic,t,s)=>`<button class="mrow" ${attr}><span class="mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ic}</svg></span><span class="grow"><b>${t}</b><small>${s}</small></span><span class="mch">›</span></button>`;
   return `<div class="ctop"><h1>Más</h1></div><div class="eyebrow" style="margin:6px 0 8px">Tu entreno</div><div class="card mlist">
-    ${it('data-tab="atlas"','<circle cx="12" cy="4" r="2"/><path d="M3 8l9 1 9-1M12 9v5m0 0-5 8m5-8 5 8"/>',"Atlas 3D","Explora el mapa muscular")}
     ${it('data-tab="semana"','<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',"Semana","Tu rutina de la semana")}
     ${it('data-tab="progreso"','<path d="M3 20h18M5 16l4-5 4 3 6-8"/>',"Mi progreso","Tus pesos y récords")}</div>
     <div class="eyebrow" style="margin:18px 0 8px">Coach</div><div class="card mlist">

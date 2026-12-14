@@ -61,6 +61,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/curves/NURBSCurve.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js"></script>
 <script src="avatares-reps.js?v=13"></script>
+<script src="atlas-activacion.js?v=314"></script>
 <script>
 (function(){
 /* Catálogo de animaciones. Para agregar más ejercicios se suma una entrada aquí y en ANIMS de Tempo y Reps. */
@@ -143,7 +144,7 @@ let root=null,armR,armL,restR,restL,parentInvR,parentInvL,foreR,handR,colorAttr,
 const UP=new THREE.Vector3(0,1,0),X=new THREE.Vector3(1,0,0),Z=new THREE.Vector3(0,0,1);
 function boneOf(obj,n){let f=null;obj.traverse(o=>{if(!f&&o.isBone&&o.name.replace(/^mixamorig:?/,'')===n)f=o});return f}
 
-function setup(obj,height){
+function setup(obj,height,field,model){
   weights=[];colorAttr=null;shoulders=null;
   root=obj;scene.add(root);
   const meshes=[];
@@ -176,10 +177,12 @@ function setup(obj,height){
     if(joints||!m.isSkinnedMesh)return;
     m.skeleton.update();
     const pos=m.geometry.attributes.position,n=pos.count,col=new Float32Array(n*3),v=new THREE.Vector3();
+    const atlasPos=field?new Float32Array(n*4):null;
     const cD=J.clone().add(new THREE.Vector3(-0.05,0.0,0.035)),rD=new THREE.Vector3(.115,.095,.085);
     const cP=J.clone().add(new THREE.Vector3(0.085,-0.07,0.05)),rP=new THREE.Vector3(.085,.06,.07);
     for(let i=0;i<n;i++){
       v.fromBufferAttribute(pos,i);m.boneTransform(i,v);v.applyMatrix4(m.matrixWorld);
+      if(atlasPos)RepsAtlas.register(atlasPos,i,v,height,model==="mujer");
       let w=0,w2=0;   // v152: w = deltoides anterior (principal), w2 = porción clavicular del pectoral (secundario)
       if(v.z>J.z-0.005){
         const dx=(v.x-cD.x)/rD.x,dy=(v.y-cD.y)/rD.y,dz=(v.z-cD.z)/rD.z,e=Math.sqrt(dx*dx+dy*dy+dz*dz);
@@ -191,6 +194,7 @@ function setup(obj,height){
       if(w>0||w2>0)weights.push(i,w,w2);
     }
     colorAttr=new THREE.BufferAttribute(col,3);m.geometry.setAttribute('color',colorAttr);
+    if(atlasPos){colorAttr.atlas=RepsAtlas.bind(m,atlasPos,field,model);colorAttr.atlas.set({deltAnt:1,pecSup:.5})}
   });
   restR=armR.getWorldQuaternion(new THREE.Quaternion());restL=armL.getWorldQuaternion(new THREE.Quaternion());
   parentInvR=armR.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
@@ -247,7 +251,7 @@ function pose(a){
   ringM.position.copy(rp);ringM.quaternion.setFromUnitVectors(Z,dir);
   cd.subVectors(rp,PUL);const L=cd.length();
   cable.position.copy(PUL).addScaledVector(cd,.5);cable.scale.set(1,L,1);cable.quaternion.setFromUnitVectors(UP,cd.normalize());
-  if(colorAttr){
+  if(colorAttr?.atlas)colorAttr.atlas.pulse(.7+.3*a/MAX);else if(colorAttr){
     const k=0.7+0.3*(a/MAX),ks=SEC_K*(.85+.15*k),arr=colorAttr.array;   /* v152: mismo esquema que visor-ejercicios: principal rojo intenso, secundario rojo tenue */
     for(let j=0;j<weights.length;j+=3){const i=weights[j],w=Math.min(1,weights[j+1]*k),w2=weights[j+2]*ks;
       for(let c=0;c<3;c++){const b=baseCol[c]+(SEC[c]-baseCol[c])*w2;arr[i*3+c]=b+(red[c]-b)*w}}
@@ -267,12 +271,12 @@ function loadModel(k){
       console.warn('Se usará el avatar clásico:',error);
       return null;
     });
-    loading[k]=Promise.all([classic,avatar]).then(([buffer,replacement])=>{
+    loading[k]=Promise.all([classic,avatar,window.RepsAtlas?.load(k)]).then(([buffer,replacement,field])=>{
       const prev=root,prevState=current&&models[current];
       const parse=()=>new THREE.FBXLoader().parse(buffer,'');
       let object=parse(),m;
       if(replacement){
-        try{window.RepsAvatars.apply(object,replacement.decoded);m=setup(object,HEIGHT[k])}
+        try{window.RepsAvatars.apply(object,replacement.decoded);m=setup(object,HEIGHT[k],field,k)}
         catch(error){
           console.warn('Se usará el avatar clásico:',error);
           scene.remove(object);
@@ -281,7 +285,7 @@ function loadModel(k){
           object=parse();
         }
       }
-      if(!replacement)m=setup(object,HEIGHT[k]);
+      if(!replacement)m=setup(object,HEIGHT[k],field,k);
       scene.remove(m.root);
       m.avatar=replacement?(replacement.decoded.hyper?'hyper':'reps'):'clasico';
       models[k]=m;

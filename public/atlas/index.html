@@ -5,21 +5,8 @@
 .picker canvas+nav{display:flex;justify-content:center;margin:4px 0;gap:4px}
 .picker nav button{padding:7px;font-size:13px}
 .picker nav label{display:none}
-.inReps main{padding:10px 12px;display:flex;flex-direction:column;height:100dvh;gap:8px}
-.inReps main>:is(small,h1,p:not(#status)),.inReps nav:nth-of-type(2){display:none}
-.inReps nav{margin:0;display:grid;grid-template-columns:2fr 3fr;gap:6px 10px}
-.inReps label{min-width:0;font-size:12px;color:#c5cad4}
-.inReps select{width:100%;font-size:14px;padding:8px;color:white}
-.inReps nav:first-of-type label:last-child,.inReps nav:last-of-type label{grid-column:1/-1}
-.inReps canvas{min-height:200px;flex:1;height:0}
-.inReps nav:last-of-type{grid-template-columns:repeat(4,1fr);gap:6px}
-.inReps button{font-size:12px;padding:8px 0}
-.inReps button:focus{border-color:#ff735e}
-.inReps nav:last-of-type label{display:flex;align-items:center}
-.inReps input{flex:1;accent-color:#ff624e}
-.inReps #status{text-align:center;font-size:12px;margin:0;min-height:16px}
 </style><main><small>REPS / ATLAS SOBRE OBJ</small><h1>Atlas anatómico V3.14 · Final</h1><p>Acabado final: sombras profundas, centro muscular iluminado y cuerpo en gris oscuro. Cambia a Original para comparar sin mover el modelo. Selecciona un grupo o una porción. Arrastra para girar.</p><nav><label>Modelo<select id="model"><option value="hombre">Hombre</option><option value="mujer">Mujer</option></select></label><label>Grupo muscular<select id="group"></select></label><label>Porción<select id="part"></select></label></nav><nav><label>Acabado visual<select id="finish"><option value="1">Final · Gris oscuro</option><option value="0">Original V3.14</option></select></label></nav><canvas id="cv"></canvas><nav><button data-angle="0">Frente</button><button data-angle="180">Espalda</button><button data-angle="90">Perfil D</button><button data-angle="-90">Perfil I</button><label>Zoom<input id="zoom" type="range" min="0.8" max="2.7" value="1" step="0.05"></label></nav><p id="status">Cargando...</p><small>Modelos independientes. Campo anatómico continuo en espacio del modelo; geometría original intacta. Atlas visual preliminar; articulaciones sin selección propia.</small></main><script>
-if(window.top===window.self)location.replace('../cliente/#atlas');
+if(window.top===window.self)location.replace('../cliente/');
 const CONFIG={
   "render": {
     "baseColor": [
@@ -60,11 +47,6 @@ const anatomicalFields={"hombre":{"data":["hombre36-0.bin","hombre36-1.bin","hom
 const $=id=>document.getElementById(id);let cv=$('cv'),gl=cv.getContext('webgl',{antialias:true,alpha:false});const R=CONFIG.render;
 let yaw=0,pitch=0,zoom=1,count=0,serial=0,ready=false,frame=0,prog,buf,fieldTex,selectionTex,fieldData,geom,meta,textureWidth=2048,textureHeight,softwareCtx,selectionKey='';const locations={},enabled=new Uint8Array(64);
 const query=new URLSearchParams(location.search), mode=query.get('mode'), injury=mode==='zonas', embedded=injury||mode==='musculos';
-const inApp=mode==='app';
-if(inApp){
- document.body.classList.add('inReps');
- $('model').value=query.get('sex')==='mujer'?'mujer':'hombre';
-}
 let chosen=new Set();
 const muscle=id=>!id?null:id<=3?'pecho':id<=6?'hombro':id<=15?'brazos':id<=22?'espalda':id<=26?'abdomen':id<=28?'gluteo':'pierna';
 if(embedded){
@@ -74,7 +56,7 @@ if(embedded){
  window.syncBody=keys=>{chosen=new Set(keys);selectionKey='';requestDraw()};
 }
 function pick(e){
- if(!ready||(!embedded&&!inApp))return;
+ if(!ready||!embedded)return;
  const rect=cv.getBoundingClientRect(),scale=rect.height*.875*zoom,
  X=(e.clientX-rect.left-rect.width/2)/scale,Y=(rect.height/2-e.clientY+rect.top)/scale;
  const coords=new Float64Array(9),c=Math.cos(yaw),s=Math.sin(yaw),p=Math.cos(pitch),q=Math.sin(pitch);
@@ -93,13 +75,6 @@ function pick(e){
  if(!Number.isFinite(best))return;
  const t=p*best-q*Y,x=c*X+s*t,y=p*Y+q*best,z=c*t-s*X;
  sampleField(x,y,z);
- if(inApp){
-   if(!hitID)return;
-   const group=groups.findIndex(([,lo,hi],i)=>i>1&&lo<=hitID&&hi>=hitID&&hi-lo<10);
-   if(group<0)return;
-   $('group').value=String(group);groupChange();
-   $('part').value=String(hitID);requestDraw();return;
- }
  const key=injury?zoneAt(x,y,z):muscle(hitID);
  if(key)parent.atlasTap?.(window,key);
 }
@@ -203,7 +178,7 @@ async function unzip(parts){
  return new Response(new Blob(buffers).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
 }
 function useCanvas(reason){console.warn("Canvas fallback:",reason);if(gl){const n=cv.cloneNode(false);cv.replaceWith(n);cv=n;gl=null;wireCanvas()}softwareCtx=cv.getContext('2d');$('status').textContent='Modo Canvas: '+reason}
-async function change(){const token=++serial;ready=false;$('status').textContent='Cargando malla y atlas...';try{const name=$('model').value,a=assets[name],m=anatomicalFields[name];const [arr,fd]=await Promise.all([unzip(a.data),unzip(m.data)]);if(token!==serial)return;const n=m.dims.reduce((x,y)=>x*y,1);if(arr.byteLength!==a.count*12||fd.byteLength!==n*2)throw Error('Datos incompatibles');count=a.count;meta=m;fieldData=new Uint8Array(fd);geom=new DataView(arr);selectionKey='';if(gl){textureHeight=Math.ceil(n/textureWidth);if(textureHeight>gl.getParameter(gl.MAX_TEXTURE_SIZE))useCanvas('límite de textura');else{gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,arr,gl.STATIC_DRAW);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,fieldTex);params();const padded=new Uint8Array(textureWidth*textureHeight*2);padded.set(fieldData);gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE_ALPHA,textureWidth,textureHeight,0,gl.LUMINANCE_ALPHA,gl.UNSIGNED_BYTE,padded);if(gl.getError()!==gl.NO_ERROR)useCanvas('memoria GPU insuficiente')}}ready=true;$('status').textContent=inApp?'Toca un músculo para verlo · Arrastra para girar':embedded?'Toca para seleccionar · Arrastra para girar':'Modelo listo. '+Math.round(count/3).toLocaleString('es-MX')+' caras · '+(gl?'WebGL · atlas por píxel':'Canvas · atlas por píxel');requestDraw()}catch(e){if(token===serial)$('status').textContent='No se pudo cargar: '+e.message}}
+async function change(){const token=++serial;ready=false;$('status').textContent='Cargando malla y atlas...';try{const name=$('model').value,a=assets[name],m=anatomicalFields[name];const [arr,fd]=await Promise.all([unzip(a.data),unzip(m.data)]);if(token!==serial)return;const n=m.dims.reduce((x,y)=>x*y,1);if(arr.byteLength!==a.count*12||fd.byteLength!==n*2)throw Error('Datos incompatibles');count=a.count;meta=m;fieldData=new Uint8Array(fd);geom=new DataView(arr);selectionKey='';if(gl){textureHeight=Math.ceil(n/textureWidth);if(textureHeight>gl.getParameter(gl.MAX_TEXTURE_SIZE))useCanvas('límite de textura');else{gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,arr,gl.STATIC_DRAW);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,fieldTex);params();const padded=new Uint8Array(textureWidth*textureHeight*2);padded.set(fieldData);gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE_ALPHA,textureWidth,textureHeight,0,gl.LUMINANCE_ALPHA,gl.UNSIGNED_BYTE,padded);if(gl.getError()!==gl.NO_ERROR)useCanvas('memoria GPU insuficiente')}}ready=true;$('status').textContent=embedded?'Toca para seleccionar · Arrastra para girar':'Modelo listo. '+Math.round(count/3).toLocaleString('es-MX')+' caras · '+(gl?'WebGL · atlas por píxel':'Canvas · atlas por píxel');requestDraw()}catch(e){if(token===serial)$('status').textContent='No se pudo cargar: '+e.message}}
 function draw(){frame=0;if(!ready)return;updateSelection();if(!gl){drawSoftware();return}const dpr=Math.min(devicePixelRatio||1,R.maxDPR),w=Math.max(1,Math.round(cv.clientWidth*dpr)),h=Math.max(1,Math.round(cv.clientHeight*dpr));if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}gl.viewport(0,0,w,h);gl.clearColor(...R.background,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);for(const [n,v] of Object.entries({yaw,pitch,aspect:w/h,zoom,gridStep:meta.step,distMax:meta.distanceMax,negativeGap:R.negativeGap,edgeAA:R.edgeAA,fallbackAA:R.fallbackAA,female:Number($('model').value==='mujer'),fasciaWidth:R.fasciaWidth,spineWidth:R.spineWidth,albaWidth:R.albaWidth,tendonWidth:R.tendonWidth,finishA:Number($('finish').value)}))gl.uniform1f(locations[n],v);gl.uniform2f(locations.atlasSize,textureWidth,textureHeight);gl.uniform3fv(locations.gridOrigin,meta.origin);gl.uniform3fv(locations.gridSize,meta.dims);for(const n of ['baseColor','activeLow','activeHigh'])gl.uniform3fv(locations[n],R[n]);gl.drawArrays(gl.TRIANGLES,0,count)}
 function requestDraw(){if(!frame)frame=requestAnimationFrame(draw)}
 function wireCanvas(){let last=null,start=null;cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);start=last=[e.clientX,e.clientY]};cv.onpointermove=e=>{if(last){if(start&&Math.hypot(e.clientX-start[0],e.clientY-start[1])<6)return;start=null;yaw-=(e.clientX-last[0])*.012;pitch=Math.max(-1.2,Math.min(1.2,pitch+(e.clientY-last[1])*.01));last=[e.clientX,e.clientY];requestDraw()}};cv.onpointerup=e=>{if(start&&Math.hypot(e.clientX-start[0],e.clientY-start[1])<6)pick(e);last=start=null};cv.onpointercancel=cv.onlostpointercapture=()=>last=null;if('ResizeObserver'in window)new ResizeObserver(requestDraw).observe(cv);else window.addEventListener('resize',requestDraw);cv.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;$('status').textContent='Contexto WebGL perdido; recuperando...'});cv.addEventListener('webglcontextrestored',()=>{try{init();change()}catch(e){useCanvas(e.message);change()}})}
