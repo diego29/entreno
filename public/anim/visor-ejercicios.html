@@ -8,7 +8,16 @@
 <script>/* antes de pintar: modo compacto y póster de fondo mientras carga el 3D (sin pantalla de "Cargando") */
 (function(){var q=new URLSearchParams(location.search),e=q.get("ej")||"",d=document.documentElement;if(q.get("compact")==="1")d.classList.add("compact");if(/^[a-z0-9-]+$/.test(e))d.style.setProperty("--poster",'url("posters/'+e+'.svg")');
 /* el personaje empieza a bajar desde ya, en paralelo con el motor 3D (antes esperaba a que terminara de cargar three.js) */
-var m=q.get("modelo")==="mujer"?"mujer":"hombre";try{window.__fbx=fetch("modelos/"+m+".fbx").then(function(r){if(!r.ok)throw new Error(r.status);return r.arrayBuffer()});window.__fbx.catch(function(){})}catch(x){}})()</script>
+var m=q.get("modelo")==="mujer"?"mujer":"hombre";if(location.protocol!=='about:')for(let i=0;i<4;i++){
+ const link=document.createElement('link');link.rel='preload';link.as='fetch';link.crossOrigin='anonymous';
+ link.href='../atlas/'+m+'36-'+i+'.bin';document.head.appendChild(link)
+}
+if(!q.has("avatar")&&q.get("anatomia")!=="antes"&&typeof DecompressionStream==="function"){
+  window.__rig=fetch("modelos/"+m+"-rig-v1.bin").then(r=>{
+    if(!r.ok)throw Error(r.status);
+    return new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()
+  }).catch(()=>null)
+}})()</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Figtree:wght@400;600&display=swap" media="print" onload="this.media='all'">
 <style>
@@ -54,9 +63,6 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outlin
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/fflate.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/curves/NURBSUtils.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/curves/NURBSCurve.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js"></script>
 <script src="avatares-reps.js?v=13"></script>
 <script src="atlas-activacion.js?v=315pulse"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -65,7 +71,7 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outlin
 (function(){
 const stage=document.getElementById('stage'),statusEl=document.getElementById('status');
 function fail(m){statusEl.hidden=false;statusEl.textContent=m}
-if(!window.THREE||!THREE.FBXLoader){fail('No se pudo cargar el motor 3D. Recarga la página.');return}
+if(!window.THREE){fail('No se pudo cargar el motor 3D. Recarga la página.');return}
 const V=(x,y,z)=>new THREE.Vector3(x,y,z),D2R=Math.PI/180;
 const params=new URLSearchParams(location.search);
 const rigLab=params.get('compact')==='1'&&params.get('control')==='rig'&&window.parent!==window;
@@ -111,6 +117,33 @@ function alignY(mesh,axis){mesh.quaternion.setFromUnitVectors(UPV,axis.clone().n
 const G=new THREE.Group();scene.add(G);   // marco del cuerpo: posición y orientación de cada ejercicio
 const SIDES=[['Right',-1],['Left',1]];
 const FINGERS=['Index','Middle','Ring','Pinky'];
+const equipmentJobs=new Map(),equipmentStarted=new Set();
+function requiredEquipment(x){
+  const files=new Set(),show=new Set(x.show||[]);
+  const groups={
+    barras:'barbell fbar ez',banco:'bench ubench htb',mancuernas:'dbR dbL dbG',
+    rack:'sqrack hbar',smith:'msmith smith',scott:'scottr',capitan:'vkr',
+    precor:'mfly',pecho:'machine',tbr:'mtbr',lcf:'lcm',scf:'scm',
+    casa:'silla sillon cama',casa2:'escalon mesa mochila garL garR toalla toalla2',
+    agarres:'ag cable tbar',nau:'nau ncb ntx',lf_pila:'lfp lext lcm scm prf tko trx hsl tkx lfx',
+    m45:'m45',lfp:'lfp',lext:'lext',cross:'cross',prf:'prf',tko:'tko',
+    ncb:'ncb',trx:'trx',hsl:'hsl',ntx:'ntx',tkx:'tkx',lfx:'lfx',cyb:'cyb'
+  };
+  for(const [name,keys] of Object.entries(groups))if(keys.split(' ').some(k=>show.has(k)))files.add(name+'.glb');
+  if(show.has('machine')&&x.mq!=='nvc')files.add('lf_pila.glb');
+  if(show.has('lat')||show.has('latbar')||show.has('cross')&&show.has('ag')){
+    files.add('cross.glb');files.add('lat.glb');files.add('multi.glb');files.add('lf_pila.glb')
+  }
+  return [...files]
+}
+function prepareEquipment(x){
+  const files=rigLab?[...rigEquipment]:requiredEquipment(x);
+  for(const file of files){
+    if(equipmentStarted.has(file)||!equipmentJobs.has(file))continue;
+    equipmentStarted.add(file);equipmentJobs.get(file)()
+  }
+}
+function loadGLB(file,cb){equipmentJobs.set(file,()=>requestGLB(file,cb))}
 let C=null;const models={};
 const nameOf=b=>b.name.replace(/^mixamorig:?/,'');
 function buildModel(obj,height,only,atlasField){   // only: músculos a pintar en este ejercicio (si no se pasa, todos)
@@ -1975,10 +2008,10 @@ const ACAB=(()=>{const EXP=ACAB_EXP;
     if(n.startsWith('acrilico'))m.roughness=.12;
     m.side=src.side;env(m,k==='pintado'?ei*(1-.6*Math.min(lum(m.color),1)):ei,k);return LIB[n]=tone(m)}
   return {fix,lib}})();
-function loadGLB(file,cb){if(!THREE.GLTFLoader||(rigLab&&!rigEquipment.has(file)))return;new THREE.GLTFLoader().load('modelos/'+file,gl=>{const part={};
+function requestGLB(file,cb){if(!THREE.GLTFLoader||(rigLab&&!rigEquipment.has(file)))return;new THREE.GLTFLoader().load('modelos/'+file,gl=>{const part={};
   gl.scene.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;if(o.material)o.material=Array.isArray(o.material)?o.material.map(ACAB.lib):ACAB.lib(o.material)}});   // v155: acabados compartidos
   ACAB.fix(MBLK,'pintado');CSD=1;
-  gl.scene.children.slice().forEach(c=>part[c.name]=c);try{cb(part)}catch(e){console.error(e)}},undefined,e=>console.warn('glb',file,e))}
+  gl.scene.children.slice().forEach(c=>part[c.name]=c);try{cb(part);if(['multi.glb','lat.glb','cross.glb'].includes(file))mtInit()}catch(e){console.error(e)}},undefined,e=>{equipmentStarted.delete(file);console.warn('glb',file,e)})}
 /* v106: discos según el peso de la serie (Reps manda los discos por lado). Tamaño y color como en la app: 45 azul, 35 amarillo, 25 verde, 10/5 gris, 2.5 plata */
 const PLT={45:[.225,.045,0x2F5FB3],35:[.19,.04,0xE0B12E],25:[.155,.032,0x2E8B57],10:[.125,.024,0x3A3F48],5:[.1,.018,0x6E7581],2.5:[.08,.014,0xC4C8CE]};
 const PLM={},HUBM=new THREE.MeshStandardMaterial({color:0x111214,roughness:.5,metalness:.4});
@@ -2061,8 +2094,20 @@ function setDiscos(list){DISCOS=list;barDiscos();smDiscos();if(!LPQ.sled)return;
   [-1,1].forEach(sd=>{let off=xr+.098;list.slice().sort((a,b)=>b-a).forEach(w=>{const t=PLT[w][1];if(off+t>end)return;
     const m=plateMesh(w);m.position.set(sd*(off+t/2),Hy,Hz);g.add(m);off+=t+.003})})}
 /* v128: la biblioteca cambia de variante (máquina, mancuerna, agarre…) sin recargar el personaje */
-addEventListener('message',e=>{const d=e.data;if(!d||d.t!=='ej'||!EX[d.id]||!C||d.id===exId)return;exId=d.id;ex=EX[exId];
-  document.getElementById('title').textContent=ex.nombre;try{placeBody();placeEquipStatic();setMuscles(ex.musc||{pec:1});setCam()}catch(err){console.error(err)}t=0});
+function switchExercise(id,options){
+  if(!C||!Object.hasOwn(EX,id))return false;
+  if(options){
+    LIGAQ=options.liga||'';ligaColor();
+    const list=parseDiscos(options.discos||'');
+    if(JSON.stringify(list)!==JSON.stringify(DISCOS))setDiscos(list)
+  }
+  if(id===exId)return true;
+  exId=id;ex=EX[id];prepareEquipment(ex);
+  document.getElementById('title').textContent=ex.nombre;document.title=ex.nombre+' · Reps';
+  t=0;last=null;CSAt=0;placeBody();placeEquipStatic();setMuscles(ex.musc||{pec:1});setCam();rigDirty=true;
+  performance.mark('reps:exercise');return true
+}
+addEventListener('message',e=>{const d=e.data;if(d?.t==='ej'&&e.source===window.parent)switchExercise(d.id)});
 /* v174: el calentamiento voltea la animación en espejo para hacer el otro pie o pierna */
 addEventListener('message',e=>{const d=e.data;if(!d||d.t!=='espejo')return;const c=renderer.domElement,on=!!d.v;if((c.dataset.mir==='1')===on)return;c.dataset.mir=on?'1':'0';c.style.transition='opacity .16s';c.style.opacity='0';setTimeout(()=>{c.style.transform=on?'scaleX(-1)':'';c.style.opacity='1'},170)});
 addEventListener('message',e=>{const d=e.data;if(d&&d.t==='discos'){const l=parseDiscos(d.d);if(JSON.stringify(l)!==JSON.stringify(DISCOS))setDiscos(l)}});
@@ -2997,7 +3042,7 @@ const agAt0=agAt;agAt=function(k,gw){EQ.ag.quaternion.identity();return agAt0(k,
 // jalón: la máquina Life Fitness se cambia por la estación del crossover
 const placeLat2=placeLat;placeLat=function(){placeLat2();EQ.latbar.quaternion.identity();if(LTG){LTG.marco.visible=false;[...LTG.stack,LTG.tapa,...LTG.cab].forEach(m=>m.visible=false)}mtPlace('j')};   // v143: la pila vieja de lat.glb (placas negras) ya no se ve: solo queda la pila Life Fitness de la torre
 // mtInit corre cuando ya cargaron multi.glb, lat.glb y cross.glb (en cualquier orden)
-{const iv=setInterval(()=>{if(MTG)return clearInterval(iv);mtInit()},300)}
+// mtInit se ejecuta al completar cualquiera de las tres piezas.
 Object.keys(EX).filter(k=>/^jalon-pecho-/.test(k)).forEach(k=>{EX[k].show=[...new Set([...(EX[k].show||[]),'cross'])].filter(s=>s!=='col');EX[k].equip='lat'});
 EX['jalon-pecho-abierto-barra'].nombre='Jalón al pecho con barra abierta';
 
@@ -4869,26 +4914,71 @@ playBtn.addEventListener('pointerdown',e=>e.stopPropagation());playBtn.onclick=(
 document.getElementById('speed').onchange=e=>{speed=parseFloat(e.target.value)||1};
 let visible=true,shown=false;new IntersectionObserver(es=>{visible=es[0].isIntersecting}).observe(stage);   // no dibuja si no se ve (ahorra batería)
 let rigDirty=true;
+const economy=MOBILE&&(navigator.deviceMemory<=4||navigator.hardwareConcurrency<=4||navigator.connection?.saveData);
+let frameBudget=economy?30:15,slowFrames=0,frameSamples=0;
+if(economy&&!rigLab){renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.2));resize()}
+function tuneFrame(dt){
+  if(!MOBILE||rigLab||dt<=0||dt>200)return;
+  if(dt>frameBudget*1.65)slowFrames++;
+  if(++frameSamples<60)return;
+  if(slowFrames>20){
+    if(frameBudget===15)frameBudget=30;
+    else if(renderer.getPixelRatio()>1){renderer.setPixelRatio(Math.max(1,renderer.getPixelRatio()-.25));resize()}
+  }
+  slowFrames=frameSamples=0
+}
 if(rigLab)new ResizeObserver(()=>{rigDirty=true}).observe(stage);
-function loop(ts){requestAnimationFrame(loop);if(last===null)last=ts;if(document.hidden||!visible){last=ts;return}const chestMachine=ex&&['machine','mdip','fly','cross'].includes(ex.equip)&&ex.grupo==='Pecho';if(rigLab&&C&&!rigDirty&&!CSD)return;if(MOBILE&&!chestMachine&&ts-last<30)return;if(MOBILE&&chestMachine&&ts-last<15)return;const dt=ts-last;last=ts;   /* v91: en cel ~30 cuadros por segundo (la mitad de trabajo, se ve igual de fluido) */
+function loop(ts){requestAnimationFrame(loop);if(last===null)last=ts;if(document.hidden||!visible){last=ts;return}if(rigLab&&C&&!rigDirty&&!CSD)return;if(MOBILE&&ts-last<frameBudget)return;const dt=ts-last;last=ts;if(C)tuneFrame(dt);   /* v91: en cel ~30 cuadros por segundo (la mitad de trabajo, se ve igual de fluido) */
   rigDirty=false;
-  if(run)t=(t+dt*speed)%T;if(C){try{pose(progress(t))}catch(e){console.error(e)}try{rigFx()}catch(e){}if(C.bones.Hips){const h=C.bones.Hips.getWorldPosition(V());blob.position.x=h.x;blob.position.z=h.z}}if(CSD&&C){if(!CSAt)CSAt=ts+250;else if(ts>CSAt){CSD=0;CSAt=0;contactBake()}}placeCam();renderer.render(scene,cam);if(C&&!shown){shown=true;requestAnimationFrame(()=>document.documentElement.classList.add('ready'))}}
+  if(run)t=(t+dt*speed)%T;if(C){try{pose(progress(t))}catch(e){console.error(e)}try{rigFx()}catch(e){}if(C.bones.Hips){const h=C.bones.Hips.getWorldPosition(V());blob.position.x=h.x;blob.position.z=h.z}}if(CSD&&C){if(!CSAt)CSAt=ts+250;else if(ts>CSAt){CSD=0;CSAt=0;contactBake()}}placeCam();renderer.render(scene,cam);if(C&&!shown){shown=true;performance.mark('reps:first-frame');requestAnimationFrame(()=>document.documentElement.classList.add('ready'))}}
 applyMuscEJ();
+function unpackRig(buffer,THREE){
+  const n=new DataView(buffer).getUint32(0,true);
+  const h=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,4,n)));
+  const g=new THREE.BufferGeometry(), morph=[],nodes=[];
+  let offset=4+n,mesh;
+  for(const [key,size,type,len,name] of h.attributes){
+    const A={Uint16Array,Float32Array}[type],w=A.BYTES_PER_ELEMENT;
+    const plane=new Uint8Array(buffer,offset,len),b=new Uint8Array(len);offset+=len;
+    for(let j=0;j<w;j++)for(let i=0;i<len/w;i++)b[i*w+j]=plane[j*len/w+i];
+    const a=new THREE.BufferAttribute(new A(b.buffer),size);a.name=name;
+    if(key==='index')g.setIndex(a);else if(key==='morph')morph.push(a);else g.setAttribute(key,a)
+  }
+  g.morphAttributes.position=morph;g.morphTargetsRelative=true;g.computeBoundingSphere();
+  for(const [name,type,parent,p,q,s] of h.nodes){
+    const o=type==='Bone'?new THREE.Bone():type==='SkinnedMesh'?(mesh=new THREE.SkinnedMesh(g)):new THREE.Group();
+    o.name=name;o.position.fromArray(p);o.quaternion.fromArray(q);o.scale.fromArray(s);
+    if(parent>=0)nodes[parent].add(o);nodes.push(o)
+  }
+  mesh.skeleton=new THREE.Skeleton(h.bones.map(i=>nodes[i]),h.inverses.map(m=>new THREE.Matrix4().fromArray(m)));
+  mesh.bindMatrix.fromArray(h.bind);mesh.bindMatrixInverse.fromArray(h.inverse);
+  mesh.userData.repsAvatar=true;mesh.updateMorphTargets();nodes[0].updateMatrixWorld(true);
+  return nodes[0]
+}
 const appearance=Q.get('avatar');
+const atlasReady=window.RepsAtlas?.load(MOD);
+prepareEquipment(ex);
+async function getBody(){
+  const buffer=await window.__rig;window.__rig=null;
+  if(buffer)try{return [null,null,unpackRig(buffer,THREE)]}catch(e){console.warn('Rig de respaldo',e)}
+  const loaders=Promise.all(["https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/curves/NURBSUtils.js","https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/curves/NURBSCurve.js","https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js"].map(src=>new Promise((ok,bad)=>{
+    const node=document.createElement('script');node.async=false;node.src=src;node.onload=ok;node.onerror=bad;document.head.appendChild(node)
+  })));
 const avatar = window.RepsAvatars?.load(MOD, appearance==='clasico', appearance==='anterior').catch(error=>{
   console.warn('Se usará el avatar clásico:',error);
   return null;
 });
-const classic = (window.__fbx||Promise.reject()).catch(()=>fetch('modelos/'+MOD+'.fbx').then(r=>{
+const classic = fetch('modelos/'+MOD+'.fbx').then(r=>{
   if(!r.ok)throw new Error(r.status);
   return r.arrayBuffer();
-}));
-Promise.all([classic,avatar,window.RepsAtlas?.load(MOD)]).then(([buffer,replacement,atlasField])=>{
+});
+  const [fbx,skin]=await Promise.all([classic,avatar,loaders]);return [fbx,skin]
+}
+Promise.all([getBody(),atlasReady]).then(([[buffer,replacement,packed],atlasField])=>{
   document.documentElement.dataset.activacion=atlasField?"atlas314":"respaldo";
-  const muscles=[...new Set([exId,...(Q.get('vars')||'').split(',')]
-    .filter(k=>EX[k]).flatMap(k=>Object.keys(EX[k].musc||{pec:1})))];
+  const muscles=null; // Las variantes y movilidad comparten todas las regiones
   const parse=()=>new THREE.FBXLoader().parse(buffer,'');
-  let root=parse();
+  let root=packed||parse();
   if(replacement){
     try{window.RepsAvatars.apply(root,replacement.decoded);C=buildModel(root,HGT[MOD],muscles,atlasField)}
     catch(error){
@@ -4901,7 +4991,7 @@ Promise.all([classic,avatar,window.RepsAtlas?.load(MOD)]).then(([buffer,replacem
   }
   if(!replacement)C=buildModel(root,HGT[MOD],muscles,atlasField);
   G.add(C.root);
-  document.documentElement.dataset.avatar=replacement?(replacement.decoded.hyper?'hyper':'reps'):'clasico';
+  document.documentElement.dataset.avatar=packed?'hyper':replacement?(replacement.decoded.hyper?'hyper':'reps'):'clasico';
   if(replacement?.texture){
     replacement.texture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
     C.bodyMats.forEach(material=>{
@@ -4909,9 +4999,11 @@ Promise.all([classic,avatar,window.RepsAtlas?.load(MOD)]).then(([buffer,replacem
       material.normalScale.set(BODY_NRM,BODY_NRM);
       material.needsUpdate=true;
     });
-  }else if(!replacement){try{loadNormalMap()}catch(e){}}
+  }else if(!replacement&&!packed){try{loadNormalMap()}catch(e){}}
   try{const env=envQ();if(env)C.bodyMats.forEach(mt=>{mt.envMap=env;mt.envMapIntensity=BODY_ENV;mt.needsUpdate=true})}catch(e){}   /* v126: reflejo de ambiente casi nulo (con .22 el cuerpo parecía resina); v157: .14 para el satinado */
   placeBody();placeEquipStatic();setMuscles(ex.musc||{pec:1});setCam();statusEl.hidden=true;
+  if(!rigLab)window.repsExercise=switchExercise;
+  performance.mark('reps:body');
   if(rigLab){
     const choices=new Set([exId,...(Q.get('vars')||'').split(',')]);
     let showMuscles=true;

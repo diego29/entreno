@@ -1,0 +1,498 @@
+{
+ "press-pecho-maquina": [
+  "pecho.glb",
+  "lf_pila.glb"
+ ],
+ "press-pecho-nautilus": [
+  "pecho.glb"
+ ],
+ "press-pecho-nautilus-cerrado": [
+  "pecho.glb"
+ ],
+ "press-pecho-mancuernas": [
+  "banco.glb",
+  "mancuernas.glb"
+ ],
+ "press-pecho-barra": [
+  "barras.glb",
+  "banco.glb"
+ ],
+ "pec-fly-maquina": [
+  "precor.glb"
+ ],
+ "fondos-maquina-hammer": [],
+ "elevacion-frontal-mancuernas": [
+  "mancuernas.glb"
+ ],
+ "elevacion-frontal-barra-fija": [
+  "barras.glb"
+ ],
+ "press-hombro-maquina-hammer": [],
+ "press-hombro-mancuernas-banco": [
+  "banco.glb",
+  "mancuernas.glb"
+ ],
+ "face-pull-polea": [
+  "agarres.glb",
+  "cross.glb"
+ ],
+ "apertura-posterior-maquina": [
+  "precor.glb"
+ ],
+ "elevacion-lateral-mancuernas": [
+  "mancuernas.glb"
+ ],
+ "elevacion-lateral-polea-grillete": [
+  "cross.glb"
+ ],
+ "elevacion-lateral-maquina": [
+  "lf_pila.glb",
+  "hsl.glb"
+ ],
+ "extension-triceps-polea-soga": [
+  "agarres.glb",
+  "cross.glb"
+ ],
+ "extension-triceps-polea-barra": [
+  "agarres.glb",
+  "cross.glb"
+ ],
+ "jalon-pecho-abierto-barra": [
+  "cross.glb",
+  "lat.glb",
+  "multi.glb",
+  "lf_pila.glb"
+ ],
+ "jalon-pecho-cerrado-triangulo": [
+  "agarres.glb",
+  "cross.glb",
+  "lat.glb",
+  "multi.glb",
+  "lf_pila.glb"
+ ],
+ "remo-t": [
+  "tbr.glb"
+ ],
+ "jalon-nautilus": [
+  "nau.glb"
+ ],
+ "sentadilla-smith": [
+  "smith.glb"
+ ],
+ "sentadilla-libre": [
+  "barras.glb",
+  "rack.glb"
+ ],
+ "sentadilla-hack": [],
+ "prensa-inclinada": [
+  "m45.glb"
+ ],
+ "prensa-horizontal": [
+  "lf_pila.glb",
+  "lfp.glb"
+ ],
+ "sentadilla-goblet": [
+  "mancuernas.glb"
+ ],
+ "extension-cuadriceps": [
+  "lf_pila.glb",
+  "lext.glb"
+ ],
+ "aductores-maquina": [],
+ "abductores-maquina": [],
+ "pantorrilla-de-pie": [],
+ "pantorrilla-sentado": [],
+ "pantorrilla-prensa": [
+  "lf_pila.glb",
+  "lfp.glb"
+ ],
+ "curl-femoral-acostado": [
+  "lcf.glb",
+  "lf_pila.glb"
+ ],
+ "curl-femoral-sentado": [
+  "scf.glb",
+  "lf_pila.glb"
+ ],
+ "peso-muerto-mancuernas": [
+  "mancuernas.glb"
+ ],
+ "peso-muerto-barra": [
+  "barras.glb"
+ ],
+ "hip-thrust": [
+  "barras.glb",
+  "banco.glb"
+ ],
+ "bulgara-mancuernas": [
+  "mancuernas.glb"
+ ],
+ "prensa-una-pierna": [
+  "lf_pila.glb",
+  "lfp.glb"
+ ],
+ "curl-biceps-barra-z": [
+  "barras.glb"
+ ],
+ "curl-martillo-alterno": [
+  "mancuernas.glb"
+ ],
+ "curl-martillo": [
+  "mancuernas.glb"
+ ],
+ "curl-predicador-maquina": [
+  "lf_pila.glb",
+  "prf.glb"
+ ],
+ "curl-martillo-polea-soga": [
+  "agarres.glb",
+  "cross.glb"
+ ],
+ "plancha": [],
+ "plancha-lateral-derecha": [],
+ "plancha-lateral-izquierda": [],
+ "elevacion-piernas-acostado": [],
+ "elevacion-piernas-maquina": [
+  "capitan.glb"
+ ],
+ "elevacion-piernas-colgado": [
+  "rack.glb"
+ ],
+ "ab-coaster": [],
+ "cruce-poleas-abajo": [
+  "cross.glb"
+ ],
+ "extension-triceps-maquina": [
+  "lf_pila.glb",
+  "lfx.glb"
+ ],
+ "deltoides-posterior-polea": [
+  "cross.glb"
+ ],
+ "elevacion-lateral-mancuernas-sentado": [
+  "banco.glb",
+  "mancuernas.glb"
+ ],
+ "curl-martillo-scott-invertido": [
+  "mancuernas.glb",
+  "scott.glb"
+ ],
+ "apertura-unilateral-pec-fly": [
+  "precor.glb"
+ ],
+ "face-pull-sentado": [
+  "agarres.glb",
+  "cross.glb"
+ ],
+ "remo-abierto-polea-sentado": [
+  "agarres.glb",
+  "cross.glb"
+ ],
+ "jalon-pecho-w-ancha": [
+  "agarres.glb",
+  "cross.glb",
+  "lat.glb",
+  "multi.glb",
+  "lf_pila.glb"
+ ],
+ "jalon-pecho-w-media": [
+  "agarres.glb",
+  "cross.glb",
+  "lat.glb",
+  "multi.glb",
+  "lf_pila.glb"
+ ],
+ "jalon-pecho-w-cerrada": [
+  "agarres.glb",
+  "cross.glb",
+  "lat.glb",
+  "multi.glb",
+  "lf_pila.glb"
+ ],
+ "jalon-pecho-cerrado-neutro": [
+  "agarres.glb",
+  "cross.glb",
+  "lat.glb",
+  "multi.glb",
+  "lf_pila.glb"
+ ],
+ "jalon-pecho-cerrado-prono": [
+  "agarres.glb",
+  "cross.glb",
+  "lat.glb",
+  "multi.glb",
+  "lf_pila.glb"
+ ],
+ "jalon-pecho-doble-d": [
+  "agarres.glb",
+  "cross.glb",
+  "lat.glb",
+  "multi.glb",
+  "lf_pila.glb"
+ ],
+ "jalon-pecho-soga": [
+  "agarres.glb",
+  "cross.glb",
+  "lat.glb",
+  "multi.glb",
+  "lf_pila.glb"
+ ],
+ "extension-triceps-polea-neutro": [
+  "agarres.glb",
+  "cross.glb"
+ ],
+ "extension-triceps-polea-prono": [
+  "agarres.glb",
+  "cross.glb"
+ ],
+ "extension-triceps-polea-doble-d": [
+  "agarres.glb",
+  "cross.glb"
+ ],
+ "remo-polea-w-ancha": [
+  "agarres.glb",
+  "cross.glb",
+  "lat.glb",
+  "multi.glb",
+  "lf_pila.glb"
+ ],
+ "remo-polea-w-media": [
+  "agarres.glb",
+  "cross.glb",
+  "lat.glb",
+  "multi.glb",
+  "lf_pila.glb"
+ ],
+ "remo-polea-w-cerrada": [
+  "agarres.glb",
+  "cross.glb",
+  "lat.glb",
+  "multi.glb",
+  "lf_pila.glb"
+ ],
+ "remo-polea-cerrado-neutro": [
+  "agarres.glb",
+  "cross.glb",
+  "lat.glb",
+  "multi.glb",
+  "lf_pila.glb"
+ ],
+ "remo-polea-cerrado-prono": [
+  "agarres.glb",
+  "cross.glb",
+  "lat.glb",
+  "multi.glb",
+  "lf_pila.glb"
+ ],
+ "remo-polea-doble-d": [
+  "agarres.glb",
+  "cross.glb",
+  "lat.glb",
+  "multi.glb",
+  "lf_pila.glb"
+ ],
+ "remo-polea-soga": [
+  "agarres.glb",
+  "cross.glb",
+  "lat.glb",
+  "multi.glb",
+  "lf_pila.glb"
+ ],
+ "remo-polea-barra": [
+  "cross.glb",
+  "lat.glb",
+  "multi.glb",
+  "lf_pila.glb"
+ ],
+ "remo-t-cerrado": [
+  "tbr.glb"
+ ],
+ "jalon-nautilus-dos": [
+  "nau.glb"
+ ],
+ "curl-predicador-tko": [
+  "lf_pila.glb",
+  "tko.glb"
+ ],
+ "curl-biceps-nautilus": [
+  "nau.glb",
+  "ncb.glb"
+ ],
+ "extension-triceps-hammer": [
+  "lf_pila.glb",
+  "trx.glb"
+ ],
+ "extension-triceps-nautilus": [
+  "nau.glb",
+  "ntx.glb"
+ ],
+ "extension-triceps-tko": [
+  "lf_pila.glb",
+  "tkx.glb"
+ ],
+ "press-pecho-piso-mancuernas": [
+  "mancuernas.glb"
+ ],
+ "press-cerrado-piso-mancuernas": [
+  "mancuernas.glb"
+ ],
+ "aperturas-piso-mancuernas": [
+  "mancuernas.glb"
+ ],
+ "pullover-piso-mancuernas": [
+  "mancuernas.glb"
+ ],
+ "press-frances-piso-mancuernas": [
+  "mancuernas.glb"
+ ],
+ "press-hombro-mancuernas-de-pie": [
+  "mancuernas.glb"
+ ],
+ "curl-biceps-mancuernas": [
+  "mancuernas.glb"
+ ],
+ "pajaros-mancuernas": [
+  "mancuernas.glb"
+ ],
+ "crunch-mancuerna": [
+  "mancuernas.glb"
+ ],
+ "curl-femoral-mancuerna": [
+  "mancuernas.glb"
+ ],
+ "pantorrilla-escalon-mancuernas": [
+  "mancuernas.glb",
+  "casa2.glb"
+ ],
+ "marcha-maleta-mancuerna": [
+  "mancuernas.glb"
+ ],
+ "abduccion-lado-mancuerna": [
+  "mancuernas.glb"
+ ],
+ "hip-thrust-sillon-mancuerna": [
+  "mancuernas.glb",
+  "casa.glb"
+ ],
+ "press-inclinado-sillon-mancuernas": [
+  "mancuernas.glb",
+  "casa.glb"
+ ],
+ "remo-mancuerna-cama": [
+  "mancuernas.glb",
+  "casa.glb"
+ ],
+ "sissy-squat-silla-mancuerna": [
+  "mancuernas.glb",
+  "casa.glb"
+ ],
+ "plancha-mochila": [
+  "casa2.glb"
+ ],
+ "lagartijas-mochila": [
+  "casa2.glb"
+ ],
+ "sentadilla-mochila": [
+  "casa2.glb"
+ ],
+ "elevacion-lateral-garrafones": [
+  "casa2.glb"
+ ],
+ "curl-mochila": [
+  "casa2.glb"
+ ],
+ "elevacion-frontal-mochila": [
+  "casa2.glb"
+ ],
+ "peso-muerto-una-pierna-mochila": [
+  "casa2.glb"
+ ],
+ "bulgara-sillon-mochila": [
+  "casa.glb",
+  "casa2.glb"
+ ],
+ "extension-rodilla-mesa-mochila": [
+  "casa2.glb"
+ ],
+ "curl-femoral-toalla": [
+  "casa2.glb"
+ ],
+ "hip-thrust-sillon-mochila": [
+  "casa.glb",
+  "casa2.glb"
+ ],
+ "caminata-lateral-mochila": [
+  "casa2.glb"
+ ],
+ "pantorrilla-escalon-mochila": [
+  "casa2.glb"
+ ],
+ "lagartijas-pies-sillon": [
+  "casa.glb"
+ ],
+ "aperturas-toallas": [
+  "casa2.glb"
+ ],
+ "fondos-silla": [
+  "casa.glb"
+ ],
+ "lagartija-pike": [],
+ "elevacion-t-boca-abajo": [],
+ "jalon-toalla-boca-abajo": [],
+ "remo-invertido-mesa": [
+  "casa2.glb"
+ ],
+ "extension-triceps-mesa": [
+  "casa2.glb"
+ ],
+ "crunch-inverso": [],
+ "lagartija-pared": [],
+ "lagartija-sillon-manos": [
+  "casa.glb"
+ ],
+ "lagartija-rodillas": [],
+ "lagartijas": [],
+ "sentadilla-mochila-espalda": [
+  "casa2.glb"
+ ],
+ "bulgara-sillon": [
+  "casa.glb"
+ ],
+ "peso-muerto-pie-atras-mancuernas": [
+  "mancuernas.glb"
+ ],
+ "peso-muerto-pie-atras-mochila": [
+  "casa2.glb"
+ ],
+ "curl-liga-larga": [],
+ "elevacion-lateral-liga": [],
+ "press-hombro-liga": [],
+ "pull-apart-liga": [],
+ "remo-liga-sentado": [],
+ "caminata-lateral-liga": [],
+ "patada-gluteo-liga": [],
+ "puente-liga": [],
+ "almeja-liga": [],
+ "patada-polea-grillete": [
+  "cross.glb"
+ ],
+ "patada-maquina": [
+  "cyb.glb"
+ ],
+ "mov-cuello": [],
+ "mov-hombros": [],
+ "mov-brazos": [],
+ "mov-munecas": [],
+ "mov-tronco": [],
+ "mov-cadera": [],
+ "mov-rodillas": [],
+ "mov-tobillos": [],
+ "mov-frontales": [],
+ "mov-laterales": [],
+ "mov-laterales-mancuernas": [
+  "mancuernas.glb"
+ ],
+ "mov-balanceo": [],
+ "mov-balanceo-lateral": [],
+ "mov-sentadilla": []
+}

@@ -1,34 +1,67 @@
-// Service worker: guarda la app para abrir rápido y sin internet. Los datos los sincroniza Firebase.
-const CACHE = "entreno-v178";
-const SHELL = ["./", "./entrenador/", "./cliente/", "./shared/fb.js", "./shared/perfil.js", "./shared/armar.js", "./shared/cuerpo.js", "./shared/calentamiento.js", "./img/lugar-gym.jpg", "./img/lugar-casa.jpg", "./shared/liquid.css", "./shared/liquid.js", "./shared/firebase-config.js",
-  "./entrenador/manifest.webmanifest", "./cliente/manifest.webmanifest", "./icons/tempo-192.png", "./icons/cliente-192.png"];
-self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
-self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
-});
-self.addEventListener("fetch", e => {
-  const req = e.request; if (req.method !== "GET") return;
-  const url = new URL(req.url);
-  const own = url.origin === location.origin, fonts = /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname), sdk = url.hostname === "www.gstatic.com" && url.pathname.startsWith("/firebasejs/");
-  const three = (url.hostname === "cdnjs.cloudflare.com" && url.pathname.includes("/three.js/")) || (url.hostname === "cdn.jsdelivr.net" && url.pathname.startsWith("/npm/three@")); // motor 3D del visor
-  if (!own && !fonts && !sdk && !three) return; // Firestore y demás van directo a la red
-  if (own && (req.mode === "navigate" || url.pathname.endsWith(".js") || url.pathname.endsWith(".json"))) {
-    // Páginas y código: primero red (para recibir actualizaciones), si no hay internet usa la copia
-    // v91: si la red tarda más de 2.5 s (señal mala en el gym) abre con la copia guardada; la versión nueva se guarda igual al llegar
-    const net = fetch(req).then(r => { if (r.ok) { const c = r.clone(); caches.open(CACHE).then(k => k.put(req, c)); } return r; });
-    e.waitUntil(net.catch(() => {}));
-    e.respondWith((async () => {
-      const slow = new Promise(res => setTimeout(res, 2500));
-      const first = await Promise.race([net.catch(() => null), slow.then(() => "lento")]);
-      if (first && first !== "lento") return first;
-      const hit = await caches.match(req, { ignoreSearch: req.mode === "navigate" });
-      if (hit) return hit;
-      return net;   // nunca se ha guardado: esperar a la red
-    })());
-    return;
+// Cambiar la URL o la versión del grupo al sustituir un modelo.
+const CACHE='entreno-v179',BODY='reps-body-v1',GEAR='reps-gear-v1',LIB='reps-static-v1';
+const SHELL=['./cliente/','./shared/perfil.js?v=160','./shared/fb.js?v=179',
+ './shared/firebase-config.js','./shared/liquid.js','./shared/liquid.css?v=93',
+ './cliente/manifest.webmanifest','./icons/cliente-192.png'];
+self.addEventListener('install',e=>e.waitUntil((async()=>{
+  const cache=await caches.open(CACHE);
+  await cache.addAll(SHELL.map(p=>new Request(new URL(p,self.registration.scope),{cache:'reload'})));
+  await self.skipWaiting()
+})()));
+function group(path){
+  if(path.endsWith('.glb'))return GEAR;
+  if(path.startsWith('/anim/modelos/')||path.startsWith('/atlas/')&&path.endsWith('.bin'))return BODY;
+  if(/\.(?:html|js|json|css|webmanifest)$/.test(path)||path.endsWith('/'))return CACHE;
+  return LIB
+}
+self.addEventListener('activate',e=>e.waitUntil((async()=>{
+  await self.clients.claim();
+  for(const name of await caches.keys()){
+    if(!/^entreno-v\d+$/.test(name)||name===CACHE)continue;
+    const old=await caches.open(name);
+    for(const key of await old.keys()){
+      const u=new URL(key.url);
+      const bucket=u.origin===location.origin?group(u.pathname):LIB;
+      if(bucket===CACHE&&!/^\/(entrenador|biblioteca)\//.test(u.pathname))continue;
+      const dst=await caches.open(bucket);
+      if(!await dst.match(key)){const prev=await old.match(key);if(prev)await dst.put(key,prev)}
+    }
+    await caches.delete(name)
   }
-  // GIFs, íconos, fuentes, SDK, motor 3D y personajes (.fbx): primero copia guardada
-  e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(r => { if (r.ok || r.type === "opaque") { const c = r.clone(); caches.open(CACHE).then(k => k.put(req, c)); } return r; })));
+})()));
+const inflight=new Map();
+self.addEventListener('fetch',e=>{
+  const req=e.request;
+  if(req.method!=='GET'||req.headers.has('range'))return;
+  const url=new URL(req.url),own=url.origin===location.origin;
+  if(!own&&!(/^(fonts\.googleapis\.com|fonts\.gstatic\.com)$/.test(url.hostname)||
+     url.hostname==='www.gstatic.com'&&url.pathname.startsWith('/firebasejs/')||
+     url.hostname==='cdnjs.cloudflare.com'&&url.pathname.includes('/three.js/')||
+     url.hostname==='cdn.jsdelivr.net'&&url.pathname.startsWith('/npm/three@')))return;
+  const path=url.pathname,bucket=own?group(path):LIB;
+  const common=own&&['/cliente/','/anim/visor-ejercicios.html','/atlas/index.html'].includes(path);
+  // Los documentos estáticos leen los parámetros desde location.search.
+  const key=common?url.origin+path:req;
+  const id=bucket+' '+(common?path:req.url)+' '+req.mode;
+  let finish;
+  e.waitUntil(new Promise(resolve=>{finish=resolve}));
+  e.respondWith((async()=>{
+    const c=await caches.open(bucket).catch(()=>null);
+    const hit=await c?.match(key).catch(()=>null);
+    const refresh=bucket===CACHE&&(common||req.mode==='navigate'||!url.search);
+    if(hit&&!refresh){finish();return hit}
+    let work=inflight.get(id);
+    if(!work){
+      const response=fetch(req);
+      const stored=response.then(r=>{
+        if(c&&(r.ok||r.type==='opaque')&&!r.redirected)return c.put(key,r.clone())
+      }).catch(()=>{}).finally(()=>inflight.delete(id));
+      work={response,stored};inflight.set(id,work)
+    }
+    work.stored.then(finish);
+    if(hit)return hit;
+    const r=await work.response;return r.clone()
+  })().catch(err=>{finish();throw err}))
 });
 
 // Notificaciones push (llegan aunque la app esté cerrada)

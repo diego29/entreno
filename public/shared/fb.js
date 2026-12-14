@@ -49,6 +49,15 @@ async function start() {
   const wrapSnap = snap => ({ docs: snap.docs.map(d => ({ id: d.id, data: () => d.data() })) });
   const errCode = e => ({ code: e?.code === "permission-denied" ? "permission_denied" : (e?.code || "unavailable"), message: e?.message || "" });
   const wrapRef = r => ({
+    cached: async () => {
+      try {
+        const s=await F.getDocFromCache(r);
+        return s.exists()&&!s.metadata.hasPendingWrites?{id:s.id,...s.data()}:null;
+      } catch {return null}
+    },
+    watchServer: (cb,err) => F.onSnapshot(r,{includeMetadataChanges:true},s=>{
+      if(!s.metadata.fromCache&&!s.metadata.hasPendingWrites)cb(s.exists()?s.data():null)
+    },e=>err(errCode(e))),
     get: async () => { try { const s = await timeout(F.getDoc(r), 12000); return s.exists() ? { id: s.id, ...s.data() } : null; } catch (e) { throw e?.code === "timeout" ? e : errCode(e); } },
     // v58: limpia valores "undefined" (Firestore rechaza todo el guardado si hay uno, p. ej. al asignar una rutina base)
     set: (d, opt) => { try { return write(F.setDoc(r, clean(d)), opt?.confirm); } catch (e) { return Promise.reject(errCode(e)); } },
