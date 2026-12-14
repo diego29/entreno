@@ -60,9 +60,9 @@
     ["esguince","Esguinces de tobillo repetidos","tobillo",[],/salto|pantorrilla de pie|talones en step|trote/i,"Sin impacto. Pantorrilla sentado y trabajo de equilibrio."]
   ];
   var Q=[
+    {id:"pers",sec:"Personalización",t:"¿Con qué perfil entrenas?",h:"Adapta las fotos, el mapa muscular y las guías 3D.",g:1,solo:1,o:[["hombre","Hombre"],["mujer","Mujer"]]},
     {id:"obj",sec:"Tu meta",t:"¿Qué quieres lograr?",o:[["grasa","Bajar grasa","Perder peso sin perder músculo"],["musculo","Ganar músculo","Verte más grande y marcado"],["fuerza","Ganar fuerza","Levantar más peso"],["salud","Salud y condición","Sentirte mejor, moverte sin dolor"],["volver","Volver a entrenar","Retomar después de un tiempo parado"]]},
     {id:"edad",sec:"Sobre ti",t:"¿Cuántos años tienes?",h:"Ajusta los rangos de repeticiones y qué tan rápido sube el peso.",g:1,o:[["18","18–29"],["30","30–39"],["40","40–49"],["50","50–59"],["60","60 o más"]]},
-    {id:"pers",sec:"Sobre ti",t:"¿Con qué personaje quieres ver los ejercicios?",g:1,solo:1,o:[["hombre","Hombre"],["mujer","Mujer"]]},
     {id:"exp",sec:"Sobre ti",t:"¿Cuánto tiempo llevas entrenando con pesas?",o:[["0","Nunca o casi nunca"],["1","Menos de 6 meses"],["2","De 6 meses a 2 años"],["3","Más de 2 años"]]},
     {id:"act",sec:"Sobre ti",t:"¿Cómo es tu día normal?",h:"Fuera del gym.",o:[["sentado","Sentado casi todo el día","Oficina, escuela, manejar"],["pie","De pie o caminando buena parte","Tienda, mesero, maestro"],["fisico","Trabajo físico pesado","Cargar, construcción, almacén"]]},
     {id:"lugar",sec:"Dónde y con qué",t:"¿Dónde vas a entrenar?",o:[["gym","En el gym","Con máquinas, poleas y pesos libres"],["casa","En casa"],["ambos","Las dos","Unos días gym y otros en casa"]]},

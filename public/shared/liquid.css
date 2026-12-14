@@ -1,11 +1,12 @@
-/* v84: menú tipo píldora oscura (estilo Google Fotos). La pestaña elegida lleva ícono + nombre sobre una píldora roja que se desliza; las demás solo el nombre. */
+/* v176 Kinetic Glass: menú tipo píldora translúcida con desenfoque y lente coral degradado */
 .tabs{left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));
-  max-width:560px;margin-inline:auto;padding:6px;border:0;border-radius:999px;overflow:hidden;
-  background:#17191E;box-shadow:inset 0 0 0 1px rgba(255,255,255,.07),0 14px 32px -12px rgba(0,0,0,.55),0 2px 8px -2px rgba(0,0,0,.3)}
+  max-width:560px;margin-inline:auto;padding:6px;border:1px solid rgba(255,255,255,.14);border-radius:999px;overflow:hidden;
+  background:rgba(16,20,30,.76);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 18px 36px -12px rgba(0,0,0,.62),0 2px 8px -2px rgba(0,0,0,.35)}
 .tabs div{position:relative;display:flex;align-items:center;gap:2px}
 .tab{position:relative;z-index:1;flex:1 1 auto;min-width:0;flex-direction:row!important;justify-content:center;align-items:center;gap:0!important;
   height:50px;padding:0 10px!important;border-radius:999px;font-size:14px!important;font-weight:700;letter-spacing:0!important;white-space:nowrap;
-  color:#C3C7CF!important;transition:color .3s ease}
+  color:#B8C0CE!important;transition:color .28s ease,transform .18s cubic-bezier(.34,1.56,.64,1)}
 .tab svg{width:0!important;height:20px!important;opacity:0;flex:none;transition:width .35s ease,opacity .25s ease,margin .35s ease}
 .tab.on{color:#fff!important}
 .tab.on svg{width:20px!important;opacity:1;margin-right:7px}
@@ -13,14 +14,14 @@
 .tab:not(.on) .tbadge{position:static;margin-right:5px}
 .tab.on .tbadge{top:-6px;right:-2px;background:#fff;color:var(--accent)}
 .tabs .lens{position:absolute;left:0;top:0;bottom:0;width:0;z-index:0;border-radius:999px;pointer-events:none;opacity:0;
-  background:var(--accent);box-shadow:0 6px 16px -6px color-mix(in srgb,var(--accent) 75%,transparent);
+  background:linear-gradient(135deg,var(--accent),#FF7A59);box-shadow:0 8px 20px -6px color-mix(in srgb,var(--accent) 80%,transparent);
   transition:transform .42s cubic-bezier(.3,.9,.3,1),width .42s cubic-bezier(.3,.9,.3,1),opacity .2s ease}
 .tabs .lens.squish{animation:none}
 @media (max-width:420px){.tabs.many .tab{font-size:12.5px!important;padding:0 7px!important}.tabs.many .tab.on svg{width:18px!important;margin-right:5px}}
 @media (prefers-reduced-motion:reduce){.tabs .lens,.tab svg{transition:none}}
 .tabs,.tabs *{-webkit-tap-highlight-color:transparent}
 .tab:focus{outline:none}.tab:focus-visible{outline:2px solid #fff;outline-offset:-2px}
-.tab:active{transform:scale(.96);transition:transform .12s ease}
+.tab:active{transform:scale(.94)}
 
 /* v92: sin el recuadro azul de Android al tocar botones; el foco con teclado sigue visible */
 *{-webkit-tap-highlight-color:transparent}

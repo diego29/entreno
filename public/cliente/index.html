@@ -718,6 +718,83 @@ html.bigtext .line,html.bigtext .card,html.bigtext .ex,html.bigtext .day,html.bi
 </style>
 <link rel="stylesheet" href="../shared/liquid.css?v=93">
 
+<style id="kinetic-glass-v176">
+/* ===== v176: Kinetic Glass (estética unificada, botones táctiles y cuestionario fotográfico) ===== */
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0B0E14; --surface:rgba(255,255,255,.055); --surface2:rgba(255,255,255,.095);
+  --ink:#F8FAFC; --muted:#9BA3B4; --line:rgba(255,255,255,.11);
+  --accent:#FF4D3D; --accent-soft:rgba(255,77,61,.18); --ok:#34D399; --warn:#FBBF24;
+  --hero:#121722;
+}}
+:root[data-theme="dark"]{
+  --bg:#0B0E14; --surface:rgba(255,255,255,.055); --surface2:rgba(255,255,255,.095);
+  --ink:#F8FAFC; --muted:#9BA3B4; --line:rgba(255,255,255,.11);
+  --accent:#FF4D3D; --accent-soft:rgba(255,77,61,.18); --ok:#34D399; --warn:#FBBF24;
+  --hero:#121722;
+}
+:root[data-theme="dark"] body,
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body{
+  background:radial-gradient(circle at 88% 4%,rgba(255,77,61,.18),transparent 42%),radial-gradient(circle at 10% 48%,rgba(59,130,246,.12),transparent 44%),#0B0E14;
+}}
+.card,.mcard,.tiles,.excard,.stepper,.drow,.ctile,.qweek,.qbody,.qz-card,.qz-tip,.qz-med,.wheel{
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+}
+.hero.red,.exhero,.qz-hero{
+  background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 94%,#ff7a59),color-mix(in srgb,var(--accent) 78%,#7a160f));
+  box-shadow:0 20px 42px -16px color-mix(in srgb,var(--accent) 72%,transparent);
+}
+/* Botones con spring, brillo diagonal (sheen) y ripple */
+.go,.btn,.tile,.list-item,.excard,.pchips button,.feel button,.qo,.qweek button,.qz-back,.stepper .pm button{
+  position:relative;overflow:hidden;
+  transition:transform .22s cubic-bezier(.34,1.56,.64,1),border-color .2s ease,background .2s ease,box-shadow .22s ease!important;
+}
+.go::after,.btn.primary::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(110deg,transparent 25%,rgba(255,255,255,.32) 50%,transparent 75%);
+  transform:translateX(-120%);transition:transform .65s ease;
+}
+.go:hover::after,.btn.primary:hover::after{transform:translateX(120%)}
+.go:active,.btn:active,.tile:active,.excard:active,.feel button:active,.qo:active,.qz-back:active,.stepper .pm button:active{
+  transform:scale(.95)!important;
+}
+.kg-ripple{
+  position:absolute;border-radius:50%;transform:scale(0);pointer-events:none;
+  background:rgba(255,255,255,.34);animation:kgRipple .55s ease-out forwards;
+}
+@keyframes kgRipple{to{transform:scale(3.4);opacity:0}}
+@media (prefers-reduced-motion:reduce){.go::after,.btn.primary::after,.kg-ripple{display:none}}
+
+/* Cuestionario fotográfico unificado (Hombre / Mujer) */
+.qz-bar i{background:linear-gradient(90deg,var(--accent),#FF7A59);box-shadow:0 0 12px color-mix(in srgb,var(--accent) 65%,transparent)}
+.wh-sel{background:var(--accent-soft);border:1.5px solid color-mix(in srgb,var(--accent) 50%,transparent);box-shadow:0 0 22px -8px color-mix(in srgb,var(--accent) 60%,transparent)}
+.qpers{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.qp-card{
+  position:relative;overflow:hidden;border-radius:22px;border:1.5px solid var(--line);
+  background:#121620;padding:0;aspect-ratio:3/4.1;cursor:pointer;text-align:left;color:#fff;
+  display:flex;flex-direction:column;justify-content:flex-end;
+}
+.qp-card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top center;transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+.qp-card::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(10,13,19,.92) 0%,rgba(10,13,19,.15) 52%,transparent 100%)}
+.qp-card span.qp-lbl{position:relative;z-index:2;padding:12px}
+.qp-card b{display:block;font-family:var(--display);font-size:25px;font-weight:800;text-transform:uppercase;line-height:1}
+.qp-card small{display:block;font-size:11.5px;color:#CBD5E1;margin-top:2px}
+.qp-card[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 14px 30px -14px var(--accent)}
+.qp-card[aria-pressed="true"] img{transform:scale(1.05)}
+.qt .qt-i.qphoto{padding:0;gap:0;min-height:142px;border-radius:18px}
+.qt .qt-i.qphoto .qpx{
+  width:100%;height:92px;border-radius:0;background:#141822 center/cover no-repeat;
+  position:relative;transition:transform .45s cubic-bezier(.2,.8,.2,1);
+}
+.qt .qt-i.qphoto .qpx::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(10,13,19,.55),transparent 58%)}
+.qt .qt-i.qphoto[aria-pressed="true"] .qpx{transform:scale(1.04)}
+.qt .qt-i.qphoto .qpt{padding:9px 11px 11px;width:100%}
+.qt.odd .qt-i.qphoto:last-child:nth-child(odd){flex-direction:row;min-height:82px;align-items:center}
+.qt.odd .qt-i.qphoto:last-child:nth-child(odd) .qpx{width:108px;height:82px;flex:none}
+.qsent{display:grid;gap:10px}
+.qsent .qo.qphoto{flex-direction:row;align-items:center;padding:0;min-height:92px;overflow:hidden;border-radius:18px}
+.qsent .qo.qphoto .qpx{width:128px;height:92px;flex:none;border-radius:0;background:#141822 center/cover no-repeat}
+.qsent .qo.qphoto .qpt{padding:10px 12px;flex:1}
+</style>
 </head><body>
 <div class="wrap" id="app"></div>
 <nav class="tabs" aria-label="Secciones"><div>
@@ -2422,34 +2499,62 @@ function zWrite(a,S){const z={};S.forEach(k=>{const[n,sd]=k.split(":");z[n]=z[n]
   a.zonas=Object.keys(z);a.lado={};a.mapa=true;for(const n in z)if(z[n].size)a.lado[n]=z[n].size===2?"ambos":[...z[n]][0];
   for(const k of ["nivel","mov"])if(a[k])for(const n in a[k])if(!a.zonas.includes(n))delete a[k][n]}
 const ladoTx=(z,l)=>l==="ambos"?" (los dos)":l?(/espalda|cadera|rodilla/.test(z)?(l==="izq"?" izquierda":" derecha"):(l==="izq"?" izquierdo":" derecho")):"";
-function qzBody(mode){const a=QF.a,sex=a.pers==="mujer"?"mujer":"hombre",inj=mode==="zonas";
+function atlasSync(){
+ const frame=document.getElementById('qAtlas');
+ if(!frame)return;
+ const a=QF.a,inj=frame.dataset.mode==='zonas';
+ frame.contentWindow.syncBody?.(inj?[...zSet(a)]:a.prio||[]);
+}
+window.atlasTap=(source,key)=>{
+ const frame=document.getElementById('qAtlas');
+ if(frame?.contentWindow!==source)return;
+ if(frame.dataset.mode==='zonas')bzTap(key);else bmTap(key);
+};
+function atlasRefresh(){
+ const frame=document.getElementById('qAtlas');
+ if(!frame)return qzRedraw();
+ const wrap=document.getElementById('atlasActions'),open=wrap.querySelector('details').open;wrap.innerHTML=qzBody(frame.dataset.mode,true);wrap.querySelector('details').open=open;
+ document.getElementById('qz-ok').disabled=!qDone(qVis()[QF.i]);
+ atlasSync();
+}
+function qzBody(mode,onlyActions=false){const a=QF.a,sex=a.pers==="mujer"?"mujer":"hombre",inj=mode==="zonas";
   const S=inj?zSet(a):null,pr=a.prio||[],all=pr.includes("ning");
   const on=inj?k=>S.has(k):k=>all||pr.includes(k);
   const chips=inj?PERFIL.zonas(a).map(z=>`<span>${esc(PERFIL.ZN[z]+ladoTx(z,(a.lado||{})[z]))}</span>`).join(""):
     pr.filter(x=>x!=="ning").map(x=>`<span>${esc(PERFIL.lab("prio",x))}</span>`).join("")+(all?"<span>Todo el cuerpo</span>":"");
   const none=inj?(a.zonas||[]).includes("ning"):all;
-  return `<div class="qbody ${inj?"inj":"mus"}"><figure>${CUERPO.svg(sex,"frente",mode,on)}<figcaption>Frente</figcaption></figure><figure>${CUERPO.svg(sex,"espalda",mode,on)}<figcaption>Espalda</figcaption></figure></div>
-    <div class="qb-chips">${chips||`<em>${inj?"Toca la zona que te molesta":"Toca hasta 2 músculos"}</em>`}</div>
-    ${inj?"":`<button class="qo qb-abs" aria-pressed="${pr.includes("abdomen")}" data-bm="abdomen">${QCK2}<b>Abdomen</b></button>`}
-    <button class="qo qb-none" aria-pressed="${none}" id="${inj?"bz-none":"bm-all"}"><span class="qck">${QCHK}</span><b>${inj?"No tengo molestias":"Todo parejo"}</b></button>`}
-function bzTap(k){const a=QF.a,S=zSet(a);if(!/:/.test(k)||S.has(k))S.has(k)?S.delete(k):S.add(k);else S.add(k);zWrite(a,S);navigator.vibrate?.(8);qzRedraw()}
-function bmTap(k){const a=QF.a;let p=(a.prio||[]).filter(x=>x!=="ning");p=p.includes(k)?p.filter(x=>x!==k):[...p,k];if(p.length>2)p=p.slice(-2);a.prio=p;navigator.vibrate?.(8);qzRedraw()}
+  const actions=`<div class="qb-chips" aria-live="polite">${chips||`<em>${inj?"Toca la zona que te molesta":"Toca hasta 2 músculos"}</em>`}</div>
+    <details><summary style="padding:12px;text-align:center;cursor:pointer">Seleccionar en vista 2D</summary>
+    <div class="qbody ${inj?"inj":"mus"}"><figure>${CUERPO.svg(sex,"frente",mode,on)}<figcaption>Frente</figcaption></figure><figure>${CUERPO.svg(sex,"espalda",mode,on)}<figcaption>Espalda</figcaption></figure></div>
+    ${inj?"":`<button class="qo qb-abs" aria-pressed="${pr.includes("abdomen")}" data-bm="abdomen">${QCK2}<b>Abdomen</b></button>`}</details>
+    <button class="qo qb-none" aria-pressed="${none}" id="${inj?"bz-none":"bm-all"}"><span class="qck">${QCHK}</span><b>${inj?"No tengo molestias":"Todo parejo"}</b></button>`;
+  if(onlyActions)return actions;
+  return `<iframe title="Selector corporal 3D" id="qAtlas" data-mode="${mode}" src="../atlas/index.html?mode=${mode}&sex=${sex}" onload="atlasSync()" style="display:block;width:100%;height:clamp(330px,46dvh,530px);border:0;border-radius:20px"></iframe><div id="atlasActions">${actions}</div>`
+}
+function bzTap(k){const a=QF.a,S=zSet(a);if(!/:/.test(k)||S.has(k))S.has(k)?S.delete(k):S.add(k);else S.add(k);zWrite(a,S);navigator.vibrate?.(8);atlasRefresh()}
+function bmTap(k){const a=QF.a;let p=(a.prio||[]).filter(x=>x!=="ning");p=p.includes(k)?p.filter(x=>x!==k):[...p,k];if(p.length>2)p=p.slice(-2);a.prio=p;navigator.vibrate?.(8);atlasRefresh()}
 const DLET=[["lun","L"],["mar","M"],["mie","M"],["jue","J"],["vie","V"],["sab","S"],["dom","D"]];
+const qSex=a=>a.pers==="mujer"?"mujer":"hombre";
+const qPhotoTiles=(q,a,imgOf,o={})=>`<div class="qz-opts qt${o.cls?" "+o.cls:""}" style="grid-template-columns:repeat(${o.cols||2},minmax(0,1fr))">${qOpts(q,a).map((x,k)=>{const on=qOn(q,a,x[0]);
+  return `<button class="qo qt-i qphoto" aria-pressed="${on}" data-qv="${esc(x[0])}" style="--k:${k}">${QCK2}<span class="qpx" style="background-image:url(../img/qz/${imgOf(x[0],qSex(a))})"></span><span class="qpt"><b>${x[1]}</b>${x[2]&&!o.nosub?`<small>${x[2]}</small>`:""}</span></button>`}).join("")}</div>`;
+const QOBJ=(v,s)=>({grasa:`${s}-caminadora.jpg`,musculo:`${s}-musculo.jpg`,fuerza:"eq-manc.jpg",salud:"cmaq-afuera.jpg",volver:"lugar-gym.jpg"}[v]||`${s}-musculo.jpg`);
+const QEQ=(v,s)=>({manc:"eq-manc.jpg",ligasC:"eq-ligas.jpg",ligasL:"eq-ligas.jpg",tapete:"lugar-casa.jpg",nada:`${s}-lag-4.jpg`}[v]||"lugar-casa.jpg");
+const QCMAQ=(v,s)=>({"Caminadora":`${s}-caminadora.jpg`,"Elíptica":"cmaq-eliptica.jpg","Bicicleta fija":"cmaq-bici.jpg","Escaladora":"cmaq-escaladora.jpg","Caminar afuera":"cmaq-afuera.jpg"}[v]||"cmaq-afuera.jpg");
 const QUI={
-  obj:(q,a)=>qzTiles(q,a,{cls:"odd"}),
+  obj:(q,a)=>qPhotoTiles(q,a,QOBJ,{cls:"odd"}),
   edad:(q,a)=>{if(!a.edadN){const m={18:25,30:35,40:45,50:55,60:62};a.edadN=m[a.edad]||25}a.edad=eBucket(a.edadN);
     let it="";for(let n=EMIN;n<=EMAX;n++)it+=`<div class="wh-i">${n}${n===EMAX?"+":""}</div>`;
     return `<div class="wheel"><div class="wh-sel" aria-hidden="true"></div><div class="wh" id="qz-wheel" tabindex="0" aria-label="Edad">${it}</div></div><p class="wh-cap">Edad seleccionada: <b id="qz-age">${a.edadN}</b></p>`},
-  pers:(q,a)=>qzTiles(q,a,{art:x=>`<span class="qt-body">${CUERPO.svg(x[0],"frente","ver")}</span>`}),
+  pers:(q,a)=>`<div class="qz-opts qpers">${qOpts(q,a).map((x,k)=>`<button class="qo qp-card" aria-pressed="${qOn(q,a,x[0])}" data-qv="${x[0]}" style="--k:${k}"><img src="../img/qz/${x[0]}-perfil.jpg" alt="${x[1]}">${QCK2}<span class="qp-lbl"><b>${x[1]}</b><small>${x[0]==="hombre"?"Fotos y cuerpo masculino":"Fotos y cuerpo femenino"}</small></span></button>`).join("")}</div>`,
   exp:(q,a)=>`<div class="qz-opts">${qOpts(q,a).map((x,k)=>`<button class="qo qlv" aria-pressed="${qOn(q,a,x[0])}" data-qv="${x[0]}" style="--k:${k}"><span class="lv">${[0,1,2,3].map(i=>`<i class="${i<=k?"f":""}"></i>`).join("")}</span><b>${x[1]}</b></button>`).join("")}</div>`,
   act:(q,a)=>qzTiles(q,a,{cols:3,nosub:1}),
-  lugar:(q,a)=>{const o=qOpts(q,a);const card=x=>`<button class="qo ql" aria-pressed="${qOn(q,a,x[0])}" data-qv="${x[0]}" style="--k:${x[0]==="gym"?0:1}"><span class="ql-img" style="background-image:url(../img/lugar-${x[0]}.jpg)"></span><span class="ql-t"><b>${x[1]}</b><small>${x[0]==="gym"?"Máquinas, poleas y pesos libres":"Con lo que tengas a la mano"}</small></span>${QCK2}</button>`;
+  lugar:(q,a)=>{const o=qOpts(q,a),s=qSex(a);const card=x=>`<button class="qo ql" aria-pressed="${qOn(q,a,x[0])}" data-qv="${x[0]}" style="--k:${x[0]==="gym"?0:1}"><span class="ql-img" style="background-image:url(../img/qz/lugar-${x[0]}.jpg)"></span><span class="ql-t"><b>${x[1]}</b><small>${x[0]==="gym"?"Máquinas, poleas y pesos libres":"Con lo que tengas a la mano"}</small></span>${QCK2}</button>`;
     return `<div class="qz-opts qlug">${o.filter(x=>x[0]!=="ambos").map(card).join("")}
-      <button class="qo ql2" aria-pressed="${qOn(q,a,"ambos")}" data-qv="ambos" style="--k:2"><span class="ql2-th"><i style="background-image:url(../img/lugar-gym.jpg)"></i><i style="background-image:url(../img/lugar-casa.jpg)"></i></span><span><b>Las dos</b><small>Unos días gym y otros en casa</small></span>${QCK2}</button></div>`},
-  equipo:(q,a)=>qzTiles(q,a,{cls:"odd",nosub:1}),
-  /* v164: qué puede hacer hoy: cada opción con la foto de su ejercicio; de ahí arranca su escalera */
-  lagart:(q,a)=>qzTiles(q,a,{cls:"odd",art:x=>`<span class="qpx" style="background-image:url(../anim/posters/${QLAG[x[0]]}.svg)"></span>`}),
-  sentad:(q,a)=>qzLevels(q,a),
+      <button class="qo ql2" aria-pressed="${qOn(q,a,"ambos")}" data-qv="ambos" style="--k:2"><span class="ql2-th"><i style="background-image:url(../img/qz/lugar-gym.jpg)"></i><i style="background-image:url(../img/qz/${s}-musculo.jpg)"></i></span><span><b>Las dos</b><small>Unos días gym y otros en casa</small></span>${QCK2}</button></div>`},
+  equipo:(q,a)=>qPhotoTiles(q,a,QEQ,{cls:"odd",nosub:1}),
+  /* v176: cada nivel de lagartija y sentadilla con su fotografía Obsidian Studio en variante hombre/mujer */
+  lagart:(q,a)=>qPhotoTiles(q,a,(v,s)=>`${s}-lag-${v}.jpg`,{cls:"odd"}),
+  sentad:(q,a)=>`<div class="qz-opts qsent">${qOpts(q,a).map((x,k)=>`<button class="qo qphoto" aria-pressed="${qOn(q,a,x[0])}" data-qv="${x[0]}" style="--k:${k}"><span class="qpx" style="background-image:url(../img/qz/${qSex(a)}-sent-${x[0]}.jpg)"></span><span class="qpt"><b>${x[1]}</b>${x[2]?`<small>${x[2]}</small>`:""}</span>${QCK2}</button>`).join("")}</div>`,
   equil:(q,a)=>qzLevels(q,a),
   manc:(q,a)=>qzTiles(q,a,{cols:3}),
   dias:(q,a)=>{const n=a.dias?PERFIL.diasOk(a):0,on=new Set(n?diasK(a,n):[]);
@@ -2459,10 +2564,9 @@ const QUI={
   prio:()=>qzBody("musculos"),
   abs:(q,a)=>{const d=PERFIL.diasOk(a);return qzTiles(q,a,{cols:3,nosub:1,art:x=>{const n=x[0]==="si"?d:x[0]==="alg"?Math.ceil(d/2):0;return `<span class="qdots">${Array.from({length:d},(_,i)=>`<i class="${i<n?"f":""}"></i>`).join("")}</span>`}})},
   cardio:(q,a)=>qzTiles(q,a,{cols:3,art:x=>{const n={no:0,poco:1,medio:2}[x[0]];return `<span class="qbars">${[0,1,2].map(i=>`<i class="${i<n?"f":""}" style="height:${8+i*7}px"></i>`).join("")}</span>`}}),
-  cmaq:(q,a)=>qzTiles(q,a,{cls:"odd",nosub:1}),
+  cmaq:(q,a)=>qPhotoTiles(q,a,QCMAQ,{cls:"odd",nosub:1}),
   zonas:()=>qzBody("zonas")};
 const QREDRAW=new Set(["dias","exp"]);
-const QLAG={1:"lagartija-pared",2:"lagartija-sillon-manos",3:"lagartija-rodillas",4:"lagartijas",5:"lagartijas-mochila"};
 function qzLevels(q,a){const o=qOpts(q,a);return `<div class="qz-opts">${o.map((x,k)=>`<button class="qo qlv" aria-pressed="${qOn(q,a,x[0])}" data-qv="${x[0]}" style="--k:${k}"><span class="lv">${o.map((_,i)=>`<i class="${i<=k?"f":""}"></i>`).join("")}</span><span><b>${x[1]}</b>${x[2]?`<small>${x[2]}</small>`:""}</span></button>`).join("")}</div>`}
 /* v161: días elegidos en la semana (a.diasSem); si no coinciden con el número, los de siempre */
 function diasK(a,n){const ord=DLET.map(d=>d[0]),s=(a.diasSem||[]).filter(d=>ord.includes(d));return s.length===n?ord.filter(d=>s.includes(d)):SDAYS[n]}
@@ -2635,8 +2739,8 @@ document.addEventListener("click",e=>{
   const bz=e.target.closest("[data-bz]");if(bz)return bzTap(bz.dataset.bz);
   const bm=e.target.closest("[data-bm]");if(bm)return bmTap(bm.dataset.bm);
   const wd=e.target.closest("[data-wd]");if(wd)return wdTap(wd.dataset.wd);
-  if(e.target.closest("#bz-none")){const a=QF.a;a.zonas=(a.zonas||[]).includes("ning")?[]:["ning"];a.lado={};a.nivel={};a.mov={};return qzRedraw()}
-  if(e.target.closest("#bm-all")){const a=QF.a;a.prio=(a.prio||[]).includes("ning")?[]:["ning"];return qzRedraw()}
+  if(e.target.closest("#bz-none")){const a=QF.a;a.zonas=(a.zonas||[]).includes("ning")?[]:["ning"];a.lado={};a.nivel={};a.mov={};return atlasRefresh()}
+  if(e.target.closest("#bm-all")){const a=QF.a;a.prio=(a.prio||[]).includes("ning")?[]:["ning"];return atlasRefresh()}
   const o=e.target.closest(".qo[data-qv]");if(o)return qzPick(o);
   const ed=e.target.closest("[data-qe]");if(ed){QF.dir=1;if(ed.dataset.qe==="name"){QF.stage="name";return qzDraw()}QF.stage="q";QF.i=+ed.dataset.qe;QF.fromEdit=true;return qzDraw()}
   if(e.target.closest("#qz-ok"))return qzNext();
@@ -2766,6 +2870,11 @@ function startData(){if(started)return;started=true;try{setupCoach()}catch(e){}s
   try{const pend=localStorage.getItem("reps-perfil-"+CID);if(pend)setTimeout(()=>savePerfil(CID,JSON.parse(pend)),5000)}catch(e){}
   FB.db.doc("perfiles/"+CID).onSnapshot(p=>{PERF.loaded=true;PERF.doc=p||null;maybeQuiz()},()=>{PERF.loaded=true;maybeQuiz()});
 }
+document.addEventListener("pointerdown",e=>{const b=e.target.closest(".go,.btn.primary");if(!b||b.disabled)return;
+  const r=b.getBoundingClientRect(),w=document.createElement("span"),sz=Math.max(r.width,r.height);
+  w.className="kg-ripple";w.style.width=w.style.height=sz+"px";
+  w.style.left=(e.clientX-r.left-sz/2)+"px";w.style.top=(e.clientY-r.top-sz/2)+"px";
+  b.appendChild(w);setTimeout(()=>w.remove(),560)},{passive:true});
 boot();
 </script>
 <script type="module" src="../shared/fb.js"></script>

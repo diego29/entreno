@@ -1,0 +1,197 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reps - Atlas V3.14 A2</title><style>*{box-sizing:border-box}body{margin:0;background:#15181e;color:#eceef4;font:15px system-ui}main{max-width:900px;margin:auto;padding:14px}h1{margin:8px 0;font-size:25px}p,small{color:#aab0bb}nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}label{display:grid;gap:5px;flex:1;min-width:115px}button,select{background:#252a34;color:inherit;border:1px solid #414854;border-radius:8px;padding:10px;font:inherit;min-width:0}canvas{width:100%;height:clamp(360px,65dvh,740px);display:block;touch-action:none;border:1px solid #414854;border-radius:12px;background:#1c1f25}input{accent-color:#e33b30}#status{min-height:20px}
+.picker main{padding:0}.picker main>:is(small,h1,p,nav){display:none}
+.picker canvas{height:calc(100dvh - 68px);border:none}
+.picker #status{display:block;font-size:12px;margin:4px;text-align:center}
+.picker canvas+nav{display:flex;justify-content:center;margin:4px 0;gap:4px}
+.picker nav button{padding:7px;font-size:13px}
+.picker nav label{display:none}
+</style><main><small>REPS / ATLAS SOBRE OBJ</small><h1>Atlas anatómico V3.14 · Final</h1><p>Acabado final: sombras profundas, centro muscular iluminado y cuerpo en gris oscuro. Cambia a Original para comparar sin mover el modelo. Selecciona un grupo o una porción. Arrastra para girar.</p><nav><label>Modelo<select id="model"><option value="hombre">Hombre</option><option value="mujer">Mujer</option></select></label><label>Grupo muscular<select id="group"></select></label><label>Porción<select id="part"></select></label></nav><nav><label>Acabado visual<select id="finish"><option value="1">Final · Gris oscuro</option><option value="0">Original V3.14</option></select></label></nav><canvas id="cv"></canvas><nav><button data-angle="0">Frente</button><button data-angle="180">Espalda</button><button data-angle="90">Perfil D</button><button data-angle="-90">Perfil I</button><label>Zoom<input id="zoom" type="range" min="0.8" max="2.7" value="1" step="0.05"></label></nav><p id="status">Cargando...</p><small>Modelos independientes. Campo anatómico continuo en espacio del modelo; geometría original intacta. Atlas visual preliminar; articulaciones sin selección propia.</small></main><script>
+const CONFIG={
+  "render": {
+    "baseColor": [
+      0.39215686274509803,
+      0.403921568627451,
+      0.43137254901960786
+    ],
+    "activeLow": [
+      0.6196078431372549,
+      0.0784313725490196,
+      0.06274509803921569
+    ],
+    "activeHigh": [
+      0.7019607843137254,
+      0.10588235294117647,
+      0.08627450980392157
+    ],
+    "background": [
+      0.11,
+      0.12,
+      0.15
+    ],
+    "negativeGap": 0.00062,
+    "edgeAA": 0.7,
+    "fallbackAA": 0.00025,
+    "fasciaWidth": 0.046,
+    "spineWidth": 0.0022,
+    "albaWidth": 0.0018,
+    "tendonWidth": 0.0014,
+    "maxDPR": 2,
+    "softwareMaxWidth": 720
+  }
+};
+const assets={"hombre":{"data":["hombre34-0.bin","hombre34-1.bin","hombre34-2.bin","hombre34-3.bin","hombre34-4.bin","hombre34-5.bin","hombre34-6.bin"],"count":911331},"mujer":{"data":["mujer34-0.bin","mujer34-1.bin","mujer34-2.bin","mujer34-3.bin","mujer34-4.bin","mujer34-5.bin"],"count":811752}};
+const labels=["Sin asignar", "Pectoral clavicular", "Pectoral esternocostal", "Pectoral abdominal", "Deltoides anterior", "Deltoides lateral", "Deltoides posterior", "Bíceps cabeza larga", "Bíceps cabeza corta", "Braquial", "Tríceps cabeza larga", "Tríceps cabeza lateral", "Tríceps medial visible", "Braquiorradial", "Flexores superficiales", "Extensores superficiales", "Trapecio superior", "Trapecio medio", "Trapecio inferior", "Dorsal ancho", "Infraespinoso", "Redondo mayor", "Erectores espinales", "Recto abdominal superior", "Recto abdominal inferior", "Oblicuo externo", "Serrato anterior", "Glúteo mayor", "Glúteo medio visible", "Recto femoral", "Vasto lateral", "Vasto medial", "Sartorio", "Aductor largo", "Aductor mayor visible", "Grácil", "Bíceps femoral", "Semitendinoso", "Semimembranoso visible", "Gastrocnemio medial", "Gastrocnemio lateral", "Sóleo visible", "Tibial anterior", "Peroneos"];
+const anatomicalFields={"hombre":{"data":["hombre36-0.bin","hombre36-1.bin","hombre36-2.bin","hombre36-3.bin"],"dims":[101,409,93],"origin":[0,-0.5099999904632568,-0.11500000208616257],"step":0.0025,"distanceMax":0.015},"mujer":{"data":["mujer36-0.bin","mujer36-1.bin","mujer36-2.bin","mujer36-3.bin"],"dims":[101,409,93],"origin":[0,-0.5099999904632568,-0.11500000208616257],"step":0.0025,"distanceMax":0.015}};
+'use strict';
+const $=id=>document.getElementById(id);let cv=$('cv'),gl=cv.getContext('webgl',{antialias:true,alpha:false});const R=CONFIG.render;
+let yaw=0,pitch=0,zoom=1,count=0,serial=0,ready=false,frame=0,prog,buf,fieldTex,selectionTex,fieldData,geom,meta,textureWidth=2048,textureHeight,softwareCtx,selectionKey='';const locations={},enabled=new Uint8Array(64);
+const query=new URLSearchParams(location.search), mode=query.get('mode'), injury=mode==='zonas', embedded=injury||mode==='musculos';
+let chosen=new Set();
+const muscle=id=>!id?null:id<=3?'pecho':id<=6?'hombro':id<=15?'brazos':id<=22?'espalda':id<=26?'abdomen':id<=28?'gluteo':'pierna';
+if(embedded){
+ document.body.classList.add('picker');
+ $('model').value=query.get('sex')==='mujer'?'mujer':'hombre';
+ if(!injury){R.activeLow=[.03,.5,.31];R.activeHigh=[.23,1,.64]}
+ window.syncBody=keys=>{chosen=new Set(keys);selectionKey='';requestDraw()};
+}
+function pick(e){
+ if(!ready||!embedded)return;
+ const rect=cv.getBoundingClientRect(),scale=rect.height*.875*zoom,
+ X=(e.clientX-rect.left-rect.width/2)/scale,Y=(rect.height/2-e.clientY+rect.top)/scale;
+ const coords=new Float64Array(9),c=Math.cos(yaw),s=Math.sin(yaw),p=Math.cos(pitch),q=Math.sin(pitch);
+ let best=-Infinity;
+ // Intersect the orthographic ray with the frontmost triangle.
+ for(let i=0;i<geom.byteLength;i+=36){
+   for(let j=0;j<3;j++){
+     const off=i+12*j,x=geom.getInt16(off,true)/32767,y=geom.getInt16(off+2,true)/32767,z=geom.getInt16(off+4,true)/32767,r=s*x+c*z;
+     coords[j*3]=c*x-s*z-X;coords[j*3+1]=p*y-q*r-Y;coords[j*3+2]=q*y+p*r;
+   }
+   const ax=coords[0],ay=coords[1],bx=coords[3],by=coords[4],cx=coords[6],cy=coords[7];
+   const a=bx*cy-by*cx,b=cx*ay-cy*ax,d=ax*by-ay*bx,det=a+b+d;
+   if(!det||a/det<0||b/det<0||d/det<0)continue;
+   best=Math.max(best,(a*coords[2]+b*coords[5]+d*coords[8])/det);
+ }
+ if(!Number.isFinite(best))return;
+ const t=p*best-q*Y,x=c*X+s*t,y=p*Y+q*best,z=c*t-s*X;
+ sampleField(x,y,z);
+ const key=injury?zoneAt(x,y,z):muscle(hitID);
+ if(key)parent.atlasTap?.(window,key);
+}
+let hitID=0;
+const woman=$('model').value==='mujer', zoneKeys={},regions=[];
+function region(name,x,y,rx,ry,back=false){
+ for(const side of x?[1,-1]:[1]){
+  const key=name+(x?(side>0?':izq':':der'):'');
+  let id=Number(Object.keys(zoneKeys).find(k=>zoneKeys[k]===key))||44+Object.keys(zoneKeys).length;
+  zoneKeys[id]=key;
+  regions.push({x:x*side,y,rx,ry,id,back})
+ }
+}
+region('cuello',0,woman?.332:.346,.052,.042);
+region('hombro',woman?.111:.13,woman?.269:.28,.055,.061);
+region('codo',woman?.145:.166,woman?.12:.145,.052,.067);
+region('codo',woman?.196:.215,woman?-.023:.006,.047,.052);
+region('espalda',0,.09,.087,.067,true);
+region('cadera',.064,.006,.062,.061);
+region('rodilla',woman?.067:.08,woman?-.225:-.205,.057,.058);
+region('tobillo',woman?.087:.1,-.433,.046,.047);
+function zoneAt(x,y,z){
+ return zoneKeys[regions.find(r=>(!r.back||z<0)&&Math.hypot((x-r.x)/r.rx,(y-r.y)/r.ry)<=1)?.id];
+}
+function jointDistance(x,y,z){
+ let d=-.02;
+ for(const r of regions)if(enabled[r.id]&&(!r.back||z<0))
+  d=Math.max(d,.04*(1-Math.hypot((x-r.x)/r.rx,(y-r.y)/r.ry)));
+ return d;
+}
+function jointShader(){
+ return regions.map(r=>'if(enabled('+r.id+'.0)>.5'+(r.back?' && p.z<0.0':'')+')d=max(d,.04*(1.0-length((p.xy-vec2('+r.x.toFixed(4)+','+r.y.toFixed(4)+'))/vec2('+r.rx+','+r.ry+'))));').join('\n');
+}
+const groups=[['Todos los músculos',1,43],['Tren superior',1,26],['Pecho',1,3],['Deltoides',4,6],['Bíceps y braquial',7,9],['Tríceps',10,12],['Antebrazos',13,15],['Trapecio',16,18],['Espalda',19,22],['Abdomen y costados',23,26],['Tren inferior',27,43],['Glúteos',27,28],['Cuádriceps y sartorio',29,32],['Aductores',33,35],['Isquiotibiales',36,38],['Pantorrilla y pierna inferior',39,43],['Sin selección',0,0]];
+$('group').replaceChildren(...groups.map(([n],i)=>new Option(n,String(i))));
+function groupChange(){const [,lo,hi]=groups[Number($('group').value)];$('part').replaceChildren(new Option('Todo el grupo','-1'),...(lo?labels.slice(lo,hi+1).map((n,i)=>new Option(n,String(lo+i))):[]));$('part').disabled=!lo;requestDraw()}
+function shader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
+const VS=`attribute vec3 pos,norm;uniform float yaw,pitch,aspect,zoom;varying vec3 vModelPos,vNormal;
+void main(){float c=cos(yaw),s=sin(yaw),p=cos(pitch),q=sin(pitch);vec3 r=vec3(c*pos.x-s*pos.z,pos.y,s*pos.x+c*pos.z);vec3 n=vec3(c*norm.x-s*norm.z,norm.y,s*norm.x+c*norm.z);vModelPos=pos;vNormal=vec3(n.x,p*n.y-q*n.z,q*n.y+p*n.z);r=vec3(r.x,p*r.y-q*r.z,q*r.y+p*r.z);gl_Position=vec4(r.x*1.75*zoom/aspect,r.y*1.75*zoom,-r.z*.9,1.);}`;
+function fragment(ext){return (ext?'#extension GL_OES_standard_derivatives : enable\n':'')+`precision highp float;varying vec3 vModelPos,vNormal;
+uniform sampler2D fieldTex,selectionTex;uniform vec2 atlasSize;uniform vec3 gridOrigin,gridSize;uniform float gridStep,distMax,negativeGap,edgeAA,fallbackAA,female,fasciaWidth,spineWidth,albaWidth,tendonWidth;uniform vec3 baseColor,activeLow,activeHigh;uniform float finishA;
+vec2 cell(vec3 i){float j=i.x+gridSize.x*(i.y+gridSize.y*i.z);vec2 uv=(vec2(mod(j,atlasSize.x),floor(j/atlasSize.x))+.5)/atlasSize;vec4 t=texture2D(fieldTex,uv);return vec2(floor(t.r*255.+.5),t.a*distMax);}
+float enabled(float id){return texture2D(selectionTex,vec2((id+.5)/64.,.5)).r;}
+float sd(vec2 t,float id){return (abs(t.x-id)<.1?1.:-1.)*t.y;}
+float field(vec3 p){vec3 g=clamp((vec3(abs(p.x),p.y,p.z)-gridOrigin)/gridStep,vec3(0.),gridSize-vec3(1.001));vec3 i=floor(g),f=fract(g),b=1.-f;
+vec2 a=cell(i),c=cell(i+vec3(1,0,0)),d=cell(i+vec3(0,1,0)),e=cell(i+vec3(1,1,0)),h=cell(i+vec3(0,0,1)),j=cell(i+vec3(1,0,1)),k=cell(i+vec3(0,1,1)),l=cell(i+vec3(1,1,1));
+vec4 w=vec4(b.x*b.y,b.y*f.x,b.x*f.y,f.x*f.y)*b.z, v=vec4(b.x*b.y,b.y*f.x,b.x*f.y,f.x*f.y)*f.z;
+// Nearest lattice sample supplies one candidate. A competing label supplies the other.
+vec2 near0=mix(mix(mix(a,c,step(.5,f.x)),mix(d,e,step(.5,f.x)),step(.5,f.y)),mix(mix(h,j,step(.5,f.x)),mix(k,l,step(.5,f.x)),step(.5,f.y)),step(.5,f.z));float id=near0.x,other=id,score=-1.;
+${['a','c','d','e','h','j','k','l'].map((n,i)=>`if(abs(${n}.x-id)>.1&&${i<4?'w':'v'}.${'xyzw'[i%4]}>score){score=${i<4?'w':'v'}.${'xyzw'[i%4]};other=${n}.x;}`).join('\n')}
+float s1=dot(w,vec4(sd(a,id),sd(c,id),sd(d,id),sd(e,id)))+dot(v,vec4(sd(h,id),sd(j,id),sd(k,id),sd(l,id)));
+float s2=dot(w,vec4(sd(a,other),sd(c,other),sd(d,other),sd(e,other)))+dot(v,vec4(sd(h,other),sd(j,other),sd(k,other),sd(l,other)));
+return max(enabled(id)>.5?s1:-distMax,enabled(other)>.5?s2:-distMax);}
+float ell(vec2 p,vec2 c,vec2 r){return (length((p-c)/r)-1.)*min(r.x,r.y);}
+float windowCut(float line,float y,float lo,float hi){return max(line,max(lo-y,y-hi));}
+float anatomy(vec3 p,float d){float x=abs(p.x),y=p.y,z=p.z;float f=female;float top=mix(.207,.174,f),bottom=mix(.012,-.010,f),rw=mix(.044,.036,f);float u=x/rw;
+// Anterior midline, continuous in model coordinates (not triangle IDs).
+float sternum=windowCut(x-albaWidth,y,bottom,mix(.343,.310,f));d=min(d,max(sternum,.016-z));
+// Rectus: symmetric analytic envelope and tendinous intersections. Override only
+// its central anterior footprint; preserve adjacent obliques/serratus selection.
+float rectTop=top+.04*((x/mix(.107,.092,f)-.38)*(x/mix(.107,.092,f)-.38));
+float rectW=rw*(.84+.16*smoothstep(.035,.11,y));float rect=min(min(rectW-x,y-bottom),min(rectTop-y,z-.035));
+float middle=mix(.120,.091,f)+.004*u*u;float partD=max(enabled(23.)>.5?y-middle:-.1,enabled(24.)>.5?middle-y:-.1);
+// Preserve outside field; insert smooth rectus interior with no arbitrary holes.
+float rectPaint=min(rect,partD);d=mix(d,rectPaint,smoothstep(-.001,.003,rect));
+float rows=min(abs(y-(mix(.164,.128,f)+.004*u*u)),min(abs(y-middle),abs(y-(mix(.070,.048,f)+.004*u*u))))-tendonWidth;
+float rowCut=max(rows,max(-rect,.029-z));d=min(d,rowCut);d=min(d,max(sternum,.016-z));
+// Posterior fascia: broad softened diamond and continuous spine / sacral slit.
+float fc=mix(.077,.064,f),fh=mix(.084,.077,f),fw=fasciaWidth*mix(1.,.91,f);
+float diamond=(sqrt(x*x+.000002)/fw+sqrt((y-fc)*(y-fc)+.000003)/fh-1.)*fw;
+float backGate=z+.018;
+float sidePatch=min(-ell(vec2(x,y),vec2(mix(.078,.068,f),mix(.117,.101,f)),vec2(.019,.028)), -.012-z);if(enabled(19.)>.5)d=max(d,sidePatch);
+d=min(d,max(diamond,backGate));
+float sp=windowCut(x-spineWidth*(.85+.35*smoothstep(.14,.32,y)),y,mix(-.045,-.055,f),mix(.366,.337,f));d=min(d,max(sp,backGate));
+// Tapered joint exclusion regions, with curved rather than constant-Y ends.
+float kx=mix(.076,.068,f),ky=mix(-.187,-.208,f);float knee=ell(vec2(x,y),vec2(kx,ky),vec2(.031,.021));d=min(d,knee);
+float ex=mix(.174,.152,f),ey=mix(.154,.124,f);float elbowLine=abs(y-ey+.28*(x-ex)+.0015*((x-ex)/.035)*((x-ex)/.035))-.006;float elbow=max(elbowLine,mix(.116,.103,f)-x);d=min(d,elbow);
+// Wrist and ankle: tapered terminal envelopes, no red on hands/Achilles.
+float wrist=y-mix(.041,.007,f)+.28*(x-mix(.208,.191,f));d=min(d,max(wrist,mix(.159,.145,f)-x));
+float ax=mix(.096,.087,f);float calfEnd=mix(-.367,-.371,f)+.017*exp(-((x-ax)*(x-ax)/(.017*.017)))+.006*(1.-smoothstep(-.075,-.04,z));d=min(d,max(y-calfEnd,y+.25));
+// The preceding max gate must apply only below the knee, not the upper body.
+return d;}
+void main(){vec3 p=vModelPos;${injury?'float d=-.02;'+jointShader():'float d=anatomy(p,field(p));'}float aa=${ext?'clamp(fwidth(d)*edgeAA,fallbackAA,.005)':'fallbackAA'};float fill=smoothstep(negativeGap-aa,negativeGap+aa,d);vec3 n=normalize(vNormal);float hemi=.5+.5*n.y;float key=.5+.5*dot(n,normalize(vec3(-.35,.55,.76)));float light=clamp(.28*hemi+.72*key,0.,1.);float rim=pow(1.-abs(n.z),2.)*.045;vec3 base=baseColor*(.80+.20*light)+rim;vec3 red=mix(activeLow,activeHigh,light)+rim*.25;
+// Purely optical shading, independent of the fill threshold.
+float core=smoothstep(negativeGap+.001,negativeGap+.020,d);
+float shade=.48+.39*core+.48*pow(light,1.65);
+float sheen=pow(max(dot(n,normalize(vec3(-.19,.29,1.))),0.),12.)*.10*core;
+vec3 redA=red*shade+vec3(sheen,sheen*.32,sheen*.22);
+vec3 baseA=baseColor*(.61+.39*light)+rim*.75;
+base=mix(base,baseA,finishA);red=mix(red,redA,finishA);gl_FragColor=vec4(clamp(mix(base,red,fill),0.,1.),1.);}`}
+// Distinct GL textures: spatial labels/distances and the 64-byte selection LUT.
+function init(){const ext=gl.getExtension('OES_standard_derivatives');if(!gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HIGH_FLOAT).precision)throw Error('GPU sin precisión highp para el atlas espacial');prog=gl.createProgram();gl.attachShader(prog,shader(gl.VERTEX_SHADER,VS));gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,fragment(ext)));gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));gl.useProgram(prog);buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);for(const [name,n,type,off] of [['pos',3,gl.SHORT,0],['norm',3,gl.BYTE,6]]){let a=gl.getAttribLocation(prog,name);gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,n,type,true,12,off)}gl.enable(gl.DEPTH_TEST);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);fieldTex=gl.createTexture();selectionTex=gl.createTexture();for(const name of ['yaw','pitch','aspect','zoom','fieldTex','selectionTex','atlasSize','gridOrigin','gridSize','gridStep','distMax','negativeGap','edgeAA','fallbackAA','female','fasciaWidth','spineWidth','albaWidth','tendonWidth','baseColor','activeLow','activeHigh','finishA'])locations[name]=gl.getUniformLocation(prog,name);gl.uniform1i(locations.fieldTex,0);gl.uniform1i(locations.selectionTex,1);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,selectionTex);params();gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,64,1,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,enabled);gl.activeTexture(gl.TEXTURE0);textureWidth=Math.min(2048,gl.getParameter(gl.MAX_TEXTURE_SIZE));}
+function params(){gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)}
+function updateSelection(){const part=Number($('part').value),g=groups[Number($('group').value)],key=g[0]+'/'+part;if(key===selectionKey)return;selectionKey=key;for(let i=1;i<64;i++)enabled[i]=(part<0?(i>=g[1]&&i<=g[2]):i===part)?255:0; if(embedded)for(let i=1;i<64;i++)enabled[i]=(injury?chosen.has(zoneKeys[i]):chosen.has('ning')||chosen.has(muscle(i)))?255:0; if(gl){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,selectionTex);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,64,1,gl.LUMINANCE,gl.UNSIGNED_BYTE,enabled);gl.activeTexture(gl.TEXTURE0)}}
+async function unzip(parts){
+ const buffers=await Promise.all(parts.map(async url=>{
+  const res=await fetch(url);
+  if(!res.ok)throw Error('Modelo no disponible');
+  return res.arrayBuffer()
+ }));
+ return new Response(new Blob(buffers).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+}
+function useCanvas(reason){console.warn("Canvas fallback:",reason);if(gl){const n=cv.cloneNode(false);cv.replaceWith(n);cv=n;gl=null;wireCanvas()}softwareCtx=cv.getContext('2d');$('status').textContent='Modo Canvas: '+reason}
+async function change(){const token=++serial;ready=false;$('status').textContent='Cargando malla y atlas...';try{const name=$('model').value,a=assets[name],m=anatomicalFields[name];const [arr,fd]=await Promise.all([unzip(a.data),unzip(m.data)]);if(token!==serial)return;const n=m.dims.reduce((x,y)=>x*y,1);if(arr.byteLength!==a.count*12||fd.byteLength!==n*2)throw Error('Datos incompatibles');count=a.count;meta=m;fieldData=new Uint8Array(fd);geom=new DataView(arr);selectionKey='';if(gl){textureHeight=Math.ceil(n/textureWidth);if(textureHeight>gl.getParameter(gl.MAX_TEXTURE_SIZE))useCanvas('límite de textura');else{gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,arr,gl.STATIC_DRAW);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,fieldTex);params();const padded=new Uint8Array(textureWidth*textureHeight*2);padded.set(fieldData);gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE_ALPHA,textureWidth,textureHeight,0,gl.LUMINANCE_ALPHA,gl.UNSIGNED_BYTE,padded);if(gl.getError()!==gl.NO_ERROR)useCanvas('memoria GPU insuficiente')}}ready=true;$('status').textContent=embedded?'Toca para seleccionar · Arrastra para girar':'Modelo listo. '+Math.round(count/3).toLocaleString('es-MX')+' caras · '+(gl?'WebGL · atlas por píxel':'Canvas · atlas por píxel');requestDraw()}catch(e){if(token===serial)$('status').textContent='No se pudo cargar: '+e.message}}
+function draw(){frame=0;if(!ready)return;updateSelection();if(!gl){drawSoftware();return}const dpr=Math.min(devicePixelRatio||1,R.maxDPR),w=Math.max(1,Math.round(cv.clientWidth*dpr)),h=Math.max(1,Math.round(cv.clientHeight*dpr));if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}gl.viewport(0,0,w,h);gl.clearColor(...R.background,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);for(const [n,v] of Object.entries({yaw,pitch,aspect:w/h,zoom,gridStep:meta.step,distMax:meta.distanceMax,negativeGap:R.negativeGap,edgeAA:R.edgeAA,fallbackAA:R.fallbackAA,female:Number($('model').value==='mujer'),fasciaWidth:R.fasciaWidth,spineWidth:R.spineWidth,albaWidth:R.albaWidth,tendonWidth:R.tendonWidth,finishA:Number($('finish').value)}))gl.uniform1f(locations[n],v);gl.uniform2f(locations.atlasSize,textureWidth,textureHeight);gl.uniform3fv(locations.gridOrigin,meta.origin);gl.uniform3fv(locations.gridSize,meta.dims);for(const n of ['baseColor','activeLow','activeHigh'])gl.uniform3fv(locations[n],R[n]);gl.drawArrays(gl.TRIANGLES,0,count)}
+function requestDraw(){if(!frame)frame=requestAnimationFrame(draw)}
+function wireCanvas(){let last=null,start=null;cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);start=last=[e.clientX,e.clientY]};cv.onpointermove=e=>{if(last){if(start&&Math.hypot(e.clientX-start[0],e.clientY-start[1])<6)return;start=null;yaw-=(e.clientX-last[0])*.012;pitch=Math.max(-1.2,Math.min(1.2,pitch+(e.clientY-last[1])*.01));last=[e.clientX,e.clientY];requestDraw()}};cv.onpointerup=e=>{if(start&&Math.hypot(e.clientX-start[0],e.clientY-start[1])<6)pick(e);last=start=null};cv.onpointercancel=cv.onlostpointercapture=()=>last=null;if('ResizeObserver'in window)new ResizeObserver(requestDraw).observe(cv);else window.addEventListener('resize',requestDraw);cv.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;$('status').textContent='Contexto WebGL perdido; recuperando...'});cv.addEventListener('webglcontextrestored',()=>{try{init();change()}catch(e){useCanvas(e.message);change()}})}
+function smooth(a,b,x){let t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)}
+const ids8=new Uint8Array(8),ds8=new Float32Array(8),ws8=new Float32Array(8);
+function sampleField(x,y,z){const [nx,ny,nz]=meta.dims,o=meta.origin,step=meta.step;let gx=Math.max(0,Math.min(nx-1.001,(Math.abs(x)-o[0])/step)),gy=Math.max(0,Math.min(ny-1.001,(y-o[1])/step)),gz=Math.max(0,Math.min(nz-1.001,(z-o[2])/step));let ix=Math.floor(gx),iy=Math.floor(gy),iz=Math.floor(gz),fx=gx-ix,fy=gy-iy,fz=gz-iz;let off=ix+nx*(iy+ny*iz),id=0,other=0,score=-1;for(let i=0;i<8;i++){let a=i&1,b=(i>>1)&1,c=(i>>2)&1,j=2*(off+a+b*nx+c*nx*ny);ids8[i]=fieldData[j];ds8[i]=fieldData[j+1]*meta.distanceMax/255;ws8[i]=(a?fx:1-fx)*(b?fy:1-fy)*(c?fz:1-fz)}id=ids8[(fx>=.5?1:0)+(fy>=.5?2:0)+(fz>=.5?4:0)];hitID=id;other=id;for(let i=0;i<8;i++)if(ids8[i]!==id&&ws8[i]>score){score=ws8[i];other=ids8[i]}let d1=0,d2=0;for(let i=0;i<8;i++){let v=ds8[i]*ws8[i];d1+=ids8[i]===id?v:-v;d2+=ids8[i]===other?v:-v}return Math.max(enabled[id]?d1:-meta.distanceMax,enabled[other]?d2:-meta.distanceMax)}
+function ellipse(x,y,cx,cy,rx,ry){return (Math.hypot((x-cx)/rx,(y-cy)/ry)-1)*Math.min(rx,ry)}
+function windowCut(line,y,lo,hi){return Math.max(line,lo-y,y-hi)}
+function anatomyCPU(px,y,z,d,f){const x=Math.abs(px),top=f?.174:.207,bottom=f?-.010:.012,rw=f?.036:.044,u=x/rw;let sternum=windowCut(x-R.albaWidth,y,bottom,f?.310:.343);d=Math.min(d,Math.max(sternum,.016-z));const rectTop=top+.04*(x/(f?.092:.107)-.38)**2,rectW=rw*(.84+.16*smooth(.035,.11,y)),rect=Math.min(rectW-x,y-bottom,rectTop-y,z-.035),middle=(f?.091:.120)+.004*u*u,partD=Math.max(enabled[23]?y-middle:-.1,enabled[24]?middle-y:-.1),rectPaint=Math.min(rect,partD),mix=smooth(-.001,.003,rect);d=d*(1-mix)+rectPaint*mix;const rows=Math.min(Math.abs(y-((f?.128:.164)+.004*u*u)),Math.abs(y-middle),Math.abs(y-((f?.048:.070)+.004*u*u)))-R.tendonWidth;d=Math.min(d,Math.max(rows,-rect,.029-z),Math.max(sternum,.016-z));const fc=f?.064:.077,fh=f?.077:.084,fw=R.fasciaWidth*(f?.91:1),diamond=(Math.sqrt(x*x+.000002)/fw+Math.sqrt((y-fc)**2+.000003)/fh-1)*fw;const sidePatch=Math.min(-ellipse(x,y,f?.068:.078,f?.101:.117,.019,.028),-.012-z);if(enabled[19])d=Math.max(d,sidePatch);d=Math.min(d,Math.max(diamond,z+.018));const sp=windowCut(x-R.spineWidth*(.85+.35*smooth(.14,.32,y)),y,f?-.055:-.045,f?.337:.366);d=Math.min(d,Math.max(sp,z+.018),ellipse(x,y,f?.068:.076,f?-.208:-.187,.031,.021),Math.max(Math.abs(y-(f?.124:.154)+.28*(x-(f?.152:.174))+.0015*((x-(f?.152:.174))/.035)**2)-.006,(f?.103:.116)-x));const wrist=y-(f?.007:.041)+.28*(x-(f?.191:.208));d=Math.min(d,Math.max(wrist,(f?.145:.159)-x));const ax=f?.087:.096,calfEnd=(f?-.371:-.367)+.017*Math.exp(-(((x-ax)/.017)**2))+.006*(1-smooth(-.075,-.04,z));return Math.min(d,Math.max(y-calfEnd,y+.25))}
+function drawSoftware(){if(!geom||!softwareCtx)return;const finishA=Number($('finish').value);const w=Math.max(1,Math.min(R.softwareMaxWidth,Math.round(cv.clientWidth*Math.min(R.maxDPR,devicePixelRatio||1)))),h=Math.max(1,Math.round(cv.clientHeight*w/Math.max(1,cv.clientWidth)));if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}const img=softwareCtx.createImageData(w,h),rgba=img.data,depth=new Float32Array(w*h),pos=new Float32Array(w*h*3),normal=new Float32Array(w*h*3);depth.fill(-1e9);for(let i=0;i<rgba.length;i+=4){rgba[i]=R.background[0]*255;rgba[i+1]=R.background[1]*255;rgba[i+2]=R.background[2]*255;rgba[i+3]=255}const c=Math.cos(yaw),s=Math.sin(yaw),p=Math.cos(pitch),q=Math.sin(pitch),scale=h*.875*zoom,pts=new Float32Array(9),mp=new Float32Array(9),nn=new Float32Array(9);
+ for(let i=0;i<geom.byteLength;i+=36){for(let j=0;j<3;j++){const o=i+j*12,k=j*3,x=geom.getInt16(o,true)/32767,y=geom.getInt16(o+2,true)/32767,z=geom.getInt16(o+4,true)/32767,xx=c*x-s*z,zz=s*x+c*z;mp[k]=x;mp[k+1]=y;mp[k+2]=z;pts[k]=w/2+xx*scale;pts[k+1]=h/2-(p*y-q*zz)*scale;pts[k+2]=q*y+p*zz;const nx=geom.getInt8(o+6)/127,ny=geom.getInt8(o+7)/127,nz=geom.getInt8(o+8)/127,nnz=s*nx+c*nz;nn[k]=c*nx-s*nz;nn[k+1]=p*ny-q*nnz;nn[k+2]=q*ny+p*nnz}const ax=pts[0],ay=pts[1],bx=pts[3],by=pts[4],cx=pts[6],cy=pts[7],den=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);if(Math.abs(den)<1e-8)continue;const x0=Math.max(0,Math.floor(Math.min(ax,bx,cx))),x1=Math.min(w-1,Math.ceil(Math.max(ax,bx,cx))),y0=Math.max(0,Math.floor(Math.min(ay,by,cy))),y1=Math.min(h-1,Math.ceil(Math.max(ay,by,cy)));for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){let u=((by-cy)*(x+.5-cx)+(cx-bx)*(y+.5-cy))/den,v=((cy-ay)*(x+.5-cx)+(ax-cx)*(y+.5-cy))/den,t=1-u-v;if(u<-.00001||v<-.00001||t<-.00001)continue;const d=u*pts[2]+v*pts[5]+t*pts[8],idx=y*w+x;if(d<=depth[idx])continue;depth[idx]=d;for(let j=0;j<3;j++){pos[idx*3+j]=u*mp[j]+v*mp[j+3]+t*mp[j+6];normal[idx*3+j]=u*nn[j]+v*nn[j+3]+t*nn[j+6]}}}
+ const female=$('model').value==='mujer',aa=Math.max(R.fallbackAA,R.edgeAA/scale),ln=Math.hypot(-.35,.55,.76),distances=new Float32Array(w*h);for(let idx=0;idx<depth.length;idx++){if(depth[idx]<-1e8)continue;const k=idx*3,x=pos[k],y=pos[k+1],z=pos[k+2];distances[idx]=injury?jointDistance(x,y,z):anatomyCPU(x,y,z,sampleField(x,y,z),female)}
+ for(let idx=0;idx<depth.length;idx++){if(depth[idx]<-1e8)continue;const k=idx*3,d=distances[idx],dx=idx%w<w-1&&depth[idx+1]>-1e8?Math.abs(d-distances[idx+1]):0,dy=idx+w<depth.length&&depth[idx+w]>-1e8?Math.abs(d-distances[idx+w]):0,edge=Math.max(R.fallbackAA,Math.min(aa*2.5,(dx+dy)*R.edgeAA)),fill=smooth(R.negativeGap-edge,R.negativeGap+edge,d),mag=Math.max(.001,Math.hypot(normal[k],normal[k+1],normal[k+2])),nx=normal[k]/mag,ny=normal[k+1]/mag,nz=normal[k+2]/mag,hemi=.5+.5*ny,key=.5+.5*(-.35*nx+.55*ny+.76*nz)/ln,light=Math.min(1,Math.max(0,.28*hemi+.72*key)),rim=(1-Math.abs(nz))**2*.045;const core=smooth(R.negativeGap+.001,R.negativeGap+.020,d),shade=.48+.39*core+.48*light**1.65,sheen=Math.max(0,(-.19*nx+.29*ny+nz)/Math.hypot(-.19,.29,1))**12*.10*core;for(let j=0;j<3;j++){let base=R.baseColor[j]*(.8+.2*light)+rim,red=R.activeLow[j]*(1-light)+R.activeHigh[j]*light+rim*.25;if(finishA){base=R.baseColor[j]*(.61+.39*light)+rim*.75;red=red*shade+sheen*(j===0?1:j===1?.32:.22)}rgba[idx*4+j]=(base*(1-fill)+red*fill)*255}}softwareCtx.putImageData(img,0,0);}
+
+$('finish').onchange=requestDraw;$('group').onchange=groupChange;groupChange();$('model').onchange=change;$('part').onchange=requestDraw;$('zoom').oninput=()=>{zoom=Number($('zoom').value);requestDraw()};document.querySelectorAll('[data-angle]').forEach(b=>b.onclick=()=>{yaw=Number(b.dataset.angle)*Math.PI/180;pitch=0;requestDraw()});wireCanvas();try{if(gl)init();else useCanvas('WebGL no disponible')}catch(e){useCanvas(e.message)}change();
+
+</script></html>
