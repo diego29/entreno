@@ -1592,7 +1592,7 @@ function sessionView(id){
     const sets=(l.sets||[]).map((st,i)=>{const w=st.w??num(st.weight);const su=setUnit(st);const f=FEEL[st.feel];
       return `<div class="setline"><span class="sn">${i+1}</span><b>${esc(st.reps||"–")}</b><span class="x">×</span><b>${w?fmtN(w)+" "+su:"sin peso"}</b>${f?`<span class="fchip" style="--fc:${f.c}"><i></i>${f.t}</span>`:""}</div>`}).join("");
     const cmp=prev&&cur?(()=>{const d=Math.round((cur.maxW-prev.maxW)*10)/10;return cur.maxW||prev.maxW?`<span class="delta ${d>0?"up":d<0?"down":""}">${d>0?"▲ +":d<0?"▼ ":"= "}${d?fmtN(d)+" "+u:"igual"} vs ${fDate(prev.date)}</span>`:""})():`<span class="muted" style="font-size:12px">Primera vez registrado</span>`;
-    return `<div class="card sx"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:8px"><b class="sxn">${esc(l.exName)}</b>${pr?`<span class="prtag">${ICON.medal||"🏅"} Récord</span>`:""}</div>
+    return `<div class="card sx"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:8px"><div><b class="sxn">${esc(l.exName)}</b>${l.swapFrom?`<div class="muted" style="font-size:12px">Sustituyó a ${esc(l.swapFrom)}</div>`:""}</div>${pr?`<span class="prtag">${ICON.medal||"🏅"} Récord</span>`:""}</div>
       <div class="sxsets">${sets}</div>${l.note?`<div class="lgnote" style="margin-top:8px">${NOTE_SVG}<span style="font-weight:600">${esc(l.note)}</span></div>`:""}<div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap">${cmp}<button class="mini-link" data-sxprog="${esc(key)}" data-sxc="${esc(x.clientId)}">${ICON.chart} Ver progreso</button></div></div>`}).join("");
   return `<div class="top"><button class="icon-btn" id="sess-back" aria-label="Volver">${ICON.back}</button><div class="grow"><div class="eyebrow">${esc(c.name)} · ${esc(fDate(x.date,{weekday:"long",day:"numeric",month:"long"}))}</div>
     <h1 style="font-size:30px">${esc(x.title||"Entrenamiento")}</h1></div></div><div class="muted" style="font-size:13px;margin-bottom:12px">Registrado ${x.by==="cliente"?"por "+esc(c.name)+" desde su app":"por ti"}${x.auto?" · se cerró automáticamente a las 11 pm":""} · <button class="mini-link" data-sessmove="${esc(x.id)}" style="display:inline">Mover a otro día</button></div>
@@ -2401,12 +2401,12 @@ const lastPushed={};let LIVE={},liveFirst=true;const dismissedOffers={};
 const cleanJ=o=>JSON.parse(JSON.stringify(o??null));
 function resultsToMap(p){const m={};(p.results||[]).forEach((r,ei)=>(r||[]).forEach((x,si)=>{if(x)m[ei+"-"+si]=x}));return m}
 function mapToResults(m,ex){const r=ex.map(e=>Array(setsOf(e)).fill(null));Object.entries(m||{}).forEach(([k,v])=>{const[a,b]=k.split("-").map(Number);if(r[a]&&b<r[a].length)r[a][b]=v});return r}
-function toLive(p){return cleanJ({draft:p.draft||null,sskip:p.sskip||{},clientId:p.clientId,day:p.day,title:p.title,startedAt:p.startedAt,startedBy:p.startedBy||"entrenador",
+function toLive(p){return cleanJ({draft:p.draft||null,sskip:p.sskip||{},clientId:p.clientId,day:p.day,srcDay:p.srcDay||liveSrc(p),title:p.title,startedAt:p.startedAt,startedBy:p.startedBy||"entrenador",
   exercises:p.exercises.map(e=>({...e,sets:setsOf(e),weight:num(firstNum(e.weight)),rest:parseInt(e.rest,10)||0,bar:num(e.bar??0),unit:exUnit(e)})),
   plan:p.plan,k:p.k,skipped:p.skipped||{},results:resultsToMap(p),phase:p.phase,restEnd:p.restEnd||0,restTotal:p.restTotal||0,
   energyStart:p.energyStart||"",energyEnd:p.energyEnd||"",cardio:p.cardio||{},cardioPlan:p.cardioPlan||null,notes:p.notes||"",plates:p.plates||{},bars:p.bars||{},xp:p.xp||{},ack:p.ack||"",dl:!!p.dl,pl:p.pl||{},lastFeel:p.lastFeel||null,lastAt:p.lastAt||0,exNotes:p.exNotes||{}})}
 function fromLive(d,prev){const ex=(d.exercises||[]).map(e=>({...e,sets:String(e.sets),weight:e.weight?String(e.weight):"",rest:String(e.rest??"")}));
-  return {...(prev||{}),clientId:d.clientId,clientName:S.clients[d.clientId]?.name||prev?.clientName||"Cliente",day:d.day,dayName:DAYS.find(x=>x[0]===d.day)?.[2]||"",title:d.title||"",
+  return {...(prev||{}),clientId:d.clientId,clientName:S.clients[d.clientId]?.name||prev?.clientName||"Cliente",day:d.day,srcDay:d.srcDay||prev?.srcDay||srcOf(S.clients[d.clientId]||{},d.day)||d.day,dayName:DAYS.find(x=>x[0]===d.day)?.[2]||"",title:d.title||"",
     exercises:ex,results:mapToResults(d.results,ex),plan:d.plan||[],k:d.k||0,skipped:d.skipped||{},phase:d.phase||"set",restEnd:d.restEnd||0,restTotal:d.restTotal||0,
     startedAt:d.startedAt||Date.now(),startedBy:d.startedBy,energyStart:d.energyStart||"",energyEnd:d.energyEnd||"",cardio:d.cardio||{machine:"",min:"",km:""},cardioPlan:d.cardioPlan||null,notes:d.notes||"",
     plates:d.plates||{},bars:d.bars||{},xp:d.xp||{},ack:d.ack||prev?.ack||"",dl:!!d.dl,pl:d.pl||prev?.pl||{},lastFeel:d.lastFeel||null,lastAt:d.lastAt||prev?.lastAt||0,exNotes:d.exNotes||prev?.exNotes||{},draft:d.draft||null,sskip:d.sskip||{},rev:d.rev||0,ready:prev?.ready||false,synced:true}}
@@ -2697,7 +2697,7 @@ function syncActiveSessions(){Object.values(W).forEach(p=>{const c=S.clients[p.c
   const sig=routineSig(d);
   /* v55: si te uniste a un entreno que empezó el cliente, la primera vez se compara con lo que trae la sesión (antes ese primer cambio se perdía) */
   if(p.srcSig===undefined){p.srcSig=sig;if(looseSig(d.exercises)===looseSig(p.exercises))return}else if(sig===p.srcSig)return;p.srcSig=sig;
-  mergeSession(p,prepEx(structuredClone(d.exercises||[])));persist();if(OPEN&&CUR===p.clientId&&!bursting)keepFocus(drawPlayer);toast(`Rutina de ${p.clientName} actualizada en vivo`)})}
+  const ex=prepEx(structuredClone(d.exercises||[])),used=new Set();ex.forEach((x,i)=>{const match=o=>o?.swapFrom&&[o.name,o.swapFrom].some(n=>exKey(n)===exKey(x.name));const at=match(p.exercises[i])&&!used.has(i)?i:p.exercises.findIndex((o,j)=>!used.has(j)&&match(o));if(at<0)return;used.add(at);const sw=p.exercises[at];ex[i]=exKey(sw.name)===exKey(x.name)?{...x,swapFrom:sw.swapFrom}:{...structuredClone(sw),sets:x.sets,ss:x.ss,rest:x.rest}});mergeSession(p,ex);persist();if(OPEN&&CUR===p.clientId&&!bursting)keepFocus(drawPlayer);toast(`Rutina de ${p.clientName} actualizada en vivo`)})}
 function startWorkout(c){
   if(LIVE[c.id]){toast("Ya hay un entrenamiento en curso: te sincronizo");return joinLive(c.id)}
   const d=routineOf(c)[dk(c)];const ex=prepEx(structuredClone(d?.exercises||[]));if(!ex.length)return;
@@ -2888,7 +2888,7 @@ function peekHTML(p){const k=PEEK.k,s=p.plan[k],e=p.exercises[s.ei],u=exUnit(e),
   const why=s.si===0?pl.why:"";
   return `<div class="in">${headHTML(p,"Viendo la rutina")}
     <div class="peekbar"><span>👁 Solo estás viendo. ${rest?`Descanso <b id="t-peek">${mmss(restLeft(p))}</b>`:`Le toca: ${esc(ce.name)} · serie ${cur.si+1}`}</span><button class="btn" id="peek-back">Volver</button></div>
-    <div><div class="p-set">Ejercicio ${new Set(p.plan.slice(0,k+1).map(x=>x.ei)).size} de ${new Set(p.plan.map(x=>x.ei)).size}${p.skipped[s.ei]?" · saltado":""}</div><div class="p-name">${esc(e.name)}</div></div>
+    <div><div class="p-set">Ejercicio ${new Set(p.plan.slice(0,k+1).map(x=>x.ei)).size} de ${new Set(p.plan.map(x=>x.ei)).size}${p.skipped[s.ei]?" · saltado":""}</div><div class="p-name">${esc(e.name)}</div>${e.swapFrom?`<div class="muted" style="font-size:13px">Cambió de ${esc(e.swapFrom)}</div>`:""}</div>
     ${imgFor(e)?`<div class="pmedia">${playerMedia(e,p.clientId)}</div>`:""}
     <div class="goal"><span><b>${setsOf(e)}</b> series</span><span>Meta <b>${esc(pl.ranges[s.si]||e.reps||"–")}</b> reps</span>${pl.w||e.weight?`<span><b>${esc(pl.w?fmtN(pl.w):firstNum(e.weight))} ${u}${e.equip==="db"?" c/u":""}</b></span>`:""}${parseInt(e.rest,10)>0?`<span>${esc(e.rest)} s desc.</span>`:""}</div>
     ${p.dl?`<div class="dlbar">↻ Semana de recuperación: 20% menos peso.</div>`:""}
@@ -3002,7 +3002,7 @@ function drawPlayer0(){
   paint(el,`<div class="in">${headHTML(p,`${doneSets(p)}/${totalSets(p)} series`)}
     ${partner}
     ${own||wasSkipped?`<div class="editbar"><span>${own?"✓ Serie ya registrada · puedes corregirla":"Serie saltada · puedes registrarla"}</span><button class="btn" id="go-cur">Ir a la actual →</button></div>`:""}
-    <div class="exhero"><div class="p-set">Serie ${s.si+1} de ${setsOf(e)}</div><div class="p-name">${esc(e.name)}</div>
+    <div class="exhero"><div class="p-set">Serie ${s.si+1} de ${setsOf(e)}</div><div class="p-name">${esc(e.name)}</div>${e.swapFrom?`<div class="muted" style="font-size:13px">Cambió de ${esc(e.swapFrom)}</div>`:""}
     <div class="goal">${parseInt(e.tWork,10)>0?`<span>Por tiempo <b>${esc(e.tWork)} s</b> · ${esc(e.tRest||0)} s desc.</span>`:""}<span>Meta <b>${esc(tgt||"–")}</b> reps</span>${pw||e.weight?`<span><b>${esc(pw?fmtN(pw):firstNum(e.weight))} ${u}${e.equip==="db"?" c/u":""}</b></span>`:""}${e.equip&&!(e.equip==="db"&&!e.uni)?`<span>${eqCaption(e)}</span>`:""}${parseInt(e.rest,10)>0&&!(inGroup&&grp.indexOf(s.ei)<grp.length-1)?`<span>${esc(e.rest)} s desc.</span>`:""}</div>
     <div class="sdots" aria-hidden="true">${Array.from({length:setsOf(e)},(_,i)=>`<i class="${p.results[s.ei][i]?"done":i===s.si?"cur":""}"></i>`).join("")}</div></div>
     ${imgFor(e)?`<div class="pmedia">${playerMedia(e,p.clientId,ld&&p.plates?.[s.ei]?p.plates[s.ei].join(","):null)}</div>`:""}
@@ -3147,10 +3147,10 @@ async function saveWorkout(p,o={}){
   const date=isoD(new Date(p.startedAt||Date.now()));
   if(!p.sessionSaved){const st=stats(p);
     const ok=await save("sessions/w"+uid(),{clientId:p.clientId,date,day:p.day,title:p.title||p.dayName,energyStart:p.energyStart||"",energyEnd:p.energyEnd||"",
-      cardio:{machine:p.cardio?.machine||"",min:p.cardio?.min||"",km:p.cardio?.km||""},cardioPlan:p.cardioPlan||null,notes:(p.notes||"").trim(),minutes:st.min,sets:st.sets,volumeKg:st.vol,feel:st.f,startedAt:p.startedAt||0,...(auto?{auto:true}:{}),...(p.dl?{dl:true}:{}),...progPayloadP(p),createdAt:Date.now()});
+      cardio:{machine:p.cardio?.machine||"",min:p.cardio?.min||"",km:p.cardio?.km||""},cardioPlan:p.cardioPlan||null,notes:(p.notes||"").trim(),minutes:st.min,sets:st.sets,volumeKg:st.vol,feel:st.f,startedAt:p.startedAt||0,...(auto?{auto:true}:{}),...(p.dl?{dl:true}:{}),machineSwaps:p.exercises.flatMap((e,index)=>e.swapFrom?[{index,from:e.swapFrom,to:e.name}]:[]),...progPayloadP(p),createdAt:Date.now()});
     if(!ok){fail();return false}p.sessionSaved=true;persist()}
   for(let i=0;i<p.exercises.length;i++){const sets=p.results[i].filter(Boolean);if(!sets.length)continue;
-    const note=(p.exNotes?.[i]||"").trim();const ok=await save("logs/g"+uid(),{clientId:p.clientId,date,day:p.day,exName:p.exercises[i].name,sets,base:{w:baseW(p.exercises[i]),reps:p.exercises[i].reps||""},...(p.energyStart?{en:p.energyStart}:{}),...(p.dl?{dl:true}:{}),...(note?{note}:{}),createdAt:Date.now()});
+    const note=(p.exNotes?.[i]||"").trim();const ok=await save("logs/g"+uid(),{clientId:p.clientId,date,day:p.day,exName:p.exercises[i].name,...(p.exercises[i].swapFrom?{swapFrom:p.exercises[i].swapFrom}:{}),sets,base:{w:baseW(p.exercises[i]),reps:p.exercises[i].reps||""},...(p.energyStart?{en:p.energyStart}:{}),...(p.dl?{dl:true}:{}),...(note?{note}:{}),createdAt:Date.now()});
     if(!ok){fail();return false}
     p.results[i]=p.results[i].map(()=>null);persist(); /* lo ya guardado no se duplica si reintentas */
   }
