@@ -863,12 +863,15 @@ function dayCount(c){return DAYS.filter(([k])=>(routineOf(c)[k]?.exercises||[]).
 let FB=null;
 async function boot(){
   $("#app").innerHTML=`<div class="empty" style="margin-top:30vh">Cargando…</div>`;
-  FB=window.__fbApi||await (window.FBready||(window.FBready=new Promise(r=>window.__fbResolve=r)));
+  if(EMBED&&parent!==window){try{FB=parent.__coachConnection?.()}catch(e){}}
+  const shared=!!FB;
+  FB=FB||window.__fbApi||await (window.FBready||(window.FBready=new Promise(r=>window.__fbResolve=r)));
   if(!FB.configured&&FB.error){gate(`<h1>Sin conexión</h1><p class="muted">No pude cargar Firebase. Revisa tu internet.<br><small>${esc(FB.error)}</small></p><button class="btn primary block" onclick="location.reload()">Reintentar</button>`);return}
   if(!FB.configured){gate(`<h1>Falta configurar</h1><p class="muted">Pega la configuración de tu proyecto de Firebase en <b>shared/firebase-config.js</b> y vuelve a cargar.${FB.error?`<br><small>${esc(FB.error)}</small>`:""}</p>`);return}
   FB.auth.onUser(async u=>{
     if(!u||u.isAnonymous){gate(`<div class="eyebrow">Reps Coach · Panel del entrenador</div><h1>Bienvenido</h1><p class="muted">Entra con tu cuenta de Google. La primera cuenta que entre quedará como la del entrenador.</p><button class="btn primary block" id="g-in">Entrar con Google</button>`);return}
     gate(`<div class="eyebrow">Conectando</div><h1>Un momento…</h1><p class="muted">Revisando tu cuenta en la base de datos.</p>`);
+    if(shared){try{if(parent.__coachConnection?.()===FB&&FB.auth.user?.uid===u.uid){startData();return}}catch(e){}}
     let t=null;
     try{t=await FB.db.doc("meta/trainer").get()}
     catch(e){return diag("No pude leer la base de datos",e,u)}
@@ -895,7 +898,7 @@ document.addEventListener("click",async e=>{const t=e.target.closest("button");i
   if(t.id==="g-out"){await FB.auth.out()}});
 let started=false;
 function startData(){setTimeout(()=>FB?.push?.refresh?.("trainer"),4000);
-  if(started)return;started=true;document.querySelector(".tabs").hidden=false;
+  if(started)return;started=true;window.__embedReady=true;document.querySelector(".tabs").hidden=false;
   const db=FB.db;S.db=db;ASSETS=FB.assets||null;render();
   const sub=(name,key)=>db.collection(name).onSnapshot(snap=>{S[key]={};snap.docs.forEach(d=>{const v=d.data()||{};if(name==="clients"&&v.solo)return;S[key][d.id]={id:d.id,...structuredClone(v)}});if(name==="clients"){S.ready=true;migrateKg();syncActiveSessions();syncCodes()}S.loaded[name]=true;render();if(name==="library")setTimeout(autoLib147,0);if(name==="clients")setTimeout(autoResume,300);if(name==="sessions"||name==="clients")setTimeout(autoClose,1500);if(name==="sessions")setTimeout(dropFinished,0)},err=>toast("Error al leer "+name+": "+err.code));
   /* v156: perfiles del cuestionario inicial (sin aviso si las reglas todavía no lo permiten) */
@@ -903,7 +906,7 @@ function startData(){setTimeout(()=>FB?.push?.refresh?.("trainer"),4000);
   sub("media","media");sub("clients","clients");sub("library","library");sub("templates","templates");sub("sessions","sessions");sub("logs","logs");sub("privnotes","priv");
   db.doc("meta/profile").onSnapshot(p=>{S.profile=p||{};render()});
   setTimeout(()=>FB.push?.refresh("trainer"),3000);
-  db.collection("live").onSnapshot(onLiveSnap,err=>{if(err?.code==="permission_denied")toast("Para sincronizar con tus clientes, actualiza las reglas de Firestore")});
+  db.collection("live").onSnapshot(onLiveSnap,err=>{if(err?.code==="permission_denied")toast("Para sincronizar con tus clientes, actualiza las reglas de Firestore");else toast("Sincronización en vivo interrumpida")},true);
 }
 async function save(path,data,merge){
   if(!S.db){toast("Sin conexión con la base de datos");return false}
@@ -2434,18 +2437,18 @@ document.addEventListener("visibilitychange",()=>beat(true));addEventListener("o
 function pushLive(){if(!S.db)return;Object.values(W).forEach(p=>{if(!p.sessionSaved&&savedElsewhere(p))return setTimeout(dropFinished,0);const data=toLive(p);const sg=liveSig(data);if(lastPushed[p.clientId]===sg)return;lastPushed[p.clientId]=sg;
   p.rev=Math.max(p.rev||0,LIVE[p.clientId]?.rev||0)+1;p.synced=true;const vis=document.visibilityState==="visible";S.db.doc("live/"+p.clientId).set({...data,rev:p.rev,updatedBy:DEVICE,updatedAt:Date.now(),hbT:vis?Date.now():0,hbC:LIVE[p.clientId]?.hbC||0}).then(()=>{if(vis)hbOkAt=Date.now()}).catch(()=>{})})}
 function onLiveSnap(snap){
-  const now={};let changed=false;snap.docs.forEach(d=>{const x=d.data();if(!x||!x.exercises||!x.startedAt){if(S.db&&!x?.exercises)S.db.doc("live/"+d.id).delete().catch(()=>{});return}
-    if(Object.values(S.sessions).some(s=>s.clientId===(x.clientId||d.id)&&s.startedAt===x.startedAt))return;now[x.clientId||d.id]=x});
+  const confirmed=snap.fromCache===false&&!snap.hasPendingWrites;const now=confirmed?{}:{...LIVE};let changed=false;snap.docs.forEach(d=>{const x=d.data();if(!x||!x.exercises||!x.startedAt){return}
+    if(Object.values(S.sessions).some(s=>s.clientId===(x.clientId||d.id)&&s.startedAt===x.startedAt))return;now[x.clientId||d.id]={...x,clientId:x.clientId||d.id}});
   Object.values(now).forEach(d=>{const cid=d.clientId;const p=W[cid];
     if(p){if((d.rev||0)>=(p.rev||0)&&d.updatedBy!==DEVICE&&liveSig(d)!==lastPushed[cid]){
       if(bursting&&CUR===cid){setTimeout(()=>{if(LIVE[cid]===d&&W[cid]&&(d.rev||0)>=(W[cid].rev||0))onLiveSnap({docs:Object.values(LIVE).map(x=>({id:x.clientId,data:()=>x}))})},1200);return}
       const before=doneSets(p);W[cid]=fromLive(d,p);lastPushed[cid]=liveSig(toLive(W[cid]));persistLocal();changed=true;
       if(OPEN&&CUR===cid)keepFocus(drawPlayer);else if(doneSets(W[cid])>before)toast(`${W[cid].clientName} registró una serie`)}}
     else if(!LIVE[cid]&&!liveFirst&&d.updatedBy!==DEVICE){toast(`Aviso: ${S.clients[cid]?.name||"Un cliente"} inició ${d.title||"su rutina"}. Toca Sincronizar.`);try{navigator.vibrate?.([300,120,300])}catch(e){}}});
-  Object.keys(W).forEach(cid=>{if(!now[cid]&&W[cid].synced&&(LIVE[cid]||liveFirst)){const n=W[cid].clientName;delete W[cid];delete lastPushed[cid];persistLocal();
+  Object.keys(W).forEach(cid=>{if(confirmed&&!now[cid]&&W[cid].synced&&(LIVE[cid]||liveFirst)){const n=W[cid].clientName;delete W[cid];delete lastPushed[cid];persistLocal();
     changed=true;if(!liveFirst)toast(`El entrenamiento de ${n} se cerró o se guardó desde su teléfono`);
     if(CUR===cid){const rest=sessions();if(rest.length&&OPEN){CUR=rest[0].clientId;drawPlayer()}else{CUR=null;if(OPEN)hidePlayer()}}}});
-  const first=liveFirst;try{watchNotes(now,first)}catch(e){}LIVE=now;liveFirst=false;if(first)pushLive();paintPresence();if(JOIN)setTimeout(handleJoin,0);if(!OPEN)render();else if(changed&&!bursting&&W[CUR])keepFocus(drawPlayer);
+  const first=liveFirst;try{watchNotes(now,first)}catch(e){}LIVE=now;if(confirmed){liveFirst=false;if(first)pushLive()}paintPresence();if(JOIN)setTimeout(handleJoin,0);if(!OPEN)render();else if(changed&&!bursting&&W[CUR])keepFocus(drawPlayer);
 }
 function keepFocus(fn){const ae=document.activeElement,pl=$("#player");const id=ae&&pl&&pl.contains(ae)&&ae.id?ae.id:null,v=id?ae.value:null;fn();
   if(id&&document.getElementById(id)){const x=document.getElementById(id);x.value=v;x.focus();x.dispatchEvent(new Event("input",{bubbles:true}))}}
@@ -3434,6 +3437,9 @@ document.addEventListener("change",e=>{if(e.target.id==="e-load"){syncLoadUI(e.t
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#scrim"))closeSheet()});
 boot();
 </script>
-<script type="module" src="../shared/fb.js"></script>
+<script type="module">
+let shared=false;try{shared=EMBED&&!!parent.__coachConnection?.()}catch(e){}
+if(!shared)import("../shared/fb.js?v=185").catch(e=>{window.__fbResolve?.({configured:false,error:String(e)})});
+</script>
 <script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("../sw.js").catch(()=>{}));</script>
 </body></html>
