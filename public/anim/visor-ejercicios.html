@@ -57,7 +57,7 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outlin
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/curves/NURBSUtils.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/curves/NURBSCurve.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js"></script>
-<script src="avatares-reps.js?v=8"></script>
+<script src="avatares-reps.js?v=9"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/environments/RoomEnvironment.js"></script>
 <script>
@@ -66,18 +66,21 @@ const stage=document.getElementById('stage'),statusEl=document.getElementById('s
 function fail(m){statusEl.hidden=false;statusEl.textContent=m}
 if(!window.THREE||!THREE.FBXLoader){fail('No se pudo cargar el motor 3D. Recarga la página.');return}
 const V=(x,y,z)=>new THREE.Vector3(x,y,z),D2R=Math.PI/180;
+const params=new URLSearchParams(location.search);
+const rigLab=params.get('compact')==='1'&&params.get('control')==='rig'&&window.parent!==window;
+const rigEquipment=new Set(['banco.glb','barras.glb','rack.glb','mancuernas.glb']);
 
 /* ---------- escena ---------- */
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
 const MOBILE=matchMedia('(pointer:coarse)').matches||Math.min(screen.width,screen.height)<820;   // en cel: menos píxeles por cuadro, se ve igual y va más fluido
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,MOBILE?1.5:2));renderer.outputEncoding=THREE.sRGBEncoding;
+renderer.setPixelRatio(rigLab?1:Math.min(window.devicePixelRatio||1,MOBILE?1.5:2));renderer.outputEncoding=THREE.sRGBEncoding;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=MOBILE?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;   /* v91: en cel, sombra normal (más ligera) */
 stage.prepend(renderer.domElement);
 const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(32,1,0.05,50);
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
 new ResizeObserver(resize).observe(stage);resize();
 scene.add(new THREE.HemisphereLight(0xf2f5ff,0x1c1f25,0.5));   /* v115: menos luz de relleno = más sombra y volumen */
-const key=new THREE.DirectionalLight(0xfff6ee,1.25);key.position.set(-2.5,4.5,3);key.castShadow=true;key.shadow.mapSize.set(MOBILE?1024:2048,MOBILE?1024:2048);   /* v155: 2048 en PC */
+const key=new THREE.DirectionalLight(0xfff6ee,1.25);key.position.set(-2.5,4.5,3);key.castShadow=true;key.shadow.mapSize.setScalar(MOBILE||rigLab?1024:2048);   /* v155: 2048 en PC */
 Object.assign(key.shadow.camera,{left:-2.2,right:2.2,top:2.6,bottom:-1.5,near:.5,far:14});key.shadow.bias=-0.0004;key.shadow.normalBias=0.02;scene.add(key);
 const rim=new THREE.DirectionalLight(0xdfe8ff,0.95);rim.position.set(2.5,3,-3);scene.add(rim);
 const rim2=new THREE.DirectionalLight(0xffe6dc,0.45);rim2.position.set(-3,2.2,-2.5);scene.add(rim2);   /* v114: segunda luz de contorno: separa la silueta del fondo oscuro */
@@ -1942,7 +1945,7 @@ const ACAB=(()=>{const EXP=ACAB_EXP;
     if(n.startsWith('acrilico'))m.roughness=.12;
     m.side=src.side;env(m,k==='pintado'?ei*(1-.6*Math.min(lum(m.color),1)):ei,k);return LIB[n]=tone(m)}
   return {fix,lib}})();
-function loadGLB(file,cb){if(!THREE.GLTFLoader)return;new THREE.GLTFLoader().load('modelos/'+file,gl=>{const part={};
+function loadGLB(file,cb){if(!THREE.GLTFLoader||(rigLab&&!rigEquipment.has(file)))return;new THREE.GLTFLoader().load('modelos/'+file,gl=>{const part={};
   gl.scene.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;if(o.material)o.material=Array.isArray(o.material)?o.material.map(ACAB.lib):ACAB.lib(o.material)}});   // v155: acabados compartidos
   ACAB.fix(MBLK,'pintado');CSD=1;
   gl.scene.children.slice().forEach(c=>part[c.name]=c);try{cb(part)}catch(e){console.error(e)}},undefined,e=>console.warn('glb',file,e))}
@@ -4802,23 +4805,28 @@ function contactBake(){try{const hide=[floor,blob,csPlane,C&&C.root].filter(Bool
 {const pes=placeEquipStatic;placeEquipStatic=function(){const r=pes.apply(this,arguments);CSD=1;return r}}
 
 /* ---------- visor ---------- */
-const Q=new URLSearchParams(location.search),COMPACT=Q.get('compact')==='1';
+const Q=params,COMPACT=Q.get('compact')==='1';
+if(rigLab)document.querySelector('.over').hidden=true;
 if(COMPACT){document.documentElement.classList.add('compact');resize()}
 exId=Q.get('ej');if(!EX[exId]){fail('Esta animación no existe.');return}
 ex=EX[exId];document.getElementById('title').textContent=ex.nombre;document.title=ex.nombre+' · Reps';
 const MOD=Q.get('modelo')==='mujer'?'mujer':'hombre',HGT={hombre:1.78,mujer:1.66};
 const reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-let t=0,last=null,run=!reduce,speed=1;
+let t=0,last=null,run=!reduce&&!rigLab,speed=1;
 const playBtn=document.getElementById('play');
 const ICON_PAUSE='<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>',ICON_PLAY='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg>';
 function setPlay(){playBtn.innerHTML=run?ICON_PAUSE:ICON_PLAY;playBtn.setAttribute('aria-label',run?'Pausar':'Reproducir')}setPlay();
 playBtn.addEventListener('pointerdown',e=>e.stopPropagation());playBtn.onclick=()=>{run=!run;setPlay()};
 document.getElementById('speed').onchange=e=>{speed=parseFloat(e.target.value)||1};
 let visible=true,shown=false;new IntersectionObserver(es=>{visible=es[0].isIntersecting}).observe(stage);   // no dibuja si no se ve (ahorra batería)
-function loop(ts){requestAnimationFrame(loop);if(last===null)last=ts;if(document.hidden||!visible){last=ts;return}const chestMachine=ex&&['machine','mdip','fly','cross'].includes(ex.equip)&&ex.grupo==='Pecho';if(MOBILE&&!chestMachine&&ts-last<30)return;if(MOBILE&&chestMachine&&ts-last<15)return;const dt=ts-last;last=ts;   /* v91: en cel ~30 cuadros por segundo (la mitad de trabajo, se ve igual de fluido) */
+let rigDirty=true;
+if(rigLab)new ResizeObserver(()=>{rigDirty=true}).observe(stage);
+function loop(ts){requestAnimationFrame(loop);if(last===null)last=ts;if(document.hidden||!visible){last=ts;return}const chestMachine=ex&&['machine','mdip','fly','cross'].includes(ex.equip)&&ex.grupo==='Pecho';if(rigLab&&C&&!rigDirty&&!CSD)return;if(MOBILE&&!chestMachine&&ts-last<30)return;if(MOBILE&&chestMachine&&ts-last<15)return;const dt=ts-last;last=ts;   /* v91: en cel ~30 cuadros por segundo (la mitad de trabajo, se ve igual de fluido) */
+  rigDirty=false;
   if(run)t=(t+dt*speed)%T;if(C){try{pose(progress(t))}catch(e){console.error(e)}try{rigFx()}catch(e){}if(C.bones.Hips){const h=C.bones.Hips.getWorldPosition(V());blob.position.x=h.x;blob.position.z=h.z}}if(CSD&&C){if(!CSAt)CSAt=ts+250;else if(ts>CSAt){CSD=0;CSAt=0;contactBake()}}placeCam();renderer.render(scene,cam);if(C&&!shown){shown=true;requestAnimationFrame(()=>document.documentElement.classList.add('ready'))}}
 applyMuscEJ();
-const avatar = window.RepsAvatars?.load(MOD, Q.get('avatar')==='clasico').catch(error=>{
+const appearance=Q.get('avatar');
+const avatar = window.RepsAvatars?.load(MOD, appearance==='clasico', appearance==='anterior').catch(error=>{
   console.warn('Se usará el avatar clásico:',error);
   return null;
 });
@@ -4836,24 +4844,53 @@ Promise.all([classic,avatar]).then(([buffer,replacement])=>{
     catch(error){
       console.warn('Se usará el avatar clásico:',error);
       G.remove(root);
-      replacement.texture.dispose();
+      replacement.texture?.dispose();
       replacement=null;
       root=parse();
     }
   }
   if(!replacement)C=buildModel(root,HGT[MOD],muscles);
   G.add(C.root);
-  document.documentElement.dataset.avatar=replacement?'reps':'clasico';
-  if(replacement){
+  document.documentElement.dataset.avatar=replacement?(replacement.decoded.hyper?'hyper':'reps'):'clasico';
+  if(replacement?.texture){
     replacement.texture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
     C.bodyMats.forEach(material=>{
       material.normalMap=replacement.texture;
       material.normalScale.set(BODY_NRM,BODY_NRM);
       material.needsUpdate=true;
     });
-  }else{try{loadNormalMap()}catch(e){}}
+  }else if(!replacement){try{loadNormalMap()}catch(e){}}
   try{const env=envQ();if(env)C.bodyMats.forEach(mt=>{mt.envMap=env;mt.envMapIntensity=BODY_ENV;mt.needsUpdate=true})}catch(e){}   /* v126: reflejo de ambiente casi nulo (con .22 el cuerpo parecía resina); v157: .14 para el satinado */
   placeBody();placeEquipStatic();setMuscles(ex.musc||{pec:1});setCam();statusEl.hidden=true;
+  if(rigLab){
+    const choices=new Set([exId,...(Q.get('vars')||'').split(',')]);
+    let showMuscles=true;
+    window.RepsRigViewer={
+      duration:T,
+      avatar:document.documentElement.dataset.avatar,
+      update({exercise,phase,view,orbit,tilt,muscles}){
+        if(exercise!==exId&&choices.has(exercise)&&Object.hasOwn(EX,exercise)){
+          exId=exercise;
+          ex=EX[exercise];
+          placeBody();
+          placeEquipStatic();
+          setCam();
+          showMuscles=null;
+        }
+        t=Math.max(0,Math.min(1,phase))*T;
+        const offset={frente:0,perfil:Math.PI*.5,espalda:Math.PI}[view]??ex.cam.yaw;
+        yaw=yawGoal=offset+orbit;
+        pitch=Math.max(-.05,Math.min(1.2,ex.cam.pitch+tilt));
+        const horizontal=exId==='press-pecho-barra'||exId==='lagartijas';
+        dist=ex.cam.dist*Math.max(1,(horizontal?1.04:.82)/cam.aspect);
+        if(showMuscles!==muscles){
+          showMuscles=muscles;
+          setMuscles(muscles?(ex.musc||{pec:1}):{});
+        }
+        rigDirty=true;
+      }
+    };
+  }
 }).catch(e=>{console.error(e);fail('No se pudo cargar el personaje. Revisa tu conexión.')});
 requestAnimationFrame(loop);
 })();
