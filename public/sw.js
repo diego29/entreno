@@ -1,6 +1,6 @@
 // Cambiar la URL o la versión del grupo al sustituir un modelo.
-const CACHE='entreno-v184',BODY='reps-body-v1',GEAR='reps-gear-v1',LIB='reps-static-v1';
-const SHELL=['./cliente/','./shared/perfil.js?v=160','./shared/fb.js?v=179',
+const CACHE='entreno-v185',BODY='reps-body-v1',GEAR='reps-gear-v1',LIB='reps-static-v1';
+const SHELL=['./cliente/','./shared/perfil.js?v=160','./shared/fb.js?v=185',
  './shared/firebase-config.js','./shared/liquid.js','./shared/liquid.css?v=93',
  './cliente/manifest.webmanifest','./icons/cliente-192.png'];
 self.addEventListener('install',e=>e.waitUntil((async()=>{
@@ -22,7 +22,7 @@ self.addEventListener('activate',e=>e.waitUntil((async()=>{
     for(const key of await old.keys()){
       const u=new URL(key.url);
       const bucket=u.origin===location.origin?group(u.pathname):LIB;
-      if(bucket===CACHE&&!/^\/(entrenador|biblioteca)\//.test(u.pathname))continue;
+      if(bucket===CACHE&&!/^\/biblioteca\//.test(u.pathname))continue;
       const dst=await caches.open(bucket);
       if(!await dst.match(key)){const prev=await old.match(key);if(prev)await dst.put(key,prev)}
     }
