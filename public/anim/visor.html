@@ -60,7 +60,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/curves/NURBSUtils.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/curves/NURBSCurve.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js"></script>
-<script src="avatares-reps.js?v=8"></script>
+<script src="avatares-reps.js?v=9"></script>
 <script>
 (function(){
 /* Catálogo de animaciones. Para agregar más ejercicios se suma una entrada aquí y en ANIMS de Tempo y Reps. */
@@ -262,7 +262,8 @@ function loadModel(k){
   if(models[k])return Promise.resolve(models[k]);
   if(!loading[k]){
     const classic=fetch('modelos/'+k+'.fbx').then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer()});
-    const avatar=window.RepsAvatars?.load(k,new URLSearchParams(location.search).get('avatar')==='clasico').catch(error=>{
+    const appearance=new URLSearchParams(location.search).get('avatar');
+    const avatar=window.RepsAvatars?.load(k,appearance==='clasico',appearance==='anterior').catch(error=>{
       console.warn('Se usará el avatar clásico:',error);
       return null;
     });
@@ -275,21 +276,21 @@ function loadModel(k){
         catch(error){
           console.warn('Se usará el avatar clásico:',error);
           scene.remove(object);
-          replacement.texture.dispose();
+          replacement.texture?.dispose();
           replacement=null;
           object=parse();
         }
       }
       if(!replacement)m=setup(object,HEIGHT[k]);
       scene.remove(m.root);
-      m.avatar=replacement?'reps':'clasico';
+      m.avatar=replacement?(replacement.decoded.hyper?'hyper':'reps'):'clasico';
       models[k]=m;
-      if(replacement){
+      if(replacement?.texture){
         m.root.traverse(o=>{if(o.isSkinnedMesh&&o.userData.repsAvatar){
           o.material.normalMap=replacement.texture;
           o.material.needsUpdate=true;
         }});
-      }else{
+      }else if(!replacement){
         const TL=new THREE.TextureLoader();
         [['_n','normalMap'],['_ao','map']].forEach(([f,slot])=>TL.load('modelos/'+k+f+'.jpg?v=3',tx=>{
           m.root.traverse(o=>{if(o.isSkinnedMesh&&o.material.vertexColors){o.material[slot]=tx;o.material.needsUpdate=true}});

@@ -19,17 +19,23 @@
     return {data, vertexCount, indexCount, start, end, names};
   }
 
-  async function load(model, classic) {
+  async function load(model, classic, previous = false) {
     if (classic || typeof DecompressionStream !== 'function') return null;
-    const path = 'modelos/' + model + '-reps';
+    const path = 'modelos/' + model;
     const female = model === 'mujer';
-    const response = await fetch(path + (female ? '.mesh.gz?v=3' : '.mesh.gz?v=2'));
+    const url = previous
+      ? path + '-reps.mesh.gz?v=' + (female ? '3' : '2')
+      : path + '-hyper.mesh.gz?v=1';
+    const response = await fetch(url);
     if (!response.ok || !response.body) throw new Error('Malla Reps no disponible');
     const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
     const decoded = decode(await new Response(stream).arrayBuffer());
-    const texture = await new THREE.TextureLoader().loadAsync(path + (female ? '-n.webp?v=2' : '-n.webp?v=1'));
-    texture.flipY = true;
     decoded.model = model;
+    decoded.hyper = !previous;
+    const texture = previous
+      ? await new THREE.TextureLoader().loadAsync(path + '-reps-n.webp?v=' + (female ? '2' : '1'))
+      : null;
+    if (texture) texture.flipY = true;
     return {decoded, texture};
   }
 
@@ -179,16 +185,16 @@
     const delta = new THREE.Vector3();
     const reference = classicReference(mesh, localSkin);
     const before = new URLSearchParams(location.search).get('anatomia') === 'antes';
-    const male = decoded.model === 'hombre';
+    const refineLegacyMale = !decoded.hyper && decoded.model === 'hombre';
     // Raise both shoulder pivots along the anatomical neck axis; preserve
     // segment lengths and let the existing pose engine use the new rest joints.
-    if (!before && male) {
+    if (!before && refineLegacyMale) {
       const get = n => skeleton.bones[byName.get(n)];
       const l = get('LeftArm'), r = get('RightArm'), neck = get('Neck'), head = get('Head');
       if (l && r && neck && head) {
         const a = l.getWorldPosition(new THREE.Vector3()), b = r.getWorldPosition(new THREE.Vector3());
         const up = head.getWorldPosition(new THREE.Vector3()).sub(neck.getWorldPosition(new THREE.Vector3())).normalize();
-        const lift = a.distanceTo(b)*(male?.008:.012);
+        const lift = a.distanceTo(b)*.008;
         for (const arm of [l,r]) {
           const target = arm.getWorldPosition(new THREE.Vector3()).addScaledVector(up,lift);
           arm.position.copy(arm.parent.worldToLocal(target));
@@ -286,7 +292,7 @@
       });
       blend.invert();
       unpose.setFromMatrix4(blend);
-      if (!before && male) refineShoulders(point);
+      if (!before && refineLegacyMale) refineShoulders(point);
       point.applyMatrix4(worldToLocal).applyMatrix4(blend).toArray(position, i * 3);
       normal.set(data.getInt8(offset + 10), data.getInt8(offset + 11), data.getInt8(offset + 12))
         .applyMatrix3(normalToLocal).applyMatrix3(unpose).normalize().toArray(normals, i * 3);

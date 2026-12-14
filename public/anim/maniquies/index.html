@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#131519">
+<title>Maniquíes 3D · Reps</title>
+<style>
+:root{color-scheme:dark;--canvas:#131519;--panel:#1a1d23;--border:#373c46;--text:#f5f5f4;--muted:#b9bec9;--accent:#ffb099}
+*{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--text);font:15px/1.45 system-ui,sans-serif}
+main{width:min(100%,1200px);margin:auto;padding:clamp(12px,4vw,40px)}
+h1{font-size:clamp(29px,5vw,52px);line-height:1.05;letter-spacing:-.045em;margin:0}
+p{margin:8px 0 0;color:var(--muted)}
+.toolbar{display:flex;flex-wrap:wrap;align-items:end;gap:8px 12px;margin:20px 0 12px}
+label{display:grid;gap:4px;color:var(--muted);font-size:13px}
+button,select{background:var(--panel);border:1px solid var(--border);color:var(--text);border-radius:8px;min-height:42px;padding:7px 10px;font:inherit}
+button:not(:disabled),select,input{cursor:pointer}button:disabled,input:disabled{opacity:.5}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button[aria-pressed=true],#play:not(:disabled){background:var(--accent);color:#20120e;border-color:var(--accent);font-weight:680}
+#play{min-width:111px}.views{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.card{min-width:0;overflow:hidden;background:var(--panel);border:1px solid var(--border);border-radius:12px}
+h2{font-size:15px;margin:0;padding:8px 12px;border-bottom:1px solid var(--border)}
+.camera{background:#15181e;height:clamp(290px,55vw,520px);cursor:grab;touch-action:none}
+.camera:active{cursor:grabbing}
+iframe{display:block;width:100%;height:100%;border:0;pointer-events:none}
+.status{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max-content;max-width:90%;padding:10px 14px;border:1px solid var(--border);background:var(--canvas);border-radius:9px;color:var(--text);text-align:center}
+.timeline{margin-top:12px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 12px}
+.timeline label{grid-column:1/-1}
+input[type=range]{accent-color:var(--accent);margin:0;width:100%;min-height:32px}
+output{font-variant-numeric:tabular-nums;color:var(--muted);min-width:3.5em;text-align:right}
+@media(max-width:500px){.views{gap:5px}.camera{height:clamp(240px,68vw,360px)}.toolbar{gap:8px}h2{padding:6px 8px}select{max-width:100%}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Maniquíes 3D de Reps</h1>
+  <p>Compara los dos cuerpos en la misma fase del movimiento.</p>
+  <div class="toolbar">
+    <label>Ejercicio
+      <select id="exercise">
+        <option value="press-pecho-barra">Press de banca</option>
+        <option value="sentadilla-libre">Sentadilla libre</option>
+        <option value="peso-muerto-barra">Peso muerto rumano</option>
+        <option value="lagartijas">Lagartijas</option>
+        <option value="elevacion-lateral-mancuernas">Elevaciones laterales</option>
+      </select>
+    </label>
+    <label>Cámara
+      <select id="angle">
+        <option value="angulo">Tres cuartos</option>
+        <option value="frente">Frente</option>
+        <option value="perfil">Perfil</option>
+        <option value="espalda">Espalda</option>
+      </select>
+    </label>
+    <label>Velocidad
+      <select id="speed">
+        <option value=".25">0.25×</option>
+        <option value=".5" selected>0.5×</option>
+        <option value="1">1×</option>
+      </select>
+    </label>
+    <button id="muscles" type="button" aria-pressed="false">Músculos activos</button>
+    <button id="play" type="button" disabled>Reproducir</button>
+  </div>
+  <div class="views">
+    <section class="card">
+      <h2>Hombre</h2>
+      <div class="camera"><iframe id="hombre" title="Maniquí masculino animado"></iframe></div>
+    </section>
+    <section class="card">
+      <h2>Mujer</h2>
+      <div class="camera"><iframe id="mujer" title="Maniquí femenino animado"></iframe></div>
+    </section>
+    <p class="status" id="status" role="status">Cargando ambos maniquíes…</p>
+  </div>
+  <div class="timeline">
+    <label for="phase">Posición en la repetición</label>
+    <input type="range" min="0" max="1000" id="phase" value="0" disabled>
+    <output for="phase" id="percentage">0 %</output>
+  </div>
+  <p>Arrastra sobre un maniquí para girar ambas cámaras.</p>
+</main>
+<script src="visor.js"></script>
+</body>
+</html>
