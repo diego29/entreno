@@ -115,7 +115,7 @@ vec3 repsActivation(){
  float edge=clamp(.7*fwidth(d),.00025,.002);
  float fill=smoothstep(.00062-edge,.00062+edge,d);
  if(repsSide*p.x<0. && atlasPower>.25)atlasPower=0.;
- float strength=atlasPower*mix(.8,1.,repsEffort)*fill;
+ float strength=atlasPower*clamp(repsEffort,0.,1.)*fill;
  float core=smoothstep(.001,.014,d);
  return mix(vec3(.155,.165,.185),vec3(.72+.2*core,.014,.009),strength);
 }
