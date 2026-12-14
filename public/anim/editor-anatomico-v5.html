@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Reps · Editor anatómico V5</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#15181e;color:#edf0f4;font:14px system-ui}main{max-width:900px;margin:auto;padding:12px}h1{font-size:23px;margin:4px 0}p{color:#aab1bd;margin:6px 0 12px}small{color:#aab1bd}.controls{display:flex;flex-wrap:wrap;gap:8px;margin:9px 0;align-items:end}label{display:grid;gap:4px;flex:1;min-width:105px}select,button{min-width:0;padding:9px;border:1px solid #414752;background:#242a33;color:inherit;border-radius:8px;font:inherit}button[aria-pressed=true]{background:#923b32;border-color:#e45a49}button:disabled{opacity:.45}#stage{height:clamp(360px,62dvh,690px);position:relative;border:1px solid #373d47;border-radius:12px;overflow:hidden;background:radial-gradient(ellipse,#333945,#1a1d24 78%);touch-action:none}canvas{display:block;width:100%;height:100%}#status{position:absolute;top:45%;width:100%;text-align:center;pointer-events:none}#cursor{position:absolute;pointer-events:none;border:1px solid #fff;border-radius:50%;transform:translate(-50%,-50%);display:none}#count{font-variant-numeric:tabular-nums}details{margin:10px 0}input[type=range]{width:100%;accent-color:#f0533f}
+</style></head><body><main><small>REPS / EDICIÓN DE SUPERFICIE</small><h1>Editor anatómico Hyper V5</h1><p>Selecciona un músculo y pinta su superficie. Los atlas de hombre y mujer se guardan por separado. No se aplican máscaras automáticas.</p>
+<div class="controls"><label>Modelo<select id="model"><option value="hombre">Hombre</option><option value="mujer">Mujer</option></select></label><label>Sector<select id="group"></select></label><label>Músculo / porción<select id="muscle"></select></label></div>
+<div class="controls"><button data-mode="orbit" aria-pressed="true">Girar</button><button data-mode="paint" aria-pressed="false">Pintar</button><button data-mode="erase" aria-pressed="false">Borrar</button><label>Radio de pincel<input id="radius" type="range" min="5" max="55" value="16"></label></div>
+<div id="stage"><div id="status">Cargando malla Hyper…</div><div id="cursor"></div></div>
+<div class="controls"><button data-view="0">Frente</button><button data-view="1.57079632679">Perfil D</button><button data-view="3.14159265359">Espalda</button><button data-view="-1.57079632679">Perfil I</button><label>Zoom<input id="zoom" type="range" min="1.15" max="5" step=".05" value="2.4"></label></div>
+<div class="controls"><button id="undo" disabled>Deshacer</button><button id="redo" disabled>Rehacer</button><button id="clear">Borrar músculo</button><label>Mostrar<select id="visibility"><option value="all">Atlas completo</option><option value="selected">Solo seleccionado</option></select></label></div>
+<div class="controls"><button id="save">Guardar atlas JSON</button><button id="open">Importar atlas</button><input id="file" type="file" accept=".json,application/json" hidden></div>
+<p id="count" role="status">Sin regiones asignadas.</p><details><summary>Uso y alcance</summary><p>En modo Pintar, arrastra sobre la superficie del músculo. Cada triángulo se asigna a una única región; el borrador deja la superficie gris. Gira y acerca el modelo para completar los bordes. Deja grises las articulaciones, tendones y surcos. Los cambios se guardan en este navegador; exporta el JSON para conservarlos. Las máscaras están inicialmente vacías. Este visor estático usa la malla Hyper de reposo; no ejecuta los correctivos de deformación de ejercicios.</p></details>
+</main><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="avatares-reps.js?v=13"></script><script>
+'use strict';
+const $=id=>document.getElementById(id);
+const regions={
+ 'Pecho':['Pectoral clavicular','Pectoral esternocostal','Pectoral abdominal'],
+ 'Hombros':['Deltoides anterior','Deltoides lateral','Deltoides posterior'],
+ 'Brazos':['Bíceps cabeza larga','Bíceps cabeza corta','Braquial','Tríceps cabeza larga','Tríceps cabeza lateral','Tríceps medial visible'],
+ 'Antebrazos':['Braquiorradial','Flexores superficiales','Extensores superficiales'],
+ 'Espalda':['Trapecio superior','Trapecio medio','Trapecio inferior','Dorsal ancho','Infraespinoso','Redondo mayor','Erectores espinales'],
+ 'Abdomen':['Recto abdominal superior','Recto abdominal inferior','Oblicuo externo','Serrato anterior'],
+ 'Glúteos':['Glúteo mayor','Glúteo medio visible'],
+ 'Muslo anterior':['Recto femoral','Vasto lateral','Vasto medial','Sartorio'],
+ 'Muslo medial':['Aductor largo','Aductor mayor visible','Grácil'],
+ 'Muslo posterior':['Bíceps femoral','Semitendinoso','Semimembranoso visible'],
+ 'Pierna inferior':['Gastrocnemio medial','Gastrocnemio lateral','Sóleo visible','Tibial anterior','Peroneos']
+};
+const labels=['Sin asignar',...Object.values(regions).flat()],ids=Object.fromEntries(labels.map((n,i)=>[n,i]));
+const shas={hombre:'38421606af82214d3d32749996d6a7558433db20',mujer:'23bb93cd37bc7fcdf60a4f62b96daec644522d14'};
+const q=new URLSearchParams(location.search);let model=q.get('modelo')==='mujer'?'mujer':'hombre';$('model').value=model;
+$('group').replaceChildren(...Object.keys(regions).map(n=>new Option(n,n)));$('group').value='Muslo anterior';
+function fillMuscles(){ $('muscle').replaceChildren(...regions[$('group').value].map(n=>new Option(n,ids[n]))); }
+fillMuscles();$('group').onchange=()=>{fillMuscles();recolor()};$('muscle').onchange=recolor;$('visibility').onchange=recolor;
+$('model').onchange=()=>{location.search=new URLSearchParams({modelo:$('model').value})};
+const stage=$('stage'),status=$('status');const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.outputEncoding=THREE.sRGBEncoding;stage.prepend(renderer.domElement);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(38,1,.01,30);scene.add(new THREE.HemisphereLight(0xf3f5ff,0x66676b,1.0));for(const [x,y,z,k] of [[-3,4,5,.85],[3,2,-4,.65]]){const l=new THREE.DirectionalLight(0xffffff,k);l.position.set(x,y,z);scene.add(l)}
+const base=new THREE.Color(0x838995).convertSRGBToLinear(),active=new THREE.Color(0xe32d28).convertSRGBToLinear(),other=new THREE.Color(0x9d3831).convertSRGBToLinear();
+let mesh=null,faceLabels=null,centers=null,neighbors=null,colors=null,faceCount=0,mode='orbit',yaw=0,pitch=0,dist=2.4,dirty=true,prev=null,stroke=null,undo=[],redo=[],visited=null,stamp=0,requestSerial=0;
+const ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),hitVec=new THREE.Vector3();
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(w&&h){renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();dirty=true}}
+new ResizeObserver(resize).observe(stage);resize();
+function positionCamera(){cam.position.set(dist*Math.sin(yaw)*Math.cos(pitch),.5+dist*Math.sin(pitch),dist*Math.cos(yaw)*Math.cos(pitch));cam.lookAt(0,.5,0);cam.updateMatrixWorld(true)}
+function frame(){requestAnimationFrame(frame);if(!dirty)return;dirty=false;positionCamera();renderer.render(scene,cam)}frame();
+function decode(d){
+ const {data,vertexCount,indexCount,start,end}=d,p=new Float32Array(vertexCount*3),n=new Float32Array(vertexCount*3),idx=new Uint16Array(indexCount);
+ for(let i=0;i<vertexCount;i++){const off=start+i*21;for(let c=0;c<3;c++){p[i*3+c]=data.getInt16(off+c*2,true)*.01;n[i*3+c]=data.getInt8(off+10+c)/127}}
+ for(let i=0;i<indexCount;i++)idx[i]=data.getUint16(end+i*2,true);
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('normal',new THREE.BufferAttribute(n,3));g.setIndex(new THREE.BufferAttribute(idx,1));g.computeBoundingBox();const b=g.boundingBox,h=b.max.y-b.min.y;
+ if(!Number.isFinite(h)||h<=0)throw Error('Altura de malla inválida');g.translate(-(b.min.x+b.max.x)/2,-b.min.y,-(b.min.z+b.max.z)/2);g.scale(1/h,1/h,1/h);g.normalizeNormals();
+ // Weld duplicated vertex positions only for brush connectivity; source triangles retain their IDs.
+ const weld=new Uint32Array(vertexCount),map=new Map(),pp=g.attributes.position.array;let serial=0;
+ for(let i=0;i<vertexCount;i++){const key=[pp[3*i],pp[3*i+1],pp[3*i+2]].map(v=>Math.round(v*100000)).join(',');if(!map.has(key))map.set(key,serial++);weld[i]=map.get(key)}
+ faceCount=indexCount/3;centers=new Float32Array(faceCount*3);neighbors=Array.from({length:faceCount},()=>[]);const edges=new Map();
+ for(let f=0;f<faceCount;f++){const a=idx[3*f],b=idx[3*f+1],c=idx[3*f+2];for(let k=0;k<3;k++)centers[3*f+k]=(pp[3*a+k]+pp[3*b+k]+pp[3*c+k])/3;const w=[weld[a],weld[b],weld[c]];for(let k=0;k<3;k++){const u=w[k],v=w[(k+1)%3];if(u===v)continue;const key=Math.min(u,v)+':'+Math.max(u,v);const list=edges.get(key)||[];for(const other of list){neighbors[f].push(other);neighbors[other].push(f)}list.push(f);edges.set(key,list)}}
+ const display=g.toNonIndexed();g.dispose();colors=new Float32Array(faceCount*9);display.setAttribute('color',new THREE.BufferAttribute(colors,3));display.computeBoundingSphere();visited=new Uint32Array(faceCount);return display;
+}
+function paintFace(f){const label=faceLabels[f],selected=Number($('muscle').value),col=label===selected?active:label&&$('visibility').value==='all'?other:base;for(let i=0;i<3;i++){colors[f*9+i*3]=col.r;colors[f*9+i*3+1]=col.g;colors[f*9+i*3+2]=col.b}}
+function updateCount(){if(!faceLabels)return;let total=0,selected=0,which=Number($('muscle').value);for(const x of faceLabels){if(x)total++;if(x===which)selected++}$('count').textContent=labels[which]+': '+selected.toLocaleString('es-MX')+' caras · Atlas: '+total.toLocaleString('es-MX')+' / '+faceCount.toLocaleString('es-MX')}
+function recolor(){if(!faceLabels)return;for(let f=0;f<faceCount;f++)paintFace(f);mesh.geometry.attributes.color.needsUpdate=true;dirty=true;updateCount()}
+function storageKey(){return 'reps-anatomy-v5-manual:'+model+':'+shas[model]}
+function payload(){return {version:1,model,meshSha:shas[model],faceCount,regions:labels,faceLabels:Array.from(faceLabels)}}
+function validate(o){if(o.version!==1||o.model!==model||o.meshSha!==shas[model]||o.faceCount!==faceCount||JSON.stringify(o.regions)!==JSON.stringify(labels)||!Array.isArray(o.faceLabels)||o.faceLabels.length!==faceCount||o.faceLabels.some(n=>!Number.isInteger(n)||n<0||n>=labels.length))throw Error('Atlas incompatible con esta malla');return Uint16Array.from(o.faceLabels)}
+function saveLocal(){try{localStorage.setItem(storageKey(),JSON.stringify(payload()))}catch(e){$('count').textContent+=' · No se pudo guardar localmente; exporta el JSON.'}}
+function controls(){ $('undo').disabled=!undo.length;$('redo').disabled=!redo.length; }
+function commit(){if(stroke&&stroke.size){undo.push([...stroke].map(([i,old])=>[i,old,faceLabels[i]]));if(undo.length>40)undo.shift();redo=[];saveLocal();updateCount();controls()}stroke=null}
+function applyHistory(from,to,forward){const change=from.pop();if(!change)return;for(const [i,old,next] of change)faceLabels[i]=forward?next:old;to.push(change);recolor();saveLocal();controls()}
+$('undo').onclick=()=>applyHistory(undo,redo,false);$('redo').onclick=()=>applyHistory(redo,undo,true);
+$('clear').onclick=()=>{if(!faceLabels)return;const id=Number($('muscle').value);stroke=new Map();for(let f=0;f<faceCount;f++)if(faceLabels[f]===id){stroke.set(f,id);faceLabels[f]=0}commit();recolor()};
+$('save').onclick=()=>{if(!faceLabels)return;const u=URL.createObjectURL(new Blob([JSON.stringify(payload())],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='reps-atlas-v5-'+model+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
+$('open').onclick=()=>$('file').click();$('file').onchange=async()=>{try{const f=$('file').files[0];if(!f||!faceLabels)return;faceLabels=validate(JSON.parse(await f.text()));undo=[];redo=[];recolor();saveLocal();controls()}catch(e){alert(e.message)}finally{$('file').value=''}};
+function setMode(m){mode=m;for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',b.dataset.mode===m);$('cursor').style.display='none'}
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{yaw=Number(b.dataset.view);pitch=0;dirty=true});$('zoom').oninput=()=>{dist=Number($('zoom').value);dirty=true};
+function brush(e){
+ if(!mesh||!stroke)return;const rect=stage.getBoundingClientRect();ndc.set((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2);positionCamera();ray.setFromCamera(ndc,cam);const hit=ray.intersectObject(mesh,false)[0];if(!hit||hit.faceIndex==null)return;
+ const f0=hit.faceIndex,rad=Number($('radius').value)*2*dist*Math.tan(THREE.MathUtils.degToRad(cam.fov/2))/rect.height,rsq=rad*rad,label=mode==='erase'?0:Number($('muscle').value);
+ // Connected surface brush: no through-body projection and no crossing disconnected limbs.
+ const queue=[f0];stamp++;visited[f0]=stamp;
+ for(let i=0;i<queue.length;i++){const f=queue[i],x=centers[3*f]-hit.point.x,y=centers[3*f+1]-hit.point.y,z=centers[3*f+2]-hit.point.z;if(f!==f0&&x*x+y*y+z*z>rsq)continue;
+ if(faceLabels[f]!==label){if(!stroke.has(f))stroke.set(f,faceLabels[f]);faceLabels[f]=label;paintFace(f)}
+ for(const n of neighbors[f])if(visited[n]!==stamp){visited[n]=stamp;queue.push(n)}}
+ mesh.geometry.attributes.color.needsUpdate=true;dirty=true;
+}
+function cursor(e){const r=stage.getBoundingClientRect(),c=$('cursor'),d=Number($('radius').value)*2;c.style.cssText='display:'+(mode==='orbit'?'none':'block')+';left:'+(e.clientX-r.left)+'px;top:'+(e.clientY-r.top)+'px;width:'+d+'px;height:'+d+'px'}
+stage.onpointerdown=e=>{if(!e.isPrimary)return;stage.setPointerCapture(e.pointerId);prev=[e.clientX,e.clientY];if(mode!=='orbit'){stroke=new Map();cursor(e);brush(e)}};
+stage.onpointermove=e=>{cursor(e);if(!prev)return;if(mode==='orbit'){yaw-=(e.clientX-prev[0])*.012;pitch=Math.max(-1.1,Math.min(1.1,pitch+(e.clientY-prev[1])*.008));dirty=true}else{const x=prev[0],y=prev[1],dx=e.clientX-x,dy=e.clientY-y,steps=Math.min(12,Math.max(1,Math.ceil(Math.hypot(dx,dy)/Math.max(4,Number($('radius').value)*.65))));for(let k=1;k<=steps;k++)brush({clientX:x+dx*k/steps,clientY:y+dy*k/steps})}prev=[e.clientX,e.clientY]};
+stage.onpointerup=stage.onpointercancel=stage.onlostpointercapture=()=>{prev=null;commit();$('cursor').style.display='none'};
+(async()=>{try{const asset=await window.RepsAvatars.load(model,false,false);if(!asset?.decoded?.hyper)throw Error('No está disponible la malla Hyper');const geometry=decode(asset.decoded);mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.75,metalness:0}));scene.add(mesh);mesh.updateMatrixWorld(true);faceLabels=new Uint16Array(faceCount);try{const old=localStorage.getItem(storageKey());if(old)faceLabels=validate(JSON.parse(old))}catch(e){console.warn(e)}recolor();status.hidden=true;document.documentElement.dataset.avatar='hyper';dirty=true}catch(e){console.error(e);status.textContent='No se pudo cargar el modelo: '+e.message}})();
+</script></body></html>
