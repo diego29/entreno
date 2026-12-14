@@ -399,10 +399,13 @@
           .multiplyScalar(.01).sub(shoulderCenter);
         const signed = relative.dot(lateral)/halfWidth;
         const x = Math.abs(signed), y = relative.dot(up)/halfWidth;
-        const mask = smooth(.72,.98,x)*(1-smooth(1.13,1.53,x))
-          * smooth(-.12,.13,y)*(1-smooth(.42,.75,y));
-        const lift = halfWidth * (decoded.model === 'hombre' ? .23 : .17) * mask;
-        capVector.copy(up).multiplyScalar(lift).applyMatrix3(capLocal).applyMatrix3(unpose);
+        // V5: broaden the cap towards the arm and taper the superior ridge.
+        const mask = smooth(.85,1.10,x)*(1-smooth(1.26,1.60,x))
+          * smooth(-.18,.08,y)*(1-smooth(.32,.65,y));
+        const lift = halfWidth * (decoded.model === 'hombre' ? .15 : .12) * mask;
+        capVector.copy(up).multiplyScalar(.88)
+          .addScaledVector(lateral,signed >= 0 ? .28 : -.28)
+          .normalize().multiplyScalar(lift).applyMatrix3(capLocal).applyMatrix3(unpose);
         capVector.toArray(caps[signed >= 0 ? 0 : 1].array,i*3);
       }
       uv[i * 2] = data.getUint16(offset + 6, true) / 65535;
