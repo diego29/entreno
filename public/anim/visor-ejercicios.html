@@ -57,7 +57,7 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outlin
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/curves/NURBSUtils.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/curves/NURBSCurve.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js"></script>
-<script src="avatares-reps.js?v=11"></script>
+<script src="avatares-reps.js?v=12"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/environments/RoomEnvironment.js"></script>
 <script>
@@ -248,7 +248,7 @@ function rigFx(){if(!C||!C.restL)return;
   const mm=C.morphMesh;if(!mm)return;C.root.updateMatrixWorld(true);
   const P=n=>C.bones[n].getWorldPosition(new THREE.Vector3()),dg=(a,b)=>a.angleTo(b)/D2R,down=P('Hips').sub(P(C.bones.Spine2?'Spine2':C.bones.Spine1?'Spine1':'Spine')),dict=mm.morphTargetDictionary,inf=mm.morphTargetInfluences;
   SIDES.forEach(([s])=>{const k=s[0],ua=P(s+'ForeArm').sub(P(s+'Arm')),fa=P(s+'Hand').sub(P(s+'ForeArm')),th=P(s+'Leg').sub(P(s+'UpLeg'));
-    const v={['shoulder_up_'+k]:rSS(100,170,dg(ua,down)),['elbow_flex_'+k]:rSS(70,145,dg(ua,fa)),['hip_flex_'+k]:rSS(60,115,dg(th,down))};
+    const v={['shoulder_up_'+k]:rSS(100,170,dg(ua,down)),['shoulder_cap_'+k]:rSS(25,80,dg(ua,down))*(1-rSS(105,145,dg(ua,down))),['elbow_flex_'+k]:rSS(70,145,dg(ua,fa)),['hip_flex_'+k]:rSS(60,115,dg(th,down))};
     for(const n in v)if(n in dict)inf[dict[n]]=v[n]})}
 function loadNormalMap(){const TL=new THREE.TextureLoader(),af=Math.min(4,renderer.capabilities.getMaxAnisotropy());
   TL.load('modelos/'+MOD+'_n.jpg?v=4',tx=>{if(!C)return;tx.flipY=true;tx.anisotropy=af;C.bodyMats.forEach(mt=>{mt.normalMap=tx;mt.normalScale.set(BODY_NRM,BODY_NRM);mt.needsUpdate=true})},undefined,()=>{});
