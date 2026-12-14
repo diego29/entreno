@@ -143,7 +143,7 @@ function buildModel(obj,height,only){   // only: músculos a pintar en este ejer
   /* zonas de músculo (en pose T, marco del cuerpo) */
   const REG={pecSup:[],trapSup:[],braquial:[],pec:[],deltAnt:[],deltLat:[],deltPost:[],espalda:[],triceps:[],dorsal:[],cuadriceps:[],gluteo:[],isquios:[],aductores:[],gluteoMed:[],gemelos:[],soleo:[],biceps:[],braquiorradial:[],abdomen:[],oblicuos:[],jCuello:[],jHombro:[],jMuneca:[],jColumna:[],jCadera:[],jRodilla:[],jTobillo:[]};   // v169: j* = articulaciones del calentamiento (verde)
   const secZ=(y0,x0,sd)=>{let a=9,b=-9;const v=new THREE.Vector3();meshes.forEach(m=>{if(/joint/i.test(m.name)||!m.isSkinnedMesh)return;m.skeleton.update();const p=m.geometry.attributes.position;for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);m.boneTransform(i,v);v.applyMatrix4(m.matrixWorld);if(Math.abs(v.y-y0)<.02&&v.x*sd>0&&Math.abs(v.x-x0)<.15){a=Math.min(a,v.z);b=Math.max(b,v.z)}}});return a<b?(a+b)/2:null};   // centro (eje z) de la sección del cuerpo a esa altura
-  const KEYS=Object.keys(REG).filter(k=>!only||only.includes(k));   // solo se calcula lo que se va a pintar (la parte más lenta de la carga)
+  const KEYS=Object.keys(REG).filter(k=>!k.startsWith('j')&&(!only||only.includes(k)));   // solo se calcula lo que se va a pintar (la parte más lenta de la carga)
   SIDES.forEach(([s,sd])=>{const J=rest[s+'Arm'].p;
     REG.pec.push({c:V(J.x*0.5,J.y-0.09,J.z+0.08),r:V(Math.abs(J.x)*0.78,.125,.12),front:J.z-0.01});        // pectoral mayor
     REG.deltAnt.push({c:V(J.x+sd*.045,J.y+.005,J.z+.035),r:V(.1,.095,.08),front:J.z-.005});              // deltoides anterior
@@ -289,7 +289,7 @@ function buildModel(obj,height,only){   // only: músculos a pintar en este ejer
     for(const S of sections){
       if(v.x*S.sign<=0)continue;
       const p=coords(v,S),t=p.t;
-      if(t<0||t>.985)continue;
+      if(t<0||t>.94)continue;
       const idx=Math.max(0,Math.min(23,t*24-.5)),i=Math.floor(idx),j=Math.min(23,i+1),a=idx-i;
       const P={};for(const key of ['u','f','ru','rf'])P[key]=S.profile[i][key]*(1-a)+S.profile[j][key]*a;
       const u=(p.u-P.u)/P.ru,f=(p.f-P.f)/P.rf,angle=Math.atan2(u,f);
@@ -300,8 +300,8 @@ function buildModel(obj,height,only){   // only: músculos a pintar en este ejer
         if(angle>legProfile.outer||angle<legProfile.inner)continue;
         part=angle>split?'vasto-lateral':angle< -split?'vasto-medial':'recto';
         const proximal=part==='vasto-medial'?.06:legProfile.prox;
-        const distal=part==='recto'?.93:.96;
-        const ends=smooth(proximal,proximal+.025,t)*(1-smooth(distal,.985,t));
+        const distal=part==='recto'?.87:.90;
+        const ends=smooth(proximal,proximal+.025,t)*(1-smooth(distal,.94,t));
         const edge=smooth(0,.12,Math.min(legProfile.outer-angle,angle-legProfile.inner));
         const seam=part==='recto'?split-Math.abs(angle):Math.abs(angle)-split;
         const separation=.78+.22*smooth(0,.12,seam);
@@ -310,7 +310,7 @@ function buildModel(obj,height,only){   // only: músculos a pintar en este ejer
       }else if(k==='aductores'){
         part='aductores';w=smooth(.02,.10,t)*(1-smooth(.72,.9,t))*smooth(.75,1.25,-angle)*(1-smooth(2.6,3.02,-angle));
       }else if(k==='isquios'){
-        part='isquios';w=smooth(.025,.10,t)*(1-smooth(.87,.97,t))*smooth(1.65,2.05,Math.abs(angle));
+        part='isquios';w=smooth(.025,.10,t)*(1-smooth(.86,.94,t))*smooth(1.65,2.05,Math.abs(angle));
       }
       if(atlasPart&&atlasPart!==part)continue;
       best=Math.max(best,w);
@@ -342,6 +342,27 @@ function buildModel(obj,height,only){   // only: músculos a pintar en este ejer
     }
     return best;
   }
+  // Exclude exposed joint and tendon corridors using each avatar's own skeleton.
+  function muscleJointGate(k,v){
+    let gate=1;
+    const joint=(name,r0,r1)=>{const b=rest[name];if(b)gate=Math.min(gate,smooth(r0,r1,v.distanceTo(b.p)));};
+    const female=MOD==='mujer';
+    for(const [side] of SIDES){
+      if(['cuadriceps','isquios','aductores'].includes(k)){
+        const H=rest[side+'UpLeg'].p,K=rest[side+'Leg'].p,len=H.distanceTo(K);
+        joint(side+'Leg',len*(female?.105:.11),len*.15);
+      }
+      if(['gemelos','soleo'].includes(k)){
+        const len=rest[side+'Leg'].p.distanceTo(rest[side+'Foot'].p);
+        joint(side+'Leg',len*.095,len*.15);joint(side+'Foot',len*.10,len*.16);
+      }
+      if(['triceps','biceps','braquial','braquiorradial'].includes(k)){
+        const len=rest[side+'Arm'].p.distanceTo(rest[side+'ForeArm'].p);
+        joint(side+'ForeArm',len*.09,len*.15);joint(side+'Hand',len*.10,len*.15);
+      }
+    }
+    return gate;
+  }
   const colorSets=[],bodyMats=[];let morphMesh=null;
   const Sy=rest.RightArm.p.y,Hp=rest.Hips.p,met={chestZ:-9,backZ:9,seatY:9,torsoW:0,thighZ:-9,bellyZ:-9,headTop:0};
   meshes.forEach(m=>{const joints=/joint/i.test(m.name);
@@ -353,9 +374,9 @@ function buildModel(obj,height,only){   // only: músculos a pintar en este ejer
     const si=m.geometry.attributes.skinIndex,sw=m.geometry.attributes.skinWeight,hipIdx=new Set();m.skeleton.bones.forEach((b,k)=>{if(nameOf(b)==='Hips')hipIdx.add(k)});
     const domHips=i=>{if(!si||!sw)return false;let bi=-1,bw=-1;for(let c=0;c<4;c++){const w=sw.array[i*sw.itemSize+c];if(w>bw){bw=w;bi=si.array[i*si.itemSize+c]}}return hipIdx.has(bi)};
     for(let i=0;i<n;i++){v.fromBufferAttribute(pos,i);m.boneTransform(i,v);v.applyMatrix4(m.matrixWorld);
-      for(const k of KEYS){let w=0;if(atlas[k]){w=atlasWeight(k,v);if(w>0)ws[k].push(i,w);continue;}for(const R of REG[k]){if(R.front!=null&&v.z<R.front)continue;if(R.back!=null&&v.z>R.back)continue;
+      for(const k of KEYS){let w=0;if(atlas[k]){w=atlasWeight(k,v)*muscleJointGate(k,v);if(w>0)ws[k].push(i,w);continue;}for(const R of REG[k]){if(R.front!=null&&v.z<R.front)continue;if(R.back!=null&&v.z>R.back)continue;
         const dx=(v.x-R.c.x)/R.r.x,dy=(v.y-R.c.y)/R.r.y,dz=(v.z-R.c.z)/R.r.z,e=Math.sqrt(dx*dx+dy*dy+dz*dz);if(e<1)w=Math.max(w,Math.min(1,1.25*(1-Math.pow(e,6))))}
-        if(w>0)ws[k].push(i,w)}
+        w*=muscleJointGate(k,v);if(w>0)ws[k].push(i,w)}
       col[i*3]=BASE[0];col[i*3+1]=BASE[1];col[i*3+2]=BASE[2];
       const ax=Math.abs(v.x);
       if(ax<.12&&v.y>Sy-.16&&v.y<Sy-.02)met.chestZ=Math.max(met.chestZ,v.z);
@@ -435,7 +456,7 @@ function applyMuscEJ(){for(const id in MUSC_EJ){const e=EX[id],c=MUSC_EJ[id];if(
 const SEC=[.6,.2,.19],SEC_K=.46;
 function setMuscles(mu){C.colorSets.forEach(cs=>{const a=cs.attr.array,mp=new Map(),ms=new Map();
   for(let i=0;i<a.length;i+=3){a[i]=BASE[0];a[i+1]=BASE[1];a[i+2]=BASE[2]}
-  Object.entries(mu).forEach(([k,f])=>{const w=cs.ws[k]||[],M=f>=1?mp:ms;for(let j=0;j<w.length;j+=2){const v=w[j+1];if(v>(M.get(w[j])||0))M.set(w[j],v)}});
+  Object.entries(mu).forEach(([k,f])=>{if(k.startsWith('j'))return;const w=cs.ws[k]||[],M=f>=1?mp:ms;for(let j=0;j<w.length;j+=2){const v=w[j+1];if(v>(M.get(w[j])||0))M.set(w[j],v)}});
   cs.active=[];const idx=new Set([...mp.keys(),...ms.keys()]);idx.forEach(i=>cs.active.push(i,mp.get(i)||0,ms.get(i)||0));cs.attr.needsUpdate=true})}
 function paint(k){const ks=SEC_K*(.85+.15*k),HI=ex&&ex.verde?GREEN:RED;C.colorSets.forEach(({attr,active:ws})=>{const a=attr.array;for(let j=0;j<ws.length;j+=3){const i=ws[j],wp=Math.min(1,ws[j+1]*k),wsec=Math.min(1,ws[j+2])*ks;
   for(let c=0;c<3;c++){const b=BASE[c]+(SEC[c]-BASE[c])*wsec;a[i*3+c]=b+(HI[c]-b)*wp}}attr.needsUpdate=true})}
