@@ -30,7 +30,8 @@ final class LaunchGlass extends View {
         source.getLocationOnScreen(a); getLocationOnScreen(b);
         matchedX = a[0] - b[0] + source.getWidth()/2f;
         matchedY = a[1] - b[1] + source.getHeight()/2f;
-        matchedSize = Math.min(source.getWidth(), source.getHeight());
+        // Android's splash icon view includes transparent adaptive-icon padding.
+        matchedSize = Math.min(source.getWidth(), source.getHeight()) * .80f;
         start = SystemClock.uptimeMillis();
         invalidate();
     }
@@ -54,20 +55,25 @@ final class LaunchGlass extends View {
             canvas.drawRoundRect(x-w,y-w,x+w,y+w,w*.48f,w*.48f,paint);
             paint.setStyle(Paint.Style.FILL);
         }
-        float half = size*.5f*(1f+.055f*energy);
+        float half = size*.5f*(1f+.025f*energy);
         RectF rect = new RectF(x-half,y-half,x+half,y+half);
+        // Clip both the original artwork and the glass reflection to the same silhouette.
+        canvas.save();
+        Path silhouette = new Path();
+        silhouette.addRoundRect(rect, half*.48f, half*.48f, Path.Direction.CW);
+        canvas.clipPath(silhouette);
         if (icon != null) {
             icon.setBounds(Math.round(rect.left),Math.round(rect.top),Math.round(rect.right),Math.round(rect.bottom));
             icon.draw(canvas);
         }
         if (energy > .001f) {
-            canvas.save();
-            Path clip = new Path(); clip.addRoundRect(rect,half*.48f,half*.48f,Path.Direction.CW); canvas.clipPath(clip);
+
             float p = rect.left-size*.65f+t*size*2.3f;
             paint.setShader(new LinearGradient(p-size*.25f,y-size*.3f,p+size*.25f,y+size*.3f,new int[]{0x00FFFFFF,0x66FFFFFF,0x00FFFFFF},null,Shader.TileMode.CLAMP));
             paint.setAlpha((int)(255*energy)); canvas.drawRect(rect,paint);
-            paint.setShader(null); paint.setAlpha(255); canvas.restore();
+            paint.setShader(null); paint.setAlpha(255);
         }
+        canvas.restore();
         if (t < 1f) postInvalidateOnAnimation();
     }
 }
