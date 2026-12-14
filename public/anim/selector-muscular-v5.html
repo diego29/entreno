@@ -2135,7 +2135,7 @@ const ACAB=(()=>{const EXP=ACAB_EXP;
     if(n.startsWith('acrilico'))m.roughness=.12;
     m.side=src.side;env(m,k==='pintado'?ei*(1-.6*Math.min(lum(m.color),1)):ei,k);return LIB[n]=tone(m)}
   return {fix,lib}})();
-function loadGLB(file,cb){if(!THREE.GLTFLoader||(rigLab&&!rigEquipment.has(file)))return;new THREE.GLTFLoader().load('modelos/'+file,gl=>{const part={};
+function loadGLB(file,cb){return;new THREE.GLTFLoader().load('modelos/'+file,gl=>{const part={};
   gl.scene.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;if(o.material)o.material=Array.isArray(o.material)?o.material.map(ACAB.lib):ACAB.lib(o.material)}});   // v155: acabados compartidos
   ACAB.fix(MBLK,'pintado');CSD=1;
   gl.scene.children.slice().forEach(c=>part[c.name]=c);try{cb(part)}catch(e){console.error(e)}},undefined,e=>console.warn('glb',file,e))}
@@ -5013,7 +5013,7 @@ let rigDirty=true;
 if(rigLab)new ResizeObserver(()=>{rigDirty=true}).observe(stage);
 function loop(ts){requestAnimationFrame(loop);if(last===null)last=ts;if(document.hidden||!visible){last=ts;return}const chestMachine=ex&&['machine','mdip','fly','cross'].includes(ex.equip)&&ex.grupo==='Pecho';if(rigLab&&C&&!rigDirty&&!CSD)return;if(MOBILE&&!chestMachine&&ts-last<30)return;if(MOBILE&&chestMachine&&ts-last<15)return;const dt=ts-last;last=ts;   /* v91: en cel ~30 cuadros por segundo (la mitad de trabajo, se ve igual de fluido) */
   rigDirty=false;
-  if(run)t=(t+dt*speed)%T;if(C){if(C.bones.Hips){const h=C.bones.Hips.getWorldPosition(V());blob.position.x=h.x;blob.position.z=h.z}}if(CSD&&C){if(!CSAt)CSAt=ts+250;else if(ts>CSAt){CSD=0;CSAt=0;contactBake()}}placeCam();renderer.render(scene,cam);if(C&&!shown){shown=true;requestAnimationFrame(()=>document.documentElement.classList.add('ready'))}}
+  if(run)t=(t+dt*speed)%T;if(C){if(C.bones.Hips){const h=C.bones.Hips.getWorldPosition(V());blob.position.x=h.x;blob.position.z=h.z}}placeCam();renderer.render(scene,cam);if(C&&!shown){shown=true;requestAnimationFrame(()=>document.documentElement.classList.add('ready'))}}
 applyMuscEJ();
 const appearance=null;
 const avatar = window.RepsAvatars?.load(MOD, appearance==='clasico', appearance==='anterior').catch(error=>{
@@ -5040,6 +5040,10 @@ Promise.all([classic,avatar]).then(([buffer,replacement])=>{
   }
   if(!replacement)throw new Error('El atlas V5 requiere la malla Hyper; no se permite el modelo anterior.');
   G.add(C.root);
+  // Anatomy only: remove every scene object except the avatar, floor and lights.
+  for(const child of [...scene.children])if(child!==G&&child!==floor&&child!==blob&&!child.isLight)scene.remove(child);
+  for(const child of [...G.children])if(child!==C.root)G.remove(child);
+  CSD=0;CSAt=0;
   document.documentElement.dataset.avatar=replacement?(replacement.decoded.hyper?'hyper':'reps'):'clasico';
   if(replacement?.texture){
     replacement.texture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
