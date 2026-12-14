@@ -1,0 +1,313 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reps · Anatomía V5</title><style>*{box-sizing:border-box}body{margin:0;background:#15181e;color:#eee;font:15px system-ui}main{max-width:820px;margin:auto;padding:14px}h1{font-size:24px;margin:8px 0}p{color:#aab1bd;margin:6px 0 12px}#stage{height:clamp(340px,65dvh,660px);position:relative;background:radial-gradient(ellipse,#303540,#1a1d24 75%);border:1px solid #373d47;border-radius:14px;overflow:hidden;touch-action:none}canvas{display:block;width:100%;height:100%}#status{position:absolute;top:45%;left:0;width:100%;text-align:center;pointer-events:none}.controls{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}label{display:grid;gap:4px;flex:1;min-width:110px;font-size:13px}select,button{color:#eee;background:#252a34;border:1px solid #414752;padding:10px;border-radius:8px;font:inherit;min-width:0}button{cursor:pointer}small{color:#aab1bd}</style></head><body><main><small>REPS / ANATOMÍA</small><h1>Modelos Hyper V5</h1><p>Selección manual de sectores y porciones. Sin ejercicios ni equipamiento.</p><div class="controls"><label>Modelo<select id="model"><option value="hombre">Hombre</option><option value="mujer">Mujer</option></select></label><label>Sector<select id="sector"></select></label><label>Porción<select id="portion"></select></label></div><div id="stage"><div id="status">Cargando modelo…</div></div><div class="controls"><button data-yaw="0">Frente</button><button data-yaw="1.57079632679">Perfil</button><button data-yaw="3.14159265359">Espalda</button><button id="clear">Limpiar</button><label>Zoom<input id="zoom" type="range" min="1.7" max="5.5" step=".05" value="3.8"></label></div><small>Arrastra para girar. Las máscaras son aproximaciones independientes por modelo.</small></main><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/fflate.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/curves/NURBSUtils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/curves/NURBSCurve.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js"></script>
+<script src="avatares-reps.js?v=13"></script><script>
+'use strict';
+const Q=new URLSearchParams(location.search),MOD=Q.get('modelo')==='mujer'?'mujer':'hombre',height=MOD==='mujer'?1.66:1.78;
+const stage=document.getElementById('stage'),status=document.getElementById('status');
+const V=(x,y,z)=>new THREE.Vector3(x,y,z),BODY_ROUGH=.62,bodyStyle=m=>m;
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.outputEncoding=THREE.sRGBEncoding;stage.prepend(renderer.domElement);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(35,1,.01,30),G=new THREE.Group();scene.add(G);
+scene.add(new THREE.HemisphereLight(0xf4f6ff,0x52545a,1.0));for(const [x,y,z,k] of [[-3,4,5,1.0],[3,2,-4,.65]]){const light=new THREE.DirectionalLight(0xffffff,k);light.position.set(x,y,z);scene.add(light);}
+let yaw=0,pitch=0,dist=height*2.15,dirty=true;
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(w&&h){renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();dirty=true}}new ResizeObserver(resize).observe(stage);resize();
+const SIDES=[['Right',-1],['Left',1]];
+const FINGERS=['Index','Middle','Ring','Pinky'];
+let C=null;const models={};
+const nameOf=b=>b.name.replace(/^mixamorig:?/,'');
+function buildModel(obj,height,only){   // only: músculos a pintar en este ejercicio (si no se pasa, todos)
+  G.position.set(0,0,0);G.quaternion.identity();G.updateMatrixWorld(true);
+  const root=obj;G.add(root);
+  const meshes=[];root.traverse(o=>{if(o.isMesh){meshes.push(o);o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false}});
+  root.updateMatrixWorld(true);
+  // v136: la caja se mide con la malla ya deformada por los huesos (pose de reposo), no con la geometría de amarre: en los cuerpos
+  // de Blender las dos no coinciden y los pies quedaban 4-5 cm arriba del piso o de la máquina en todos los ejercicios
+  const skinBox=()=>{const bx=new THREE.Box3(),v=new THREE.Vector3();meshes.forEach(m=>{if(!m.isSkinnedMesh){bx.expandByObject(m);return}
+    m.skeleton.update();const pos=m.geometry.attributes.position;for(let i=0;i<pos.count;i++){v.fromBufferAttribute(pos,i);m.boneTransform(i,v);bx.expandByPoint(v.applyMatrix4(m.matrixWorld))}});return bx};
+  const bx=skinBox();
+  root.scale.multiplyScalar(height/(bx.max.y-bx.min.y));root.updateMatrixWorld(true);
+  const b2=skinBox();
+  root.position.y-=b2.min.y;root.position.x-=(b2.min.x+b2.max.x)/2;root.position.z-=(b2.min.z+b2.max.z)/2;root.updateMatrixWorld(true);
+  const bones={};root.traverse(o=>{if(o.isBone&&!bones[nameOf(o)])bones[nameOf(o)]=o});   // el FBX duplica cada hueso por malla: el primero es el que mueve la jerarquía
+  const need=['Hips','RightArm','RightForeArm','RightHand','LeftArm','LeftForeArm','LeftHand','RightUpLeg','RightLeg','RightFoot','RightToeBase','LeftUpLeg','LeftLeg','LeftFoot','LeftToeBase','RightHandMiddle1','LeftHandMiddle1'];
+  need.forEach(n=>{if(!bones[n])throw new Error('falta hueso '+n)});
+  const restL={};Object.entries(bones).forEach(([n,b])=>{restL[n]=b.quaternion.clone()});   // v2: reposo local (huesos de apoyo y torsión)
+  const rest={};
+  Object.entries(bones).forEach(([n,b])=>{rest[n]={p:b.getWorldPosition(new THREE.Vector3()),q:b.getWorldQuaternion(new THREE.Quaternion())}});
+  const dirTo=(a,b)=>rest[b]?rest[b].p.clone().sub(rest[a].p).normalize():null;
+  const chain={};
+  SIDES.forEach(([s])=>{
+    chain[s+'Arm']=dirTo(s+'Arm',s+'ForeArm');chain[s+'ForeArm']=dirTo(s+'ForeArm',s+'Hand');chain[s+'Hand']=dirTo(s+'Hand',s+'HandMiddle1');
+    [...FINGERS,'Thumb'].forEach(f=>{for(let k=1;k<=3;k++){const d=dirTo(s+'Hand'+f+k,s+'Hand'+f+(k+1))||(k>1&&rest[s+'Hand'+f+k]?dirTo(s+'Hand'+f+(k-1),s+'Hand'+f+k):null);if(d)chain[s+'Hand'+f+k]=d}});   // v129: también la última falange y el pulgar
+    chain[s+'UpLeg']=dirTo(s+'UpLeg',s+'Leg');chain[s+'Leg']=dirTo(s+'Leg',s+'Foot');chain[s+'Foot']=dirTo(s+'Foot',s+'ToeBase');
+  });
+  const len=(a,b)=>rest[a].p.distanceTo(rest[b].p);
+  const L={arm:len('RightArm','RightForeArm'),fore:len('RightForeArm','RightHand'),thigh:len('RightUpLeg','RightLeg'),shin:len('RightLeg','RightFoot')};
+  /* zonas de músculo (en pose T, marco del cuerpo) */
+  const REG={pecSup:[],trapSup:[],braquial:[],pec:[],deltAnt:[],deltLat:[],deltPost:[],espalda:[],triceps:[],dorsal:[],cuadriceps:[],gluteo:[],isquios:[],aductores:[],gluteoMed:[],gemelos:[],soleo:[],biceps:[],braquiorradial:[],abdomen:[],oblicuos:[],jCuello:[],jHombro:[],jMuneca:[],jColumna:[],jCadera:[],jRodilla:[],jTobillo:[]};   // v169: j* = articulaciones del calentamiento (verde)
+  const secZ=(y0,x0,sd)=>{let a=9,b=-9;const v=new THREE.Vector3();meshes.forEach(m=>{if(/joint/i.test(m.name)||!m.isSkinnedMesh)return;m.skeleton.update();const p=m.geometry.attributes.position;for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);m.boneTransform(i,v);v.applyMatrix4(m.matrixWorld);if(Math.abs(v.y-y0)<.02&&v.x*sd>0&&Math.abs(v.x-x0)<.15){a=Math.min(a,v.z);b=Math.max(b,v.z)}}});return a<b?(a+b)/2:null};   // centro (eje z) de la sección del cuerpo a esa altura
+  const KEYS=Object.keys(REG).filter(k=>!k.startsWith('j')&&(!only||only.includes(k)));   // solo se calcula lo que se va a pintar (la parte más lenta de la carga)
+  SIDES.forEach(([s,sd])=>{const J=rest[s+'Arm'].p;
+    REG.pec.push({c:V(J.x*0.5,J.y-0.09,J.z+0.08),r:V(Math.abs(J.x)*0.78,.125,.12),front:J.z-0.01});        // pectoral mayor
+    REG.deltAnt.push({c:V(J.x+sd*.045,J.y+.005,J.z+.035),r:V(.1,.095,.08),front:J.z-.005});              // deltoides anterior
+    REG.deltLat.push({c:V(J.x+sd*.085,J.y+.01,J.z),r:V(.085,.1,.095)});                                   // deltoides lateral
+    REG.deltPost.push({c:V(J.x+sd*.045,J.y+.005,J.z-.035),r:V(.1,.095,.08),back:J.z+.005});              // deltoides posterior
+    REG.biceps.push({c:V(J.x+sd*.15,J.y-.005,J.z+.035),r:V(.12,.05,.05),front:J.z+.005});                 // bíceps (frente del brazo en pose T)
+    REG.pecSup.push({c:V(J.x*0.5,J.y-0.035,J.z+0.08),r:V(Math.abs(J.x)*0.74,.06,.12),front:J.z-0.01});    // v151: porción clavicular del pectoral (parte alta)
+    REG.trapSup.push({c:V(J.x*0.52,J.y+.065,J.z-.025),r:V(Math.abs(J.x)*0.55,.065,.075)});               // v151: trapecio superior (cuello → hombro)
+    REG.braquial.push({c:V(J.x+sd*L.arm*.72,J.y+.022,J.z+.018),r:V(L.arm*.27,.06,.058),front:J.z-.015});   // v151: braquial (mitad distal del brazo, a los lados del bíceps)
+    REG.braquiorradial.push({c:V(J.x+sd*(L.arm+.07),J.y+.01,J.z+.025),r:V(.085,.045,.045),front:J.z});         // braquiorradial (antebrazo, lado del pulgar)
+    REG.triceps.push({c:V(J.x+sd*.17,J.y-.01,J.z-.035),r:V(.13,.055,.055),back:J.z+.01});              // tríceps (parte de atrás del brazo en pose T)
+    REG.dorsal.push({c:V(J.x*.78,J.y-.2,J.z-.035),r:V(.085,.19,.1),back:J.z+.03});REG.dorsal.push({c:V(J.x*.52,J.y-.3,J.z-.06),r:V(.1,.15,.1),back:J.z-.02});   // v151: el abanico baja hacia la cintura                  // dorsal ancho (costado y espalda bajo la axila)
+    {const H0=rest[s+'UpLeg'].p,Kj=rest[s+'Leg'].p,ty=(H0.y+Kj.y)/2,ry=(H0.y-Kj.y)/2,hz=secZ(ty,H0.x,sd),Hj=hz==null?H0:V(H0.x,H0.y,hz);   // centro real del muslo (en MPFB la cadera va más atrás que en Mixamo)
+      REG.cuadriceps.push({c:V(Hj.x+sd*.01,ty+.03,Hj.z+.03),r:V(.085,ry+.04,.08),front:Hj.z-.005});              // cuádriceps (frente del muslo)
+      REG.isquios.push({c:V(Hj.x,ty,Hj.z-.03),r:V(.08,ry,.075),back:Hj.z-.005});                              // isquiotibiales
+      REG.gluteo.push({c:V(Hj.x*.9,Hj.y+.01,Hj.z-.06),r:V(.105,.12,.09),back:Hj.z-.025});                     // glúteo mayor
+      REG.aductores.push({c:V(Hj.x*.45,Hj.y-.12,Hj.z+.01),r:V(.065,.17,.09)});   // v151: cara interna del muslo, más visible
+      REG.gluteoMed.push({c:V(Hj.x*1.45,Hj.y+.08,Hj.z-.02),r:V(.065,.08,.085)});                              // glúteo medio (costado de la cadera)
+      const Aj=rest[s+'Foot'].p,ly=Kj.y-Aj.y;
+      REG.gemelos.push({c:V(Kj.x,Kj.y-ly*.3,Kj.z-.035),r:V(.065,ly*.3,.06),back:Kj.z-.0});                    // gastrocnemio
+      REG.soleo.push({c:V(Kj.x,Kj.y-ly*.62,Kj.z-.02),r:V(.055,ly*.2,.055),back:Kj.z+.01})}                   // sóleo                                  // aductores (cara interna)
+    {const Hp0=rest.Hips.p,Sy0=J.y,ty=Hp0.y+(Sy0-Hp0.y)*.4;
+     if(sd<0)REG.abdomen.push({c:V(0,Hp0.y+(Sy0-Hp0.y)*.28,Hp0.z+.08),r:V(.09,(Sy0-Hp0.y)*.45,.08),front:Hp0.z+.03});   // v151: del pubis a las costillas                 // recto abdominal
+     REG.oblicuos.push({c:V(sd*.12,Hp0.y+(Sy0-Hp0.y)*.33,Hp0.z+.02),r:V(.06,(Sy0-Hp0.y)*.27,.1)})}                 // oblicuos
+    REG.espalda.push({c:V(J.x*.45,J.y-.1,J.z-.08),r:V(Math.abs(J.x)*.65,.16,.09),back:J.z-.02});          // trapecio medio y romboides
+  });
+  {const sph=(c,r)=>({c,r:V(r,r,r)});   // v169: articulaciones (esferas en reposo) para el calentamiento
+   SIDES.forEach(([s,sd])=>{REG.jHombro.push(sph(rest[s+'Arm'].p.clone().add(V(sd*.012,0,0)),.085));REG.jMuneca.push(sph(rest[s+'Hand'].p,.05));
+     REG.jCadera.push({c:rest[s+'UpLeg'].p.clone().add(V(sd*.04,0,0)),r:V(.09,.1,.1)});REG.jRodilla.push(sph(rest[s+'Leg'].p,.075));REG.jTobillo.push(sph(rest[s+'Foot'].p,.06))});
+   if(rest.Neck){const nk=rest.Neck.p,hd=rest.Head?rest.Head.p:nk.clone().add(V(0,.1,0));REG.jCuello.push({c:nk.clone().lerp(hd,.5),r:V(.07,nk.distanceTo(hd)*.5+.03,.075)})}
+   {const Hp=rest.Hips.p,Sy=rest.RightArm.p.y;REG.jColumna.push({c:V(0,(Hp.y+Sy)/2,Hp.z-.05),r:V(.05,(Sy-Hp.y)/2+.04,.16),back:Hp.z-.03})}}
+  // Atlas experimental V5: surface coordinates derived from each model's rest skeleton.
+  // Each visible compartment has a tapered origin/insertion path; no extra geometry.
+  const atlasKeys=['pec','pecSup','deltAnt','deltLat','deltPost','triceps','cuadriceps','aductores','isquios','gluteo','gluteoMed'];
+  const atlas={}; atlasKeys.forEach(k=>atlas[k]=[]);
+  const add=(k,a,b,w,d,front,part)=>atlas[k].push({a,b,w,d,front,part});
+  SIDES.forEach(([s,sd])=>{
+    const J=rest[s+'Arm'].p,E=rest[s+'ForeArm'].p,H=rest[s+'UpLeg'].p,K=rest[s+'Leg'].p;
+    const arm=E.clone().sub(J), thigh=K.clone().sub(H);
+    const A=(t,y,z)=>J.clone().addScaledVector(arm,t).add(V(0,y,z));
+    const T=(t,x,z)=>H.clone().addScaledVector(thigh,t).add(V(sd*x,0,z));
+    const chest=(x,y,z)=>V(J.x*x,J.y+y,J.z+z);
+    // Fan-shaped pectoral origins converge near proximal humerus.
+    add('pecSup',chest(.15,-.015,.085),A(.13,-.045,.045),.032,.07,1,'clavicular');
+    add('pec',chest(.13,-.065,.095),A(.14,-.065,.05),.038,.07,1,'esternocostal');
+    add('pec',chest(.18,-.135,.085),A(.14,-.075,.045),.041,.07,1,'abdominal');
+    // Three deltoid origins converge on the deltoid tuberosity.
+    add('deltAnt',A(-.12,.035,.048),A(.43,-.012,.025),.040,.046,1,'anterior');
+    add('deltLat',A(.04,.073,0),A(.43,.015,0),.046,.060,0,'lateral');
+    add('deltPost',A(-.10,.035,-.048),A(.43,-.012,-.025),.040,.046,-1,'posterior');
+    add('triceps',A(.03,-.024,-.046),A(.92,-.012,-.032),.032,.048,-1,'larga');
+    add('triceps',A(.27,.020,-.043),A(.92,.008,-.032),.028,.045,-1,'lateral');
+    // The deep medial head is intentionally not projected onto the superficial heads.
+  });
+  const rawPart=Q.get('porcion')||'';const atlasPart=['deltAnt','deltLat','deltPost'].includes(rawPart)?'':rawPart;
+  // Measure the actual cross-section of EACH thigh on EACH Hyper mesh.
+  // Use normalized surface angles, not absolute depth from a shared straight tube.
+  const sections=SIDES.map(([side,sign])=>{
+    const h=rest[side+'UpLeg'].p.clone(), knee=rest[side+'Leg'].p.clone();
+    const axis=knee.clone().sub(h), length=axis.length();axis.normalize();
+    const lateral=V(sign,0,0).addScaledVector(axis,-sign*axis.x).normalize();
+    const front=V(0,0,1).addScaledVector(axis,-axis.z).addScaledVector(lateral,-lateral.z).normalize();
+    return {side,sign,h,axis,length,lateral,front,bins:Array.from({length:24},()=>[]),pelvis:Array.from({length:16},()=>[])};
+  });
+  function coords(v,S){
+    const x=v.x-S.h.x,y=v.y-S.h.y,z=v.z-S.h.z;
+    const dot=a=>x*a.x+y*a.y+z*a.z;
+    return {t:dot(S.axis)/S.length,u:dot(S.lateral),f:dot(S.front)};
+  }
+  for(const m of meshes){
+    if(!m.isSkinnedMesh||/joint/i.test(m.name))continue;
+    m.skeleton.update();const pos=m.geometry.attributes.position,v=V(0,0,0);
+    for(let i=0;i<pos.count;i++){
+      v.fromBufferAttribute(pos,i);m.boneTransform(i,v);v.applyMatrix4(m.matrixWorld);
+      for(const S of sections){
+        if(v.x*S.sign<=0)continue;
+        const p=coords(v,S);
+        if(p.t>=-.43&&p.t<.24&&Math.abs(p.u)<.28&&Math.abs(p.f)<.30)S.pelvis[Math.min(15,Math.floor((p.t+.43)/.67*16))].push([p.u,p.f]);
+        if(p.t<0||p.t>=1||Math.abs(p.u)>.24||Math.abs(p.f)>.25)continue;
+        S.bins[Math.floor(p.t*24)].push([p.u,p.f]);
+      }
+    }
+  }
+  const quant=(a,q)=>{const b=a.slice().sort((x,y)=>x-y);return b[Math.floor((b.length-1)*q)]};
+  for(const S of sections){
+    S.profile=S.bins.map((bin,i)=>{
+      const points=bin.length>=8?bin:S.bins.slice(Math.max(0,i-2),Math.min(24,i+3)).flat();
+      if(points.length<4)return null;
+      const u=points.map(p=>p[0]),f=points.map(p=>p[1]);
+      const lo=quant(u,.02),hi=quant(u,.98),back=quant(f,.02),fore=quant(f,.98);
+      return {u:(lo+hi)/2,f:(back+fore)/2,ru:Math.max(.018,(hi-lo)/2),rf:Math.max(.018,(fore-back)/2)};
+    });
+    for(let i=0;i<24;i++)if(!S.profile[i]){
+      const valid=S.profile.map((p,j)=>p?j:-1).filter(j=>j>=0).sort((a,b)=>Math.abs(a-i)-Math.abs(b-i));
+      S.profile[i]=valid.length?S.profile[valid[0]]:{u:0,f:0,ru:.07,rf:.07};
+    }
+  }
+  // Gluteal envelope measured separately from the vertices of each hip, not a shared ellipsoid.
+  for(const S of sections){
+    S.hipProfile=S.pelvis.map((bin,i)=>{
+      const points=bin.length>=8?bin:S.pelvis.slice(Math.max(0,i-2),Math.min(16,i+3)).flat();
+      if(points.length<4)return null;
+      const u=points.map(p=>p[0]),f=points.map(p=>p[1]);
+      const lo=quant(u,.015),hi=quant(u,.985),back=quant(f,.015),fore=quant(f,.985);
+      return {u:(lo+hi)/2,f:(back+fore)/2,ru:Math.max(.02,(hi-lo)/2),rf:Math.max(.025,(fore-back)/2)};
+    });
+    for(let i=0;i<16;i++)if(!S.hipProfile[i]){
+      const j=S.hipProfile.map((p,j)=>p?j:-1).filter(j=>j>=0).sort((a,b)=>Math.abs(a-i)-Math.abs(b-i))[0];
+      S.hipProfile[i]=j===undefined?null:S.hipProfile[j];
+    }
+  }
+  function sampleProfile(profile,x){
+    const i=Math.floor(x),j=Math.min(profile.length-1,i+1),a=x-i;
+    if(!profile[i]||!profile[j])return null;
+    const P={};for(const key of ['u','f','ru','rf'])P[key]=profile[i][key]*(1-a)+profile[j][key]*a;return P;
+  }
+  function hipWeight(k,v){
+    if(atlasPart&&atlasPart!==k)return 0;
+    let best=0;
+    for(const S of sections){
+      if(v.x*S.sign<=0)continue;
+      const p=coords(v,S),t=p.t;
+      const female=MOD==='mujer';
+      const top=k==='gluteo'?(female?-.36:-.32):(female?-.43:-.38);
+      const bottom=k==='gluteo'?(female?.20:.16):.035;
+      if(t<=top||t>=bottom)continue;
+      const P=sampleProfile(S.hipProfile,Math.max(0,Math.min(15,(t+.43)/.67*16-.5)));if(!P)continue;
+      const u=(p.u-P.u)/P.ru,f=(p.f-P.f)/P.rf;
+      const angle=Math.atan2(u,f);
+      const back=k==='gluteo'?smooth(1.30,1.65,Math.abs(angle)):smooth(.55,.85,angle)*(1-smooth(2.30,2.75,angle));
+      const ends=smooth(top,top+.055,t)*(1-smooth(bottom-.055,bottom,t));
+      const crease=smooth(.006,.022,Math.abs(v.x));
+      const fibers=.90+.10*Math.pow(Math.abs(Math.sin((angle-.36*t)*15)),2);
+      best=Math.max(best,back*ends*crease*fibers);
+    }
+    return best;
+  }
+  const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
+  // Independent normalized boundary profiles, in addition to measured section dimensions.
+  const legProfile=MOD==='mujer'?{outer:1.85,inner:-1.65,split:.46,prox:.005}:{outer:1.90,inner:-1.70,split:.43,prox:.005};
+  function legWeight(k,v){
+    let best=0;
+    for(const S of sections){
+      if(v.x*S.sign<=0)continue;
+      const p=coords(v,S),t=p.t;
+      if(t<0||t>.94)continue;
+      const idx=Math.max(0,Math.min(23,t*24-.5)),i=Math.floor(idx),j=Math.min(23,i+1),a=idx-i;
+      const P={};for(const key of ['u','f','ru','rf'])P[key]=S.profile[i][key]*(1-a)+S.profile[j][key]*a;
+      const u=(p.u-P.u)/P.ru,f=(p.f-P.f)/P.rf,angle=Math.atan2(u,f);
+      let part='',w=0;
+      if(k==='cuadriceps'){
+        // Rectus front, lateral vastus wrapping the outer face, medial teardrop.
+        const split=legProfile.split+.15*t;
+        if(angle>legProfile.outer||angle<legProfile.inner)continue;
+        part=angle>split?'vasto-lateral':angle< -split?'vasto-medial':'recto';
+        const proximal=part==='vasto-medial'?.06:legProfile.prox;
+        const distal=part==='recto'?.87:.90;
+        const ends=smooth(proximal,proximal+.025,t)*(1-smooth(distal,.94,t));
+        const edge=smooth(0,.12,Math.min(legProfile.outer-angle,angle-legProfile.inner));
+        const seam=part==='recto'?split-Math.abs(angle):Math.abs(angle)-split;
+        const separation=.78+.22*smooth(0,.12,seam);
+        const fiber=.88+.12*Math.pow(Math.abs(Math.sin((angle+.12*t)*17)),2);
+        w=ends*edge*separation*fiber;
+      }else if(k==='aductores'){
+        part='aductores';w=smooth(.02,.10,t)*(1-smooth(.72,.9,t))*smooth(.75,1.25,-angle)*(1-smooth(2.6,3.02,-angle));
+      }else if(k==='isquios'){
+        part='isquios';w=smooth(.025,.10,t)*(1-smooth(.86,.94,t))*smooth(1.65,2.05,Math.abs(angle));
+      }
+      if(atlasPart&&atlasPart!==part)continue;
+      best=Math.max(best,w);
+    }
+    return best;
+  }
+  function atlasWeight(k,v){
+    if(k==='gluteo'||k==='gluteoMed')return hipWeight(k,v);
+    if(k==='cuadriceps'||k==='aductores'||k==='isquios')return legWeight(k,v);
+    let best=0;
+    for(const R of atlas[k]){
+      if(atlasPart&&R.part!==atlasPart)continue;
+      const dx=R.b.x-R.a.x,dy=R.b.y-R.a.y,dz=R.b.z-R.a.z;
+      const len2=dx*dx+dy*dy+dz*dz;
+      const px=v.x-R.a.x,py=v.y-R.a.y,pz=v.z-R.a.z;
+      const t=(px*dx+py*dy+pz*dz)/len2;
+      if(t<0||t>1)continue;
+      const x=px-t*dx,y=py-t*dy,z=pz-t*dz;
+      if(R.front&&z*R.front<-.012)continue;
+      const h=Math.hypot(dx,dy)||1;
+      const cross=(-dy*x+dx*y)/h;
+      const taper=.30+.70*Math.pow(Math.sin(Math.PI*t),.65);
+      const q=Math.hypot(cross/(R.w*taper),z/R.d);
+      if(q>=1)continue;
+      const edge=Math.min(1,(1-q)*5)*Math.min(1,t*12,(1-t)*12);
+      const phase=(cross/(R.w*taper)*5+.12*Math.sin(t*9))*Math.PI;
+      const fiber=.76+.24*Math.pow(Math.abs(Math.sin(phase)),.7);
+      best=Math.max(best,edge*fiber);
+    }
+    return best;
+  }
+  // Exclude exposed joint and tendon corridors using each avatar's own skeleton.
+  function muscleJointGate(k,v){
+    let gate=1;
+    const joint=(name,r0,r1)=>{const b=rest[name];if(b)gate=Math.min(gate,smooth(r0,r1,v.distanceTo(b.p)));};
+    const female=MOD==='mujer';
+    for(const [side] of SIDES){
+      if(['cuadriceps','isquios','aductores'].includes(k)){
+        const H=rest[side+'UpLeg'].p,K=rest[side+'Leg'].p,len=H.distanceTo(K);
+        joint(side+'Leg',len*(female?.105:.11),len*.15);
+      }
+      if(['gemelos','soleo'].includes(k)){
+        const len=rest[side+'Leg'].p.distanceTo(rest[side+'Foot'].p);
+        joint(side+'Leg',len*.095,len*.15);joint(side+'Foot',len*.10,len*.16);
+      }
+      if(['triceps','biceps','braquial','braquiorradial'].includes(k)){
+        const len=rest[side+'Arm'].p.distanceTo(rest[side+'ForeArm'].p);
+        joint(side+'ForeArm',len*.09,len*.15);joint(side+'Hand',len*.10,len*.15);
+      }
+    }
+    return gate;
+  }
+  const colorSets=[],bodyMats=[];let morphMesh=null;
+  const Sy=rest.RightArm.p.y,Hp=rest.Hips.p,met={chestZ:-9,backZ:9,seatY:9,torsoW:0,thighZ:-9,bellyZ:-9,headTop:0};
+  meshes.forEach(m=>{const joints=/joint/i.test(m.name);
+    m.material=new THREE.MeshStandardMaterial({color:joints?0x8f9094:0xffffff,roughness:joints?.4:BODY_ROUGH,metalness:joints?.25:0,skinning:!!m.isSkinnedMesh,vertexColors:!joints,morphTargets:!!(m.geometry.morphAttributes&&m.geometry.morphAttributes.position)});   /* v126: cuerpo mate (antes .55 = brillo de plástico) */
+    if(!joints&&m.isSkinnedMesh)bodyMats.push(bodyStyle(m.material));if(m.morphTargetDictionary&&Object.keys(m.morphTargetDictionary).length)morphMesh=m;
+    if(joints||!m.isSkinnedMesh)return;
+    m.skeleton.update();
+    const pos=m.geometry.attributes.position,n=pos.count,col=new Float32Array(n*3),v=new THREE.Vector3(),ws={};Object.keys(REG).forEach(k=>ws[k]=[]);
+    const si=m.geometry.attributes.skinIndex,sw=m.geometry.attributes.skinWeight,hipIdx=new Set();m.skeleton.bones.forEach((b,k)=>{if(nameOf(b)==='Hips')hipIdx.add(k)});
+    const domHips=i=>{if(!si||!sw)return false;let bi=-1,bw=-1;for(let c=0;c<4;c++){const w=sw.array[i*sw.itemSize+c];if(w>bw){bw=w;bi=si.array[i*si.itemSize+c]}}return hipIdx.has(bi)};
+    for(let i=0;i<n;i++){v.fromBufferAttribute(pos,i);m.boneTransform(i,v);v.applyMatrix4(m.matrixWorld);
+      for(const k of KEYS){let w=0;if(atlas[k]){w=atlasWeight(k,v)*muscleJointGate(k,v);if(w>0)ws[k].push(i,w);continue;}for(const R of REG[k]){if(R.front!=null&&v.z<R.front)continue;if(R.back!=null&&v.z>R.back)continue;
+        const dx=(v.x-R.c.x)/R.r.x,dy=(v.y-R.c.y)/R.r.y,dz=(v.z-R.c.z)/R.r.z,e=Math.sqrt(dx*dx+dy*dy+dz*dz);if(e<1)w=Math.max(w,Math.min(1,1.25*(1-Math.pow(e,6))))}
+        w*=muscleJointGate(k,v);if(w>0)ws[k].push(i,w)}
+      col[i*3]=BASE[0];col[i*3+1]=BASE[1];col[i*3+2]=BASE[2];
+      const ax=Math.abs(v.x);
+      if(ax<.12&&v.y>Sy-.16&&v.y<Sy-.02)met.chestZ=Math.max(met.chestZ,v.z);
+      if(ax<.15&&v.y>Hp.y&&v.y<Sy)met.backZ=Math.min(met.backZ,v.z);
+      if(domHips(i))met.seatY=Math.min(met.seatY,v.y);
+      if(v.y>Hp.y&&v.y<Sy-.15&&ax<.3)met.torsoW=Math.max(met.torsoW,ax);
+      if(v.y>Hp.y-.3&&v.y<Hp.y&&ax<.2)met.thighZ=Math.max(met.thighZ,v.z);
+      if(v.y>Hp.y+.08&&v.y<Sy-.3&&ax<.12)met.bellyZ=Math.max(met.bellyZ,v.z);
+      if(ax<.15)met.headTop=Math.max(met.headTop,v.y)}
+    const attr=new THREE.BufferAttribute(col,3);m.geometry.setAttribute('color',attr);colorSets.push({attr,ws,active:[]});
+  });
+  G.remove(root);
+  if(met.seatY>Hp.y)met.seatY=Hp.y-.1;if(met.chestZ<-1)met.chestZ=rest.RightArm.p.z+.12;if(met.backZ>1)met.backZ=Hp.z-.11;if(!met.torsoW)met.torsoW=.16;if(met.thighZ<-1)met.thighZ=Hp.z+.09;if(met.bellyZ<-1)met.bellyZ=Hp.z+.1;
+  return{root,bones,rest,chain,L,colorSets,met,restL,bodyMats,morphMesh};
+}
+const BASE=[.25,.26,.28],RED=[.75,.015,.008];const GREEN=[.03,.62,.2];   // v169: articulación del calentamiento   /* v126: gris anatómico neutro (antes .40-.46 lineal = casi blanco y se quemaba con las luces) */
+
+const groups={pec:['pec','pecSup'],deltoides:['deltAnt','deltLat','deltPost'],triceps:['triceps'],cuadriceps:['cuadriceps'],gluteos:['gluteo','gluteoMed'],aductores:['aductores'],isquios:['isquios'],espalda:['espalda','dorsal','trapSup'],biceps:['biceps','braquial'],antebrazo:['braquiorradial'],abdomen:['abdomen','oblicuos'],pantorrilla:['gemelos','soleo']};
+const names={pec:'Pecho',deltoides:'Deltoides',triceps:'Tríceps',cuadriceps:'Cuádriceps',gluteos:'Glúteos',aductores:'Aductores',isquios:'Isquiotibiales',espalda:'Espalda',biceps:'Bíceps',antebrazo:'Antebrazo',abdomen:'Abdomen',pantorrilla:'Pantorrilla'};
+const parts={pec:[['clavicular','Clavicular'],['esternocostal','Esternocostal'],['abdominal','Abdominal']],deltoides:[['deltAnt','Anterior'],['deltLat','Lateral'],['deltPost','Posterior']],triceps:[['larga','Cabeza larga'],['lateral','Cabeza lateral']],cuadriceps:[['recto','Recto femoral'],['vasto-lateral','Vasto lateral'],['vasto-medial','Vasto medial']],gluteos:[['gluteo','Mayor'],['gluteoMed','Medio']]};
+const modelSelect=document.getElementById('model'),sector=document.getElementById('sector'),portion=document.getElementById('portion');
+modelSelect.value=MOD;sector.replaceChildren(new Option('Ninguno',''),...Object.keys(groups).map(k=>new Option(names[k],k)));sector.value=Q.get('sector')||'';
+function opts(){portion.replaceChildren(new Option('Todo el sector',''),...(parts[sector.value]||[]).map(([id,n])=>new Option(n,id)))}opts();portion.value=Q.get('porcion')||'';
+function reload(){location.search=new URLSearchParams({modelo:modelSelect.value,sector:sector.value,porcion:portion.value})}modelSelect.onchange=reload;sector.onchange=()=>{opts();reload()};portion.onchange=reload;document.getElementById('clear').onclick=()=>{sector.value='';opts();reload()};
+function highlight(){const sel=groups[sector.value]||[],p=portion.value;for(const cs of C.colorSets){const a=cs.attr.array;for(let i=0;i<a.length;i+=3){a[i]=BASE[0];a[i+1]=BASE[1];a[i+2]=BASE[2]}const weights=new Map();for(const k of sel){if(['deltAnt','deltLat','deltPost','gluteo','gluteoMed'].includes(p)&&p!==k)continue;const w=cs.ws[k]||[];for(let j=0;j<w.length;j+=2)weights.set(w[j],Math.max(weights.get(w[j])||0,w[j+1]))}for(const [i,w] of weights)for(let c=0;c<3;c++)a[3*i+c]=BASE[c]+(RED[c]-BASE[c])*w;cs.attr.needsUpdate=true}}
+let prev=null;stage.onpointerdown=e=>{stage.setPointerCapture(e.pointerId);prev=[e.clientX,e.clientY]};stage.onpointermove=e=>{if(prev){yaw-=(e.clientX-prev[0])*.012;pitch=Math.max(-.85,Math.min(.85,pitch+(e.clientY-prev[1])*.008));prev=[e.clientX,e.clientY];dirty=true}};stage.onpointerup=stage.onpointercancel=()=>{prev=null};document.querySelectorAll('[data-yaw]').forEach(b=>b.onclick=()=>{yaw=Number(b.dataset.yaw);pitch=0;dirty=true});const zoom=document.getElementById('zoom');zoom.value=dist;zoom.oninput=()=>{dist=Number(zoom.value);dirty=true};
+function frame(){requestAnimationFrame(frame);if(!dirty)return;dirty=false;cam.position.set(dist*Math.sin(yaw)*Math.cos(pitch),height*.5+dist*Math.sin(pitch),dist*Math.cos(yaw)*Math.cos(pitch));cam.lookAt(0,height*.5,0);renderer.render(scene,cam)}frame();
+Promise.all([fetch('modelos/'+MOD+'.fbx').then(r=>{if(!r.ok)throw Error('FBX no disponible');return r.arrayBuffer()}),window.RepsAvatars.load(MOD,false,false)]).then(([buffer,asset])=>{if(!asset?.decoded?.hyper)throw Error('Hyper V5 no disponible');const root=new THREE.FBXLoader().parse(buffer,'');window.RepsAvatars.apply(root,asset.decoded);C=buildModel(root,height,null);G.add(C.root);highlight();status.hidden=true;dirty=true;document.documentElement.dataset.avatar='hyper'}).catch(e=>{console.error(e);status.textContent='No se pudo cargar el modelo Hyper V5: '+e.message});
+</script></body></html>
