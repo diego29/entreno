@@ -262,16 +262,17 @@ function colHtml(e){return `
 function drawCol(){const e=S.cat.find(x=>x.id===S.cur);if(!e)return;$("#sh-t").textContent=e.nombre;$("#sheet .col").innerHTML=colHtml(e)}
 function drawSheet(remount=true){const e=S.cat.find(x=>x.id===S.cur);if(!e)return;const list=patList(filtered()),i=list.findIndex(p=>p.k===patOf(e));
   const keep=$("#stage")?.querySelector("iframe");
+  if(keep&&!remount){drawCol();const prev=$("#sheet [data-act=prev]"),next=$("#sheet [data-act=next]");if(prev)prev.disabled=i<=0;if(next)next.disabled=i<0||i>=list.length-1;return}
   $("#sheet").innerHTML=`<div class="sh-top"><button class="ib" type="button" data-act="close" aria-label="Cerrar">${X}</button><div class="t" id="sh-t">${esc(e.nombre)}</div>
       <button class="ib" type="button" data-act="prev" aria-label="Anterior" ${i>0?"":"disabled"}>${L_}</button><button class="ib" type="button" data-act="next" aria-label="Siguiente" ${i>=0&&i<list.length-1?"":"disabled"}>${R_}</button></div>
     <div class="sh-body">
       <div class="stagebox"><div class="stage" id="stage"><span class="ld">Cargando 3D…</span></div><div class="trow"><div class="seg" role="group" aria-label="Personaje"><button type="button" data-mod="hombre" aria-pressed="${S.mod==="hombre"}">Hombre</button><button type="button" data-mod="mujer" aria-pressed="${S.mod==="mujer"}">Mujer</button></div><div class="hint" style="flex:1;min-width:0">Arrastra para girar. Pausa arriba a la derecha.</div></div></div>
       <div class="col">${colHtml(e)}</div>
 </div>`;
-  if(remount||!keep)mountViewer();else $("#stage").appendChild(keep)}
+  mountViewer()}
 function openEx(id){S.cur=id;{const e=S.cat.find(x=>x.id===id);if(e)PAT_LAST[patOf(e)]=id}const sc=$("#scrim"),sh=$("#sheet");sc.hidden=false;sh.hidden=false;drawSheet();requestAnimationFrame(()=>{sc.classList.add("open");sh.classList.add("open")});document.body.style.overflow="hidden";
   try{history.replaceState(null,"","#"+id)}catch(e){}}
-function closeSheet(){const sc=$("#scrim"),sh=$("#sheet");sc.classList.remove("open");sh.classList.remove("open");document.body.style.overflow="";S.cur=null;
+function closeSheet(){const sc=$("#scrim"),sh=$("#sheet");sc.classList.remove("open");sh.classList.remove("open");document.body.style.overflow="";S.cur=null;$("#stage")?.querySelector("iframe")?.remove();
   setTimeout(()=>{if(!S.cur){sh.hidden=true;sc.hidden=true;sh.innerHTML=""}},280);try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}}
 
 /* ---------- pedir ejercicio nuevo y copiar ---------- */
@@ -301,15 +302,15 @@ document.addEventListener("click",async ev=>{const t=ev.target.closest("button,[
   if(t.dataset.mod){S.mod=t.dataset.mod;try{localStorage.setItem("bib3d-mod",S.mod)}catch(e){}document.querySelectorAll("[data-mod]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mod===S.mod));if(S.cur)mountViewer();return}
   if(t.dataset.ex){openEx(t.dataset.ex);return}
   if(t.dataset.var){if(t.dataset.var===S.cur)return;S.cur=t.dataset.var;const e=S.cat.find(x=>x.id===S.cur);PAT_LAST[patOf(e)]=S.cur;
-    const f=$("#stage")?.querySelector("iframe");if(f)try{f.contentWindow.postMessage({t:"ej",id:S.cur},"*")}catch(err){}
-    f?drawCol():drawSheet();drawGrid();try{history.replaceState(null,"","#"+S.cur)}catch(err){}return}
+    const f=$("#stage")?.querySelector("iframe");let switched=false;if(f)try{if(ART||f.contentDocument?.documentElement.classList.contains("ready")){f.contentWindow.postMessage({t:"ej",id:S.cur},"*");switched=true}}catch(err){}
+    switched?drawCol():drawSheet();drawGrid();try{history.replaceState(null,"","#"+S.cur)}catch(err){}return}
   if(t.id==="newreq")return reqSheet();
   if(t.id==="copyall")return copyPending();
   if(t.dataset.done){const n=S.notes.find(x=>x.id===t.dataset.done);if(n){n.done=t.checked;await saveNotes();drawGrid();S.cur?drawSheet(false):reqSheet()}return}
   if(t.dataset.del){S.notes=S.notes.filter(x=>x.id!==t.dataset.del);await saveNotes();drawGrid();S.cur?drawSheet(false):reqSheet();return}
   const a=t.dataset.act;if(!a)return;
   if(a==="close"||t===$("#scrim"))return closeSheet();
-  if(a==="prev"||a==="next"){const l=patList(filtered()),c=S.cat.find(x=>x.id===S.cur),i=l.findIndex(p=>p.k===patOf(c)),j=i+(a==="next"?1:-1);if(l[j]){S.cur=leadOf(l[j]).id;drawSheet();$("#sheet").scrollTop=0;try{history.replaceState(null,"","#"+S.cur)}catch(e){}}return}
+  if(a==="prev"||a==="next"){const l=patList(filtered()),c=S.cat.find(x=>x.id===S.cur),i=l.findIndex(p=>p.k===patOf(c)),j=i+(a==="next"?1:-1);if(l[j]){S.cur=leadOf(l[j]).id;const f=$("#stage")?.querySelector("iframe");let switched=false;if(f&&!ART){try{if(f.contentDocument?.documentElement.classList.contains("ready")){f.contentWindow.postMessage({t:"ej",id:S.cur},location.origin);switched=true}}catch(e){}}drawSheet(!switched);$("#sheet").scrollTop=0;try{history.replaceState(null,"","#"+S.cur)}catch(e){}}return}
   if(a==="login"){try{await S.fb.auth.google()}catch(e){toast("No se pudo entrar: "+(e?.code||"intenta de nuevo"))}return}
   if(a==="logout"){await S.fb.auth.out();return}
   if(a==="addnote"){const v=$("#n-text").value.trim();if(!v){$("#n-text").focus();return}
