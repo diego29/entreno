@@ -25,7 +25,7 @@
     const female = model === 'mujer';
     const url = previous
       ? path + '-reps.mesh.gz?v=' + (female ? '3' : '2')
-      : path + '-hyper.mesh.gz?v=1';
+      : path + '-hyper.mesh.gz?v=2';
     const response = await fetch(url);
     if (!response.ok || !response.body) throw new Error('Malla Reps no disponible');
     const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
