@@ -1359,7 +1359,7 @@ function mobTick(){const M=P.mob,now=performance.now();if(!M||!M.run||P.phase!==
   M.el+=Math.min(.5,(now-mobLast)/1000);mobLast=now;if(M.el>=M.tot){M.el=M.tot;M.run=false;M.done=true;clearInterval(mobT);mobT=null;mobOut(()=>{if(P.phase==="mob")draw()});return}mobPaint()}
 function mobRun(on){const M=P.mob;M.run=on;if(on){if(M.el>=M.tot){M.el=0;M.done=false}mobLast=performance.now();clearInterval(mobT);mobT=setInterval(mobTick,250)}else{clearInterval(mobT);mobT=null}draw()}
 function drawMob(el){const M=P.mob||(P.mob=mobPlan()),i=mobIdx(M),m=M.L[i],on=M.run||M.el>0,mo=CLIENT&&CLIENT.anim==="mujer"?"mujer":"hombre";
-  const src="../anim/visor-ejercicios.html?ej="+M.L[0].id+"&modelo="+mo+"&compact=1&vars="+M.L.slice(1).map(x=>x.id).join(",");
+  const src="../anim/visor-ejercicios.html?v=184&ej="+M.L[0].id+"&modelo="+mo+"&compact=1&vars="+M.L.slice(1).map(x=>x.id).join(",");
   const run=M.done?`<button class="btn primary block" id="mob-go">Iniciar rutina</button>`:"";
   paint(el,`<div class="in">${head("Calentamiento")}<div style="margin-top:6px"><div class="p-set">Movilidad · ${MOB_DAY[M.day]} · ${mmssM(M.tot)}</div><div class="p-name">Prepara las articulaciones</div></div>
     <div class="mobv"><iframe class="anim3d" id="mob-f" data-cur="${M.L[0].id}" src="${src}" title="Calentamiento en 3D"></iframe>
@@ -2164,7 +2164,7 @@ let MEDIA={};const ANIMS={"elevacion-frontal-polea": "Elevación frontal en pole
 function resolveImg(src){if(!src)return"";if(String(src).startsWith("media:"))return MEDIA[src.slice(6)]||"";if(String(src).startsWith("anim:"))return ANIMS[src.slice(5)]?"../anim/posters/"+src.slice(5)+".svg":"";return String(src).replace(/(^|\/)gifs\/([a-z0-9-]+)\.gif$/,"$1gifs/$2.webp")}   // GIFs servidos como WebP animado (≈85% menos peso)
 function animOf(src){const m=/anim\/posters\/([a-z0-9-]+)\.svg$/.exec(src||"");return m?m[1]:""}
 /* visor 3D: abre directo la página correcta (sin redirección) y muestra el póster mientras carga */
-const animSrc=id=>(id==="elevacion-frontal-polea"?"../anim/visor.html":"../anim/visor-ejercicios.html")+"?ej="+encodeURIComponent(id);
+const animSrc=id=>(id==="elevacion-frontal-polea"?"../anim/visor.html":"../anim/visor-ejercicios.html")+"?v=184&ej="+encodeURIComponent(id);
 const animBg=id=>/^[a-z0-9-]+$/.test(id)?`background:#15181E url(../anim/posters/${id}.svg) center/cover no-repeat`:"background:#15181E";
 function animFrame(id,name,eager,disc,liga){const mo=CLIENT&&CLIENT.anim==="mujer"?"mujer":"hombre";return `<iframe class="anim3d" style="${animBg(id)}" src="${animSrc(id)}&modelo=${mo}&compact=1${liga?"&liga="+liga:""}"${disc!=null?` data-discos="${esc(disc)}" onload="sendDiscos(this)"`:""} title="Técnica 3D: ${esc(name||"")}"></iframe>`}
 /* v106: el visor carga en la máquina los discos por lado de la serie actual (tamaño y color de la app) */
