@@ -737,7 +737,7 @@ body.dragmode{user-select:none;-webkit-user-select:none}
 <link rel="stylesheet" href="../shared/kinetic-glass.css?v=187">
 </head><body>
 <div class="wrap" id="app"></div>
-<nav class="tabs" aria-label="Secciones"><div>
+<nav hidden class="tabs" aria-label="Secciones"><div>
   <button class="tab on" data-tab="clientes" id="tab-clientes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.5 3.3-5.5 6.5-5.5s5.9 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.5 3.5 5.2"/></svg>Clientes</button>
   <button class="tab" data-tab="vivo" id="tab-vivo"><span class="tbw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg><i class="tbadge" id="vivo-badge" hidden></i></span>En vivo</button>
   <button class="tab" data-tab="plantillas" id="tab-plantillas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Rutinas</button>
@@ -861,22 +861,31 @@ function migrateKg(){if(!S.db)return;Object.values(S.clients).forEach(c=>{let ch
 function dayCount(c){return DAYS.filter(([k])=>(routineOf(c)[k]?.exercises||[]).length).length}
 
 /* ---------- Datos ---------- */
-let FB=null;
+let FB=null,accessReady=false,accessEpoch=0;
 async function boot(){
   $("#app").innerHTML=`<div class="empty" style="margin-top:30vh">Cargando…</div>`;
   FB=window.__fbApi||await (window.FBready||(window.FBready=new Promise(r=>window.__fbResolve=r)));
   if(!FB.configured&&FB.error){gate(`<h1>Sin conexión</h1><p class="muted">No pude cargar Firebase. Revisa tu internet.<br><small>${esc(FB.error)}</small></p><button class="btn primary block" onclick="location.reload()">Reintentar</button>`);return}
   if(!FB.configured){gate(`<h1>Falta configurar</h1><p class="muted">Pega la configuración de tu proyecto de Firebase en <b>shared/firebase-config.js</b> y vuelve a cargar.${FB.error?`<br><small>${esc(FB.error)}</small>`:""}</p>`);return}
   FB.auth.onUser(async u=>{
+    const epoch=++accessEpoch;accessReady=false;
     if(!u||u.isAnonymous){gate(`<div class="eyebrow">Reps Coach · Panel del entrenador</div><h1>Bienvenido</h1><p class="muted">Entra con tu cuenta de Google. La primera cuenta que entre quedará como la del entrenador.</p><button class="btn primary block" id="g-in">Entrar con Google</button>`);return}
     gate(`<div class="eyebrow">Conectando</div><h1>Un momento…</h1><p class="muted">Revisando tu cuenta en la base de datos.</p>`);
     let t=null;
     try{t=await FB.db.doc("meta/trainer").get()}
-    catch(e){return diag("No pude leer la base de datos",e,u)}
+    catch(e){
+      if(epoch!==accessEpoch)return;
+      if(e?.code==="timeout"||e?.code==="unavailable"){
+        gate(`<div class="eyebrow">Reconectando</div><h1>Un momento…</h1><p class="muted">Volviendo a conectar con la base de datos.</p>`);
+        try{t=await FB.db.doc("meta/trainer").get()}catch(retry){if(epoch===accessEpoch)diag("No pude leer la base de datos",retry,u);return}
+      }else return diag("No pude leer la base de datos",e,u)
+    }
+    if(epoch!==accessEpoch||FB.auth.user?.uid!==u.uid)return;
     if(!t){try{await FB.db.doc("meta/trainer").set({uid:u.uid,since:Date.now()},{confirm:true});t={uid:u.uid}}
       catch(e){return diag("No pude registrarte como entrenador",e,u)}}
     if(t.uid!==u.uid){gate(`<h1>Cuenta sin acceso</h1><p class="muted">Esta app ya tiene entrenador registrado con otra cuenta de Google.</p><button class="btn block" id="g-out">Cerrar sesión</button>`);return}
-    startData();
+    if(epoch!==accessEpoch||FB.auth.user?.uid!==u.uid)return;
+    accessReady=true;startData();
   });
 }
 function diag(title,e,u){
@@ -921,6 +930,7 @@ function themeApply(){document.documentElement.dataset.theme="dark";}
 try{themeApply()}catch(e){}
 let ANIMV="";
 function render(){
+  if(!accessReady)return;
   document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("on",t.dataset.tab===S.tab));
   const app=$("#app");const keepScroll=window.scrollY;
   const act=document.activeElement;const focusTitle=act&&act.id==="day-title"?[act.selectionStart,act.selectionEnd,act.value]:null;
