@@ -750,6 +750,49 @@ html.bigtext .line,html.bigtext .card,html.bigtext .ex,html.bigtext .day,html.bi
   background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 94%,#ff7a59),color-mix(in srgb,var(--accent) 78%,#7a160f));
   box-shadow:0 20px 42px -16px color-mix(in srgb,var(--accent) 72%,transparent);
 }
+/* v185: paneles Kinetic Glass legibles; el brillo nace del panel, no del contenido inferior. */
+:root{
+  --kg-panel-base:#f5f6f9;
+  --kg-panel-light:rgba(255,255,255,.72);
+  --kg-panel-coral:rgba(255,77,61,.08);
+  --kg-panel-blue:rgba(59,130,246,.07);
+  --kg-panel-edge:rgba(20,26,38,.10);
+}
+:root[data-theme="dark"]{
+  --kg-panel-base:#121722;
+  --kg-panel-light:rgba(255,255,255,.045);
+  --kg-panel-coral:rgba(255,77,61,.16);
+  --kg-panel-blue:rgba(59,130,246,.12);
+  --kg-panel-edge:rgba(255,255,255,.12);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --kg-panel-base:#121722;
+    --kg-panel-light:rgba(255,255,255,.045);
+    --kg-panel-coral:rgba(255,77,61,.16);
+    --kg-panel-blue:rgba(59,130,246,.12);
+    --kg-panel-edge:rgba(255,255,255,.12);
+  }
+}
+.scrim,.cfm{background:rgba(5,8,14,.62)}
+.sheet,.cfm-box{
+  background:
+    radial-gradient(ellipse at 88% 0%,var(--kg-panel-coral),transparent 44%),
+    radial-gradient(ellipse at 8% 88%,var(--kg-panel-blue),transparent 52%),
+    linear-gradient(180deg,var(--kg-panel-light),transparent 48%),
+    var(--kg-panel-base);
+  border:1px solid var(--kg-panel-edge);
+  box-shadow:0 20px 56px rgba(0,0,0,.44),inset 0 1px 0 rgba(255,255,255,.07);
+}
+.sheet{border-radius:26px 26px 0 0;border-bottom:0}
+.sheet .card,.sheet .mcard,.sheet .tiles{
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+}
+@media (prefers-reduced-motion:no-preference){
+  .sheet{animation:kgPanelUp .22s ease-out}
+  @keyframes kgPanelUp{from{transform:translateY(30px)}to{transform:translateY(0)}}
+}
+
 /* Botones con spring, brillo diagonal (sheen) y ripple */
 .go,.btn,.tile,.list-item,.excard,.pchips button,.feel button,.qo,.qweek button,.qz-back,.stepper .pm button{
   position:relative;overflow:hidden;
