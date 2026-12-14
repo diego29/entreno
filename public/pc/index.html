@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="es"><head>
+<html lang="es" data-theme="dark" style="color-scheme:dark;background:#111318"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Reps Coach · PC</title>
-<meta name="theme-color" content="#15181E">
+<meta name="theme-color" content="#111318">
 <link rel="icon" href="../icons/tempo-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Figtree:wght@400;500;600;700&display=swap">
-<script>try{var v=localStorage.getItem("entreno-theme-pc");if(v==="light"||v==="dark")document.documentElement.dataset.theme=v}catch(e){}</script>
+<script>document.documentElement.dataset.theme="dark";</script>
 <style>
 /* Reps Coach para computadora (v165). Mismos colores que la app del celular, en claro y oscuro. */
 :root{--bg:#EEF0F3;--surface:#FFFFFF;--surface2:#F6F7F9;--ink:#15181E;--muted:#5E6573;--line:#D9DDE3;--accent:#D63A2B;--accent-soft:#FBE4E1;--ok:#23834A;--warn:#B7791F;
@@ -172,7 +172,7 @@ select.inp{padding-right:4px}
   <button class="nav" data-view="clientes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.5 3.3-5.5 6.5-5.5s5.9 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.5 3.5 5.2"/></svg>Clientes</button>
   <button class="nav" data-view="progreso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 20h18M5 16l4-5 4 3 6-8"/></svg>Progreso</button>
   <div class="side-foot">
-    <button id="theme">Tema: automático</button>
+
     <a href="../cliente/">Abrir la app del celular</a>
     <span id="acct"></span>
     <button id="out">Cerrar sesión</button>
@@ -497,8 +497,6 @@ document.addEventListener("click",async e=>{const t=e.target.closest("button,[da
   if(!t)return;
   if(t.id==="g-in"){try{await FB.auth.google()}catch(err){toast("No se pudo entrar: "+(err?.code||"intenta de nuevo"))}return}
   if(t.id==="g-out"||t.id==="out"){await FB.auth.out();location.reload();return}
-  if(t.id==="theme"){const order=["auto","light","dark"],cur=document.documentElement.dataset.theme||"auto",nx=order[(order.indexOf(cur)+1)%3];
-    if(nx==="auto")delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=nx;try{localStorage.setItem("entreno-theme-pc",nx)}catch(e){}themeLabel();return}
   if(t.dataset.view){S.view=t.dataset.view;S.clientId=null;window.scrollTo(0,0);render();return}
   if(t.dataset.client&&!EDIT){S.view="clientes";S.clientId=t.dataset.client;window.scrollTo(0,0);render();return}
   if(t.dataset.goprog){S.view="progreso";S.progClient=t.dataset.goprog;S.progEx=null;window.scrollTo(0,0);render();return}
@@ -555,8 +553,6 @@ document.addEventListener("drop",e=>{if(!DRAG)return;
   else if(DRAG.day){const [fc,fk]=DRAG.day.split("|");if(fc!==cid||fk!==k)copyDay(fc,fk,cid,k)}
   DRAG=null;document.querySelectorAll(".drop").forEach(x=>x.classList.remove("drop"))});
 
-function themeLabel(){const v=document.documentElement.dataset.theme||"auto";$("#theme").textContent="Tema: "+({auto:"automático",light:"claro",dark:"oscuro"})[v]}
-themeLabel();
 boot();
 </script>
 </body></html>

@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="es"><head>
+<html lang="es" data-theme="dark" style="color-scheme:dark;background:#111318"><head>
 <meta charset="utf-8">
-<script>try{var v=localStorage.getItem("entreno-theme-c");if(v==="light"||v==="dark")document.documentElement.dataset.theme=v}catch(e){}</script>
+<script>document.documentElement.dataset.theme="dark";</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}</style>
 <style>/* v93: sin el recuadro de Android al tocar (aquí mismo para que llegue aunque el CSS compartido esté guardado en caché) */*,*::before,*::after{-webkit-tap-highlight-color:rgba(0,0,0,0)!important}button:focus:not(:focus-visible),[role=button]:focus:not(:focus-visible),a:focus:not(:focus-visible){outline:none!important}</style>
 <script>["gesturestart","gesturechange"].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault()},{passive:false})});</script>
-<meta name="theme-color" content="#D63A2B">
+<meta name="theme-color" content="#111318">
 <script type="module" src="../shared/fb.js?v=179" onerror="window.__fbApi={configured:false,error:true};window.__fbResolve?.(window.__fbApi)"></script>
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="modulepreload" href="../shared/firebase-config.js">
@@ -926,13 +926,9 @@ const TILEI={chart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 function mmssDim(s){const x=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");let i=0;while(i<x.length-1&&(x[i]==="0"||x[i]===":"))i++;
   return `<span><span class="tdim">${x.slice(0,i)}</span>${x.slice(i)}</span>`}
 /* v62: apariencia (automático / claro / oscuro), guardada en este teléfono */
-const THEME_KEY="entreno-theme-c";
-function themeGet(){try{const v=localStorage.getItem(THEME_KEY);return v==="light"||v==="dark"?v:"auto"}catch(e){return"auto"}}
-function themeApply(v){const r=document.documentElement;if(v==="light"||v==="dark")r.dataset.theme=v;else delete r.dataset.theme;
-  const dark=v==="dark"||(v!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=dark?"#111318":"#D63A2B";try{window.__coachTheme?.()}catch(e){}}
-function themeCard(){const v=themeGet();return `<div class="card stack" id="theme-card"><div class="eyebrow">Apariencia</div><div class="seg">${[["auto","Automático"],["light","Claro"],["dark","Oscuro"]].map(([k,l])=>`<button class="${k===v?"on":""}" data-themeset="${k}">${l}</button>`).join("")}</div><div class="sub" style="white-space:normal">${v==="auto"?"Sigue el modo claro u oscuro de tu teléfono.":v==="dark"?"Siempre en modo oscuro.":"Siempre en modo claro."}</div></div>`}
-try{themeApply(themeGet())}catch(e){}
-document.addEventListener("click",e=>{const b=e.target.closest("[data-themeset]");if(!b)return;const v=b.dataset.themeset;try{v==="auto"?localStorage.removeItem(THEME_KEY):localStorage.setItem(THEME_KEY,v)}catch(x){}themeApply(v);const c=$("#theme-card");if(c)c.outerHTML=themeCard()});
+function themeGet(){return "dark"}
+function themeApply(){document.documentElement.dataset.theme="dark";try{window.__coachTheme?.()}catch(e){}}
+try{themeApply()}catch(e){}
 /* ===== Pantallas ===== */
 function nextWorkout(){
   for(let i=0;i<7;i++){const d=new Date(TODAY);d.setDate(TODAY.getDate()+i);const dk=dayKeyOf(d),date=iso(d);
@@ -1173,7 +1169,7 @@ function profileSheet(){
     ${CLIENT?.solo?"":`<div class="card stack"><div class="eyebrow">Tu entrenador</div><div class="row"><div class="avatar" style="background:var(--hero);color:var(--hero-ink)">${esc(ME.trainer[0])}</div><div class="grow"><b>${esc(ME.trainer)}</b><div class="sub" style="user-select:all">WhatsApp ${esc(ME.trainerPhone)}</div></div>
     <button class="btn" id="copy-phone">Copiar</button></div></div>`}
     <label class="check bigtoggle" style="margin-top:12px"><input type="checkbox" id="pf-big" ${BIG?"checked":""}> <span><b>Letra grande</b><br><small class="muted">Más grande y con más contraste, ideal si usas lentes</small></span></label>
-    <label class="check bigtoggle" style="margin-top:4px"><input type="checkbox" id="pf-awake" ${WAKE_ON?"checked":""}> <span><b>Pantalla siempre encendida</b><br><small class="muted">No se apaga mientras la app esté abierta, aunque no la toques. Gasta un poco más de batería.</small></span></label>${notifRow()}<div style="margin-top:12px">${themeCard()}</div>
+    <label class="check bigtoggle" style="margin-top:4px"><input type="checkbox" id="pf-awake" ${WAKE_ON?"checked":""}> <span><b>Pantalla siempre encendida</b><br><small class="muted">No se apaga mientras la app esté abierta, aunque no la toques. Gasta un poco más de batería.</small></span></label>${notifRow()}
     <button class="btn block" id="pf-out" style="margin-top:14px;color:var(--accent)">Cerrar sesión</button>
     <div class="muted" style="font-size:12.5px;text-align:center;margin-top:6px">Para entrar con otro link o como entrenador. Tus series ya guardadas no se pierden.</div>`,()=>{
     $("#pf-out").onclick=()=>{const b=$("#pf-out");if(!b.dataset.armed){b.dataset.armed="1";b.textContent="¿Seguro? Toca otra vez";return}signOutReps()};
