@@ -1,6 +1,6 @@
 rules_version = '2';
 // Reglas de seguridad. Cópialas en Firebase → Firestore Database → Reglas → Publicar.
-// - El entrenador es la primera cuenta de Google que entra a la app del entrenador (queda en meta/trainer).
+// - El entrenador existente se conserva en meta/trainer; solo un proceso administrativo confiable puede aprovisionarlo.
 // - Cada cliente entra con su link + código; su teléfono queda vinculado en links/{uid}.
 // - Un cliente solo ve SU rutina, sus registros y la biblioteca. Nunca ve otros clientes ni tus notas privadas.
 service cloud.firestore {
@@ -16,10 +16,8 @@ service cloud.firestore {
 
     match /meta/trainer {
       allow read: if signedIn();
-      allow create: if signedIn()
-        && request.auth.token.firebase.sign_in_provider == 'google.com'
-        && request.resource.data.uid == request.auth.uid;
-      allow update, delete: if false;
+      // El SDK administrativo autorizado puede aprovisionar el documento fuera de estas reglas.
+      allow create, update, delete: if false;
     }
     match /meta/profile {
       allow read: if signedIn();
