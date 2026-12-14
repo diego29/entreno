@@ -41,6 +41,10 @@ public class MainActivity extends Activity {
     /** v1.5: ID de cliente web de Google del proyecto entreno-f0df7 (el token que regresa sirve para entrar a Firebase en la página). */
     static final String WEB_CLIENT_ID = "215023110351-0iib7pf0q7samlfop2v5kjtsmudulgm1.apps.googleusercontent.com";
     private WebView web;
+    private LaunchGlass launchGlass;
+    private final android.os.Handler launchHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private boolean launchCommitted;
+    private final Runnable launchTimeout = () -> finishLaunch();
 
     @Override
     protected void onCreate(Bundle state) {
@@ -48,7 +52,20 @@ public class MainActivity extends Activity {
         RestReceiver.ensureChannel(this);
         takeAuth(getIntent());
         web = new WebView(this);
-        setContentView(web);
+        android.widget.FrameLayout root = new android.widget.FrameLayout(this);
+        root.addView(web, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        if (state == null) {
+            launchGlass = new LaunchGlass(this);
+            root.addView(launchGlass, new android.widget.FrameLayout.LayoutParams(-1, -1));
+            if (Build.VERSION.SDK_INT >= 31) {
+                getSplashScreen().setOnExitAnimationListener(splash -> {
+                    if (launchGlass != null) launchGlass.matchSystemIcon(splash.getIconView());
+                    splash.remove();
+                });
+            }
+            launchHandler.postDelayed(launchTimeout, 18000);
+        }
+        setContentView(root);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -59,6 +76,10 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "RepsNative");
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageCommitVisible(WebView v, String url) {
+                if (launchGlass != null) { launchCommitted = true; checkLaunch(); }
+            }
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
@@ -75,6 +96,30 @@ public class MainActivity extends Activity {
             if (needsNotifPermission()) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
             else askBattery();
         }
+    }
+
+    private void checkLaunch() {
+        if (launchGlass == null || !launchCommitted || isFinishing()) return;
+        web.evaluateJavascript("(function(){var a=document.getElementById('app');if(!a)return document.readyState==='complete';var t=a.innerText||'';return !!a.children.length&&!/Preparando tu entrenamiento|Cargando tu plan|Revisando tu cuenta/.test(t)})()", result -> {
+            if (launchGlass == null) return;
+            if ("true".equals(result)) finishLaunch();
+            else launchHandler.postDelayed(this::checkLaunch, 120);
+        });
+    }
+
+    private void finishLaunch() {
+        if (launchGlass == null) return;
+        LaunchGlass old = launchGlass;
+        launchGlass = null;
+        launchHandler.removeCallbacksAndMessages(null);
+        old.animate().alpha(0f).setDuration(180).withEndAction(() -> {
+            if (old.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) old.getParent()).removeView(old);
+        }).start();
+    }
+
+    @Override protected void onDestroy() {
+        launchHandler.removeCallbacksAndMessages(null);
+        super.onDestroy();
     }
 
     private boolean needsNotifPermission() {
