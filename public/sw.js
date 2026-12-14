@@ -1,6 +1,6 @@
 // Cambiar la URL o la versión del grupo al sustituir un modelo.
-const CACHE='entreno-v182',BODY='reps-body-v1',GEAR='reps-gear-v1',LIB='reps-static-v1';
-const SHELL=['./cliente/','./anim/visor-ejercicios.html','./shared/perfil.js?v=160','./shared/fb.js?v=179',
+const CACHE='entreno-v183',BODY='reps-body-v1',GEAR='reps-gear-v1',LIB='reps-static-v1';
+const SHELL=['./cliente/','./shared/perfil.js?v=160','./shared/fb.js?v=179',
  './shared/firebase-config.js','./shared/liquid.js','./shared/liquid.css?v=93',
  './cliente/manifest.webmanifest','./icons/cliente-192.png'];
 self.addEventListener('install',e=>e.waitUntil((async()=>{
@@ -39,7 +39,11 @@ self.addEventListener('fetch',e=>{
      url.hostname==='cdnjs.cloudflare.com'&&url.pathname.includes('/three.js/')||
      url.hostname==='cdn.jsdelivr.net'&&url.pathname.startsWith('/npm/three@')))return;
   const path=url.pathname,bucket=own?group(path):LIB;
-  const common=own&&['/cliente/','/anim/visor-ejercicios.html','/atlas/index.html'].includes(path);
+  // Let the WebView handle the viewer HTML navigation directly. Do not reuse
+  // a response fetched for another iframe URL or change its navigation mode.
+  // Rig, atlas, scripts and GLB assets still use persistent caches.
+  if(own&&['/anim/visor-ejercicios.html','/anim/visor.html'].includes(path))return;
+  const common=own&&['/cliente/','/atlas/index.html'].includes(path);
   // Los documentos estáticos leen los parámetros desde location.search.
   const key=common?url.origin+path:req;
   const id=bucket+' '+(common?path:req.url)+' '+req.mode;
@@ -52,15 +56,15 @@ self.addEventListener('fetch',e=>{
     if(hit&&!refresh){finish();return hit}
     let work=inflight.get(id);
     if(!work){
-      const response=fetch(req,refresh?{cache:'no-cache'}:undefined);
+      const response=fetch(req);
       const stored=response.then(r=>{
         if(c&&(r.ok||r.type==='opaque')&&!r.redirected)return c.put(key,r.clone())
       }).catch(()=>{}).finally(()=>inflight.delete(id));
       work={response,stored};inflight.set(id,work)
     }
     work.stored.then(finish);
-    if(hit&&!common)return hit;
-    try{const r=await work.response;if(hit&&!r.ok)return hit;return r.clone()}catch(err){if(hit)return hit;throw err}
+    if(hit)return hit;
+    const r=await work.response;return r.clone()
   })().catch(err=>{finish();throw err}))
 });
 
