@@ -177,7 +177,7 @@ function buildModel(obj,height,only){   // only: músculos a pintar en este ejer
    {const Hp=rest.Hips.p,Sy=rest.RightArm.p.y;REG.jColumna.push({c:V(0,(Hp.y+Sy)/2,Hp.z-.05),r:V(.05,(Sy-Hp.y)/2+.04,.16),back:Hp.z-.03})}}
   // Atlas experimental V5: surface coordinates derived from each model's rest skeleton.
   // Each visible compartment has a tapered origin/insertion path; no extra geometry.
-  const atlasKeys=['pec','pecSup','deltAnt','deltLat','deltPost','triceps','cuadriceps','aductores','isquios'];
+  const atlasKeys=['pec','pecSup','deltAnt','deltLat','deltPost','triceps','cuadriceps','aductores','isquios','gluteo','gluteoMed'];
   const atlas={}; atlasKeys.forEach(k=>atlas[k]=[]);
   const add=(k,a,b,w,d,front,part)=>atlas[k].push({a,b,w,d,front,part});
   SIDES.forEach(([s,sd])=>{
@@ -206,7 +206,7 @@ function buildModel(obj,height,only){   // only: músculos a pintar en este ejer
     const axis=knee.clone().sub(h), length=axis.length();axis.normalize();
     const lateral=V(sign,0,0).addScaledVector(axis,-sign*axis.x).normalize();
     const front=V(0,0,1).addScaledVector(axis,-axis.z).addScaledVector(lateral,-lateral.z).normalize();
-    return {side,sign,h,axis,length,lateral,front,bins:Array.from({length:24},()=>[])};
+    return {side,sign,h,axis,length,lateral,front,bins:Array.from({length:24},()=>[]),pelvis:Array.from({length:16},()=>[])};
   });
   function coords(v,S){
     const x=v.x-S.h.x,y=v.y-S.h.y,z=v.z-S.h.z;
@@ -221,6 +221,7 @@ function buildModel(obj,height,only){   // only: músculos a pintar en este ejer
       for(const S of sections){
         if(v.x*S.sign<=0)continue;
         const p=coords(v,S);
+        if(p.t>=-.43&&p.t<.24&&Math.abs(p.u)<.28&&Math.abs(p.f)<.30)S.pelvis[Math.min(15,Math.floor((p.t+.43)/.67*16))].push([p.u,p.f]);
         if(p.t<0||p.t>=1||Math.abs(p.u)>.24||Math.abs(p.f)>.25)continue;
         S.bins[Math.floor(p.t*24)].push([p.u,p.f]);
       }
@@ -240,15 +241,55 @@ function buildModel(obj,height,only){   // only: músculos a pintar en este ejer
       S.profile[i]=valid.length?S.profile[valid[0]]:{u:0,f:0,ru:.07,rf:.07};
     }
   }
+  // Gluteal envelope measured separately from the vertices of each hip, not a shared ellipsoid.
+  for(const S of sections){
+    S.hipProfile=S.pelvis.map((bin,i)=>{
+      const points=bin.length>=8?bin:S.pelvis.slice(Math.max(0,i-2),Math.min(16,i+3)).flat();
+      if(points.length<4)return null;
+      const u=points.map(p=>p[0]),f=points.map(p=>p[1]);
+      const lo=quant(u,.015),hi=quant(u,.985),back=quant(f,.015),fore=quant(f,.985);
+      return {u:(lo+hi)/2,f:(back+fore)/2,ru:Math.max(.02,(hi-lo)/2),rf:Math.max(.025,(fore-back)/2)};
+    });
+    for(let i=0;i<16;i++)if(!S.hipProfile[i]){
+      const j=S.hipProfile.map((p,j)=>p?j:-1).filter(j=>j>=0).sort((a,b)=>Math.abs(a-i)-Math.abs(b-i))[0];
+      S.hipProfile[i]=j===undefined?null:S.hipProfile[j];
+    }
+  }
+  function sampleProfile(profile,x){
+    const i=Math.floor(x),j=Math.min(profile.length-1,i+1),a=x-i;
+    if(!profile[i]||!profile[j])return null;
+    const P={};for(const key of ['u','f','ru','rf'])P[key]=profile[i][key]*(1-a)+profile[j][key]*a;return P;
+  }
+  function hipWeight(k,v){
+    if(atlasPart&&atlasPart!==k)return 0;
+    let best=0;
+    for(const S of sections){
+      if(v.x*S.sign<=0)continue;
+      const p=coords(v,S),t=p.t;
+      const female=MOD==='mujer';
+      const top=k==='gluteo'?(female?-.36:-.32):(female?-.43:-.38);
+      const bottom=k==='gluteo'?(female?.20:.16):.035;
+      if(t<=top||t>=bottom)continue;
+      const P=sampleProfile(S.hipProfile,Math.max(0,Math.min(15,(t+.43)/.67*16-.5)));if(!P)continue;
+      const u=(p.u-P.u)/P.ru,f=(p.f-P.f)/P.rf;
+      const angle=Math.atan2(u,f);
+      const back=k==='gluteo'?smooth(1.30,1.65,Math.abs(angle)):smooth(.55,.85,angle)*(1-smooth(2.30,2.75,angle));
+      const ends=smooth(top,top+.055,t)*(1-smooth(bottom-.055,bottom,t));
+      const crease=smooth(.006,.022,Math.abs(v.x));
+      const fibers=.90+.10*Math.pow(Math.abs(Math.sin((angle-.36*t)*15)),2);
+      best=Math.max(best,back*ends*crease*fibers);
+    }
+    return best;
+  }
   const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
   // Independent normalized boundary profiles, in addition to measured section dimensions.
-  const legProfile=MOD==='mujer'?{outer:1.43,inner:-1.28,split:.46,prox:.035}:{outer:1.50,inner:-1.35,split:.43,prox:.025};
+  const legProfile=MOD==='mujer'?{outer:1.85,inner:-1.65,split:.46,prox:.005}:{outer:1.90,inner:-1.70,split:.43,prox:.005};
   function legWeight(k,v){
     let best=0;
     for(const S of sections){
       if(v.x*S.sign<=0)continue;
       const p=coords(v,S),t=p.t;
-      if(t<.015||t>.97)continue;
+      if(t<0||t>.985)continue;
       const idx=Math.max(0,Math.min(23,t*24-.5)),i=Math.floor(idx),j=Math.min(23,i+1),a=idx-i;
       const P={};for(const key of ['u','f','ru','rf'])P[key]=S.profile[i][key]*(1-a)+S.profile[j][key]*a;
       const u=(p.u-P.u)/P.ru,f=(p.f-P.f)/P.rf,angle=Math.atan2(u,f);
@@ -258,9 +299,9 @@ function buildModel(obj,height,only){   // only: músculos a pintar en este ejer
         const split=legProfile.split+.15*t;
         if(angle>legProfile.outer||angle<legProfile.inner)continue;
         part=angle>split?'vasto-lateral':angle< -split?'vasto-medial':'recto';
-        const proximal=part==='vasto-medial'?.15:legProfile.prox;
-        const distal=part==='recto'?.91:.95;
-        const ends=smooth(proximal,proximal+.065,t)*(1-smooth(distal,.97,t));
+        const proximal=part==='vasto-medial'?.06:legProfile.prox;
+        const distal=part==='recto'?.93:.96;
+        const ends=smooth(proximal,proximal+.025,t)*(1-smooth(distal,.985,t));
         const edge=smooth(0,.12,Math.min(legProfile.outer-angle,angle-legProfile.inner));
         const seam=part==='recto'?split-Math.abs(angle):Math.abs(angle)-split;
         const separation=.78+.22*smooth(0,.12,seam);
@@ -277,6 +318,7 @@ function buildModel(obj,height,only){   // only: músculos a pintar en este ejer
     return best;
   }
   function atlasWeight(k,v){
+    if(k==='gluteo'||k==='gluteoMed')return hipWeight(k,v);
     if(k==='cuadriceps'||k==='aductores'||k==='isquios')return legWeight(k,v);
     let best=0;
     for(const R of atlas[k]){
