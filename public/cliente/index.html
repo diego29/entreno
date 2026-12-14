@@ -739,10 +739,14 @@ html.bigtext .line,html.bigtext .card,html.bigtext .ex,html.bigtext .day,html.bi
   --accent:#FF4D3D; --accent-soft:rgba(255,77,61,.18); --ok:#34D399; --warn:#FBBF24;
   --hero:#121722;
 }
-:root[data-theme="dark"] body,
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body{
-  background:radial-gradient(circle at 88% 4%,rgba(255,77,61,.18),transparent 42%),radial-gradient(circle at 10% 48%,rgba(59,130,246,.12),transparent 44%),#0B0E14;
-}}
+/* Fixed background lighting: no expensive per-card blur or fixed background attachment. */
+:root{--kg-app-bg:var(--bg)}
+:root[data-theme="dark"]{--kg-app-bg:radial-gradient(ellipse at 93% 0%,#50241f 0%,transparent 54%),radial-gradient(ellipse at 7% 90%,#142d4b 0%,transparent 55%),#0b0e14}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--kg-app-bg:radial-gradient(ellipse at 93% 0%,#50241f 0%,transparent 54%),radial-gradient(ellipse at 7% 90%,#142d4b 0%,transparent 55%),#0b0e14}}
+body{background:var(--kg-app-bg);background-repeat:no-repeat;min-height:100dvh}
+:root[data-theme="dark"] .hero.red{background:linear-gradient(145deg,#382127,#202332 58%,#162234);border:1px solid rgba(255,100,80,.32);box-shadow:0 12px 32px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.10)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .hero.red{background:linear-gradient(145deg,#382127,#202332 58%,#162234);border:1px solid rgba(255,100,80,.32);box-shadow:0 12px 32px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.10)}}
+
 .card,.mcard,.tiles,.excard,.stepper,.drow,.ctile,.qweek,.qbody,.qz-card,.qz-tip,.qz-med,.wheel{
   -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
 }
@@ -785,6 +789,10 @@ html.bigtext .line,html.bigtext .card,html.bigtext .ex,html.bigtext .day,html.bi
   box-shadow:0 20px 56px rgba(0,0,0,.44),inset 0 1px 0 rgba(255,255,255,.07);
 }
 .sheet{border-radius:26px 26px 0 0;border-bottom:0}
+.sheet .grabzone{background:var(--kg-panel-base)}
+:root[data-theme="dark"]{--kg-panel-coral:rgba(255,77,61,.25);--kg-panel-blue:rgba(59,130,246,.22)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--kg-panel-coral:rgba(255,77,61,.25);--kg-panel-blue:rgba(59,130,246,.22)}}
+
 .sheet .card,.sheet .mcard,.sheet .tiles{
   -webkit-backdrop-filter:none;backdrop-filter:none;
 }
@@ -937,7 +945,7 @@ function swapFor(dk,date){const m=iso(monday);if(date<m||date>addISO(m,6))return
   return DAYS.map(x=>x[0]).find(k=>WEEK[k]&&!done.has(k))||dk}
 function doneWhen(k){const m=iso(monday);return SESSIONS.find(s=>s.day===k&&s.date>=m)||null}
 function render(){
-  if(QF.open)return;   // v156: el cuestionario ocupa la pantalla
+  if(QF.open||(started&&(!roleReady||!CLIENT||!sessSeen)))return;   // no pintar el rol o historial provisional
   if(window.__waitClient&&!CLIENT)return;   // v101: nunca pintar una sesión vacía mientras llegan tus datos
   const navTab=COACH&&(S.tab==="semana"||S.tab==="progreso")?"mas":S.tab;
   document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("on",t.dataset.tab===navTab));
@@ -2007,7 +2015,7 @@ function onLive(d){
     if(d.updatedBy!==DEV&&(d.rev||0)>=(P.rev||0)&&liveSig(d)!==lastSig)adopt(d);
     else if(!pOpen())render();
     return}
-  if(selfMode()){render();return}   // v148: tu entreno de coach vive en el panel; aquí solo se muestra "Continuar"
+  if(!roleReady||selfMode()){render();return}   // v148: tu entreno de coach vive en el panel; aquí solo se muestra "Continuar"
   if(AUTOJOIN&&liveFresh(d)){AUTOJOIN=false;return joinLive()}
   if(liveFresh(d)&&!first&&d.updatedBy!==DEV&&(!had||had.startedAt!==d.startedAt)){
     try{navigator.vibrate?.([300,120,300])}catch(e){}toast(`${ME.trainer} inició tu entreno. Toca Sincronizar.`)}
@@ -2362,9 +2370,10 @@ function checkPing(){const pg=CLIENT?.ping;if(!pg?.id||pg.id===pingSeen()||$("#p
     <div class="msg">${esc(pg.text)}</div><button class="go" id="ping-ok">Entendido</button></div>`;
   document.body.appendChild(el);try{navigator.vibrate?.([250,100,250,100,250])}catch(e){}try{beep(880,.12,.25);beep(1175,.16,.25,.16)}catch(e){}
   $("#ping-ok").onclick=()=>{try{localStorage.setItem("reps-ping-seen",pg.id)}catch(e){}el.remove();if(P){P.ack=pg.id;pushLive();saveP()}}}
-function apply(){if(!CLIENT)return;if(window.__waitClient){window.__waitClient=false;clearTimeout(window.__waitT);document.querySelector(".tabs").hidden=false;requestAnimationFrame(()=>performance.mark('reps:plan'))}setTimeout(checkPing,300);
+function revealPlan(){if(!roleReady||!CLIENT||!sessSeen||!window.__waitClient)return;window.__waitClient=false;clearTimeout(window.__waitT);document.querySelector(".tabs").hidden=false;requestAnimationFrame(()=>performance.mark("reps:plan"));render()}
+function apply(){if(!CLIENT)return;setTimeout(checkPing,300);
   ME.full=CLIENT.name||"";ME.name=(CLIENT.name||"").split(" ")[0];ME.goal=CLIENT.goal||"";ME.note=CLIENT.note||"";
-  WEEK=mapRoutine(effRoutineC(CLIENT));rebuildUnits();syncP();if(!pOpen())render();warm3D();
+  WEEK=mapRoutine(effRoutineC(CLIENT));rebuildUnits();if(!roleReady||!sessSeen)return;revealPlan();syncP();if(!pOpen())render();warm3D();
   if(REOPEN){REOPEN=false;setTimeout(()=>{if(P&&!P.paused&&!pOpen()){unlockAudio();reopen()}},60)}
   setTimeout(maybeQuiz,400)}   // v156: cuestionario inicial la primera vez
 /* ===== v94: el entrenador también entra a Reps (Mi entreno) y desde aquí abre su panel (pestaña Coach).
@@ -2414,12 +2423,26 @@ async function coachEnter(){const u=FB.auth.user;
    Barra: Hoy · Clientes · En vivo · Más. "Hoy" es tu entreno (Reps tal cual); "Clientes" es la cuadrícula de tus clientes;
    las pantallas de detalle (rutina de un cliente, en vivo, rutinas, biblioteca, progreso) son el panel de siempre, cargado
    una sola vez dentro de la app y escondido/mostrado al instante (sin recargar ni cambiar de página). */
-let COACH=false,CF=null,CL={},LV={},SW={},WAIT=[],coachSubs=false;
+let COACH=false,CF=null,CL={},LV={},SW={},WAIT=[],coachSubs=false,roleReady=false,coachCheck=null;
 const CTABS=[["hoy","Hoy",'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>'],["clientes","Clientes",'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.5 3.3-5.5 6.5-5.5s5.9 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c2 .6 3.3 2.6 3.5 5.5"/>'],
   ["vivo","En vivo",'<circle cx="12" cy="12" r="3"/><path d="M6.3 6.3a8 8 0 0 0 0 11.4M17.7 6.3a8 8 0 0 1 0 11.4"/>'],["mas","Más",'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>']];
-async function setupCoach(){const u=FB?.auth?.user;if(!u||u.isAnonymous||COACH)return;
-  try{const t=await FB.db.doc("meta/trainer").get();if(!t||t.uid!==u.uid)return}catch(e){return}if(COACH)return;
-  try{await feature('coach-v179.js')}catch(e){toast("No se pudo cargar el panel del entrenador.");return}
+function setupCoach(){
+  if(!coachCheck)coachCheck=resolveCoach();
+  return coachCheck;
+}
+async function resolveCoach(){const u=FB?.auth?.user;if(!u||u.isAnonymous||COACH)return;
+  const ref=FB.db.doc("meta/trainer");
+  const cached=await ref.cached?.();
+  if(cached?.uid===u.uid){
+    await feature('coach-v179.js');
+    const revoke=()=>{if(FB.auth.user?.uid===u.uid)location.reload()};
+    ref.watchServer(t=>{if(t?.uid!==u.uid)revoke()},e=>{if(e.code==="permission_denied")revoke()});
+  }else{
+    let t;try{t=await ref.get()}catch(e){if(e?.code==="permission_denied")return;throw e}
+    if(!t||t.uid!==u.uid)return;
+    await feature('coach-v179.js');
+  }
+  if(FB.auth.user?.uid!==u.uid)throw Error("session changed");
   COACH=true;document.documentElement.classList.add("coach");
   const nav=document.querySelector(".tabs > div");if(nav){nav.querySelectorAll(".tab").forEach(t=>t.remove());
     CTABS.forEach(([k,l,ic])=>{const b=document.createElement("button");b.className="tab"+(k===S.tab?" on":"");b.dataset.tab=k;
@@ -2523,7 +2546,7 @@ async function savePerfil(id,data){
   try{await Promise.race([FB.db.doc("perfiles/"+id).set(data,{confirm:true}),new Promise((_,r)=>setTimeout(()=>r({code:"timeout"}),6000))]);try{localStorage.removeItem("reps-perfil-"+id)}catch(e){}return true}
   catch(e){try{localStorage.setItem("reps-perfil-"+id,JSON.stringify(data))}catch(x){}console.warn("perfil pendiente:",e?.code||e);return false}}
 function maybeQuiz(){
-  if(QF.open||!CLIENT||!PERF.loaded||selfMode()||COACH)return;
+  if(QF.open||!roleReady||!sessSeen||!CLIENT||!PERF.loaded||selfMode()||COACH)return;
   if((PERF.doc?.v||0)>=PERFIL.V||(CLIENT.perfil?.v||0)>=PERFIL.V)return;
   try{if(localStorage.getItem("reps-perfil-"+CID)||sessionStorage.getItem("reps-perfil-later"))return}catch(e){}
   if(P||pOpen()||REOPEN)return;
@@ -2606,7 +2629,8 @@ function noClient(){if(CLIENT)return;gate(`<div class="eyebrow">Reps</div><h1>No
     <button class="go" onclick="location.reload()">Reintentar</button><button class="btn ghost" id="nc-out" style="align-self:center">Cerrar sesión</button>`)}
 document.addEventListener("click",e=>{if(e.target.closest("#nc-out"))signOutReps()});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-whyx]");if(!b)return;const o=b.classList.toggle("open");b.setAttribute("aria-expanded",o?"true":"false")});
-function startData(){if(started)return;started=true;try{setupCoach()}catch(e){}
+function startData(){if(started)return;started=true;roleReady=false;
+  setupCoach().then(()=>{roleReady=true;apply()}).catch(e=>{console.warn("coach role:",e);coachCheck=null;gate(`<h1>No cargó tu acceso</h1><p class="muted">Revisa tu conexión y vuelve a intentar.</p><button class="go" onclick="location.reload()">Reintentar</button>`) });
   try{localStorage.setItem("mi-entreno",JSON.stringify({clientId:CID}))}catch(e){}
   try{const want=location.pathname+"?id="+encodeURIComponent(CID);if(location.pathname+location.search!==want)history.replaceState(history.state,"",want)}catch(e){}
   restoreP();
@@ -2619,7 +2643,7 @@ function startData(){if(started)return;started=true;try{setupCoach()}catch(e){}
   FB.db.collection("media").onSnapshot(snap=>{MEDIA={};snap.docs.forEach(d=>MEDIA[d.id]=d.data().data);apply();if(P&&!P.paused&&pOpen())drawUI()},()=>{});
   FB.db.collection("library").onSnapshot(snap=>{LIB={};snap.docs.forEach(d=>LIB[d.id]=d.data());apply()},()=>{});
   FB.db.query("logs","clientId",CID).onSnapshot(snap=>{LOGS=snap.docs.map(d=>{const x=d.data();return{date:x.date,day:x.day,exName:x.exName,createdAt:x.createdAt||0,base:x.base||null,dl:!!x.dl,en:x.en||"",sets:(x.sets||[]).map(z=>{const w0=z.w??num(String(z.weight||"").match(/\d+(?:[.,]\d+)?/)?.[0]||0);const kg=z.unit==="kg"||(!z.unit&&!/lb/i.test(z.weight||""));return{reps:z.reps,w:kg?Math.round(w0/LB*10)/10:w0,unit:"lb",feel:z.feel,plates:z.plates,tgt:z.tgt||""}})}});rebuildUnits();if(!pOpen())render()},lost);
-  FB.db.query("sessions","clientId",CID).onSnapshot(snap=>{SESSIONS=snap.docs.map(d=>{const x=d.data();return{...x,volume:x.volume??x.volumeKg??0,minutes:x.minutes||0,sets:x.sets||0}});sessSeen=true;setTimeout(autoCloseC,1500);if(!pOpen())render()},lost);
+  FB.db.query("sessions","clientId",CID).onSnapshot(snap=>{SESSIONS=snap.docs.map(d=>{const x=d.data();return{...x,volume:x.volume??x.volumeKg??0,minutes:x.minutes||0,sets:x.sets||0}});sessSeen=true;setTimeout(autoCloseC,1500);apply()},e=>{lost(e);if(!sessSeen&&e?.code!=="permission_denied"){gate(`<h1>No cargó tu historial</h1><button class="go" onclick="location.reload()">Reintentar</button>`)}});
   FB.db.doc("live/"+CID).onSnapshot(onLive,e=>{if(e?.code==="permission_denied")console.warn("live: faltan reglas")});
   FB.db.doc("meta/profile").onSnapshot(p=>{ME.trainer=p?.name||"Tu entrenador";ME.trainerPhone=p?.phone||"";if(!pOpen())render()},()=>{});
   /* v156: perfil del cuestionario inicial; si quedó guardado en el cel sin subir, se vuelve a intentar */
