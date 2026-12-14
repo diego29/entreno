@@ -61,7 +61,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/curves/NURBSCurve.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js"></script>
 <script src="avatares-reps.js?v=13"></script>
-<script src="atlas-activacion.js?v=314"></script>
+<script src="atlas-activacion.js?v=314b"></script>
 <script>
 (function(){
 /* Catálogo de animaciones. Para agregar más ejercicios se suma una entrada aquí y en ANIMS de Tempo y Reps. */
@@ -251,7 +251,7 @@ function pose(a){
   ringM.position.copy(rp);ringM.quaternion.setFromUnitVectors(Z,dir);
   cd.subVectors(rp,PUL);const L=cd.length();
   cable.position.copy(PUL).addScaledVector(cd,.5);cable.scale.set(1,L,1);cable.quaternion.setFromUnitVectors(UP,cd.normalize());
-  if(colorAttr?.atlas)colorAttr.atlas.pulse(.7+.3*a/MAX);else if(colorAttr){
+  if(colorAttr?.atlas)colorAttr.atlas.pulse(.7+.3*a/MAX,-1);else if(colorAttr){
     const k=0.7+0.3*(a/MAX),ks=SEC_K*(.85+.15*k),arr=colorAttr.array;   /* v152: mismo esquema que visor-ejercicios: principal rojo intenso, secundario rojo tenue */
     for(let j=0;j<weights.length;j+=3){const i=weights[j],w=Math.min(1,weights[j+1]*k),w2=weights[j+2]*ks;
       for(let c=0;c<3;c++){const b=baseCol[c]+(SEC[c]-baseCol[c])*w2;arr[i*3+c]=b+(red[c]-b)*w}}

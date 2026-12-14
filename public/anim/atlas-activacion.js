@@ -56,7 +56,7 @@ function register(out,i,v,height,f){
 const fragment=`
 varying vec4 vReps;
 uniform sampler2D fieldTex,selectionTex;
-uniform float female,repsEffort,repsOn;
+uniform float female,repsEffort,repsOn,repsSide;
 const vec2 atlasSize=vec2(2048.,1876.);
 const vec3 gridSize=vec3(101.,409.,93.),gridOrigin=vec3(0.,-.51,-.115);
 const float gridStep=.0025,distMax=.015,fasciaWidth=.046,spineWidth=.0022,albaWidth=.0018,tendonWidth=.0014;
@@ -114,6 +114,7 @@ vec3 repsActivation(){
  d=anatomy(p,d);
  float edge=clamp(.7*fwidth(d),.00025,.002);
  float fill=smoothstep(.00062-edge,.00062+edge,d);
+ if(repsSide*p.x<0. && atlasPower>.25)atlasPower=0.;
  float strength=atlasPower*mix(.8,1.,repsEffort)*fill;
  float core=smoothstep(.001,.014,d);
  return mix(vec3(.155,.165,.185),vec3(.72+.2*core,.014,.009),strength);
@@ -122,7 +123,7 @@ vec3 repsActivation(){
 function bind(mesh,positions,field,model){
  if(!field)return null;
  const table=new Uint8Array(64*4),selection=texture(table,64,1);
- const uniforms={fieldTex:{value:field},selectionTex:{value:selection},female:{value:+(model==='mujer')},repsEffort:{value:1},repsOn:{value:1}};
+ const uniforms={fieldTex:{value:field},selectionTex:{value:selection},female:{value:+(model==='mujer')},repsEffort:{value:1},repsOn:{value:1},repsSide:{value:0}};
  mesh.geometry.setAttribute('repsRest',new THREE.BufferAttribute(positions,4));
  const mt=mesh.material,previous=mt.onBeforeCompile;
  mt.onBeforeCompile=function(shader,renderer){
@@ -143,7 +144,7 @@ function bind(mesh,positions,field,model){
    }
    selection.needsUpdate=true;
   },
-  pulse(k){uniforms.repsEffort.value=k}
+  pulse(k,side=0){uniforms.repsEffort.value=k;uniforms.repsSide.value=side}
  };
 }
 window.RepsAtlas={load,register,bind};

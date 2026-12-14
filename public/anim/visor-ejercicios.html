@@ -58,7 +58,7 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outlin
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/curves/NURBSCurve.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js"></script>
 <script src="avatares-reps.js?v=13"></script>
-<script src="atlas-activacion.js?v=314"></script>
+<script src="atlas-activacion.js?v=314b"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/environments/RoomEnvironment.js"></script>
 <script>
@@ -285,7 +285,20 @@ function setMuscles(mu){C.colorSets.forEach(cs=>{cs.atlas?.set(mu);const a=cs.at
   for(let i=0;i<a.length;i+=3){a[i]=BASE[0];a[i+1]=BASE[1];a[i+2]=BASE[2]}
   Object.entries(mu).forEach(([k,f])=>{const w=cs.ws[k]||[],M=f>=1?mp:ms;for(let j=0;j<w.length;j+=2){const v=w[j+1]*(f>=1?1:Math.min(1,Math.max(0,f/.5)));if(v>(M.get(w[j])||0))M.set(w[j],v)}});
   cs.active=[];const idx=new Set([...mp.keys(),...ms.keys()]);idx.forEach(i=>cs.active.push(i,mp.get(i)||0,ms.get(i)||0));cs.attr.needsUpdate=true})}
-function paint(k){const ks=SEC_K*(.85+.15*k),HI=ex&&ex.verde?GREEN:RED;C.colorSets.forEach(({attr,active:ws,atlas})=>{if(atlas&&!atlas.joint){atlas.pulse(k);return}const a=attr.array;for(let j=0;j<ws.length;j+=3){const i=ws[j],wp=Math.min(1,ws[j+1]*k),wsec=Math.min(1,ws[j+2])*ks;
+// Anatomical right is negative X in the neutral pose. Stabilizers remain bilateral.
+const atlasSides={
+ 'elevacion-lateral-polea-grillete':-1,'jalon-nautilus':-1,'prensa-una-pierna':-1,
+ 'deltoides-posterior-polea':-1,'apertura-unilateral-pec-fly':-1,'remo-mancuerna-cama':-1,
+ 'peso-muerto-una-pierna-mochila':-1,'pantorrilla-escalon-mochila':-1,
+ 'elevacion-lateral-liga':-1,'press-hombro-liga':-1,'patada-gluteo-liga':1,
+ 'almeja-liga':1,'patada-polea-grillete':1,'patada-maquina':1,
+ 'plancha-lateral-derecha':-1,'plancha-lateral-izquierda':1
+};
+function atlasSide(id){
+ if(id==='curl-martillo-alterno'||id==='curl-biceps-mancuernas')return CURL.alt.side==='Right'?-1:1;
+ return atlasSides[id]||0
+}
+function paint(k){const ks=SEC_K*(.85+.15*k),HI=ex&&ex.verde?GREEN:RED;C.colorSets.forEach(({attr,active:ws,atlas})=>{if(atlas&&!atlas.joint){atlas.pulse(k,atlasSide(exId));return}const a=attr.array;for(let j=0;j<ws.length;j+=3){const i=ws[j],wp=Math.min(1,ws[j+1]*k),wsec=Math.min(1,ws[j+2])*ks;
   for(let c=0;c<3;c++){const b=BASE[c]+(SEC[c]-BASE[c])*wsec;a[i*3+c]=b+(HI[c]-b)*wp}}attr.needsUpdate=true})}
 
 
