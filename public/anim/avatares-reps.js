@@ -256,6 +256,76 @@
 
     }
 
+    // Experimental: smooth only shoulder-chain weights along the actual mesh
+    // topology. Preserve the original neutral surface via inverse skinning below.
+    // Weld duplicate vertices for weight sampling so UV seams do not split.
+    function smoothHyperShoulderWeights() {
+      if (!decoded.hyper || before || !left || !right || !up || !lateral || halfWidth < 1) return null;
+      const chain = new Set();
+      for (const side of ['Left', 'Right']) {
+        for (const suffix of ['Shoulder','Arm','ShoulderHelper','ArmTwist']) {
+          const id = byName.get(side + suffix);
+          if (id !== undefined) chain.add(id);
+        }
+      }
+      const groups = [], keys = new Map(), groupOf = new Uint32Array(vertexCount);
+      for (let i=0; i<vertexCount; i++) {
+        const o=start+i*recordSize;
+        const xyz=[data.getInt16(o,true),data.getInt16(o+2,true),data.getInt16(o+4,true)];
+        const key=xyz.join(',');
+        let g=keys.get(key);
+        if (g===undefined) {
+          g=groups.length; keys.set(key,g);
+          const p=new THREE.Vector3(...xyz).multiplyScalar(.01).sub(shoulderCenter);
+          const x=Math.abs(p.dot(lateral))/halfWidth, y=p.dot(up)/halfWidth;
+          // Fade outside the deltoid/axilla region, away from neck and elbow.
+          const mask=smooth(.65,.92,x)*(1-smooth(1.25,1.60,x))*smooth(-.62,-.25,y)*(1-smooth(.43,.80,y));
+          groups.push({mask, weights:new Map(), count:0, neighbors:new Set()});
+        }
+        groupOf[i]=g;
+        const row=groups[g]; row.count++;
+        for(let j=0;j<4;j++){
+          const bone=remap[data.getUint8(o+13+j)], w=data.getUint8(o+17+j)/255;
+          if(w && chain.has(bone)) row.weights.set(bone,(row.weights.get(bone)||0)+w);
+        }
+      }
+      for(let k=0;k<indexCount;k+=3){
+        const ids=[0,1,2].map(j=>groupOf[data.getUint16(end+2*(k+j),true)]);
+        if(ids.some(id=>id===undefined)) throw new Error('Índice de malla inválido');
+        for(let j=0;j<3;j++){
+          const a=ids[j],b=ids[(j+1)%3];
+          if(a!==b && (groups[a].mask || groups[b].mask)){
+            groups[a].neighbors.add(b); groups[b].neighbors.add(a);
+          }
+        }
+      }
+      let field=groups.map(g=>new Map(Array.from(g.weights,([b,w])=>[b,w/g.count])));
+      for(let pass=0;pass<3;pass++){
+        field=groups.map((g,i)=>{
+          if(!g.mask || !g.neighbors.size) return field[i];
+          const own=field[i], next=new Map(), alpha=.38*g.mask;
+          for(const [b,w] of own) next.set(b,w*(1-alpha));
+          for(const n of g.neighbors) for(const [b,w] of field[n]){
+            next.set(b,(next.get(b)||0)+alpha*w/g.neighbors.size);
+          }
+          return next;
+        });
+      }
+      return (i, original)=>{
+        const g=groups[groupOf[i]];
+        if(!g.mask) return original;
+        const fixed=original.filter(([b])=>!chain.has(b));
+        const total=original.reduce((sum,[b,w])=>sum+(chain.has(b)?w:0),0);
+        if(total<.001 || fixed.length>=4) return original;
+        const available=4-fixed.length;
+        const chosen=Array.from(field[groupOf[i]]).filter(([,w])=>w>1e-6).sort((a,b)=>b[1]-a[1]).slice(0,available);
+        const sum=chosen.reduce((a,[,w])=>a+w,0);
+        if(sum<1e-6) return original;
+        return fixed.concat(chosen.map(([b,w])=>[b,w*total/sum]));
+      };
+    }
+    const shoulderWeights = smoothHyperShoulderWeights();
+
     function blendFor(influences) {
       blend.elements.fill(0);
       for (const [bone, weight] of influences) {
@@ -280,6 +350,7 @@
         .multiplyScalar(.01);
       const neighbors = sampleReference(reference, point);
       let influences = hasAuthoredHelpers ? original : reweight(original, neighbors);
+      if (shoulderWeights) influences = shoulderWeights(i, influences);
       blendFor(influences);
       if (Math.abs(blend.determinant()) < 1e-6) {
         influences = original;
