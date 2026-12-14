@@ -61,6 +61,7 @@ async function start() {
     get: async () => { try { const s = await timeout(F.getDoc(r), 12000); return s.exists() ? { id: s.id, ...s.data() } : null; } catch (e) { throw e?.code === "timeout" ? e : errCode(e); } },
     // v58: limpia valores "undefined" (Firestore rechaza todo el guardado si hay uno, p. ej. al asignar una rutina base)
     set: (d, opt) => { try { return write(F.setDoc(r, clean(d)), opt?.confirm); } catch (e) { return Promise.reject(errCode(e)); } },
+    merge: (d, opt) => { try { return write(F.setDoc(r, clean(d), { merge: true }), opt?.confirm); } catch (e) { return Promise.reject(errCode(e)); } },
     update: (d, opt) => { try { return write(F.setDoc(r, clean(d), { mergeFields: Object.keys(d) }), opt?.confirm); } catch (e) { return Promise.reject(errCode(e)); } }, // reemplaza solo esos campos
     delete: () => write(F.deleteDoc(r)),
     onSnapshot: (cb, err) => F.onSnapshot(r, s => cb(s.exists() ? { id: s.id, ...s.data() } : null), e => err && err(errCode(e)))
