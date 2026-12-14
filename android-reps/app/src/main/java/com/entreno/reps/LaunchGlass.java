@@ -16,6 +16,9 @@ final class LaunchGlass extends View {
     private final int background;
     private final boolean motion;
     private long start = SystemClock.uptimeMillis();
+    private long revealStart = -1;
+
+    void beginReveal() { revealStart = SystemClock.uptimeMillis(); invalidate(); }
     private float matchedX = -1, matchedY = -1, matchedSize = 0;
 
     LaunchGlass(Context context) {
@@ -73,7 +76,9 @@ final class LaunchGlass extends View {
             canvas.drawRoundRect(x-w,y-w,x+w,y+w,w*.48f,w*.48f,paint);
             paint.setStyle(Paint.Style.FILL);
         }
-        float half = size*.5f*(1f+.025f*energy);
+        float reveal = revealStart < 0 ? 0f : Math.min(1f,(SystemClock.uptimeMillis()-revealStart)/520f);
+        float eased = 1f-(1f-reveal)*(1f-reveal);
+        float half = size*.5f*(1f+.025f*energy+.13f*eased);
         RectF rect = new RectF(x-half,y-half,x+half,y+half);
         // Clip both the original artwork and the glass reflection to the same silhouette.
         int layer = canvas.saveLayer(rect, null);
@@ -106,6 +111,6 @@ final class LaunchGlass extends View {
         canvas.drawBitmap(roundedMask,null,rect,maskPaint);
         maskPaint.setXfermode(null);
         canvas.restoreToCount(layer);
-        if (t < 1f) postInvalidateOnAnimation();
+        if (t < 1f || (revealStart >= 0 && reveal < 1f)) postInvalidateOnAnimation();
     }
 }

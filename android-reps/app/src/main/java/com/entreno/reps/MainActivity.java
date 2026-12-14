@@ -44,6 +44,7 @@ public class MainActivity extends Activity {
     private LaunchGlass launchGlass;
     private final android.os.Handler launchHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private boolean launchCommitted;
+    private boolean launchRevealing;
     private final Runnable launchTimeout = () -> finishLaunch();
 
     @Override
@@ -52,6 +53,7 @@ public class MainActivity extends Activity {
         RestReceiver.ensureChannel(this);
         takeAuth(getIntent());
         web = new WebView(this);
+        web.setBackgroundColor(getColor(R.color.fondo));
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
         root.addView(web, new android.widget.FrameLayout.LayoutParams(-1, -1));
         if (state == null) {
@@ -99,22 +101,39 @@ public class MainActivity extends Activity {
     }
 
     private void checkLaunch() {
-        if (launchGlass == null || !launchCommitted || isFinishing()) return;
+        if (launchGlass == null || launchRevealing || !launchCommitted || isFinishing()) return;
         web.evaluateJavascript("(function(){var a=document.getElementById('app');if(!a)return document.readyState==='complete';var t=a.innerText||'';return !!a.children.length&&!/Preparando tu entrenamiento|Cargando tu plan|Revisando tu cuenta/.test(t)})()", result -> {
             if (launchGlass == null) return;
-            if ("true".equals(result)) finishLaunch();
+            if ("true".equals(result)) {
+                if (Build.VERSION.SDK_INT >= 23) web.postVisualStateCallback(1L, new WebView.VisualStateCallback() {
+                    @Override public void onComplete(long id) { finishLaunch(); }
+                }); else finishLaunch();
+            }
             else launchHandler.postDelayed(this::checkLaunch, 120);
         });
     }
 
     private void finishLaunch() {
-        if (launchGlass == null) return;
+        if (launchGlass == null || launchRevealing || isFinishing()) return;
+        launchRevealing = true;
         LaunchGlass old = launchGlass;
-        launchGlass = null;
         launchHandler.removeCallbacksAndMessages(null);
-        old.animate().alpha(0f).setDuration(180).withEndAction(() -> {
+        boolean motion = android.provider.Settings.Global.getFloat(getContentResolver(),
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f;
+        Runnable done = () -> {
+            web.setScaleX(1f); web.setScaleY(1f);
             if (old.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) old.getParent()).removeView(old);
-        }).start();
+            launchGlass = null;
+        };
+        if (!motion) { done.run(); return; }
+        // Keep the live page behind the logo and reveal it with a single eased crossfade.
+        web.setScaleX(.975f); web.setScaleY(.975f);
+        web.animate().scaleX(1f).scaleY(1f).setDuration(520)
+            .setInterpolator(new android.view.animation.DecelerateInterpolator(1.5f)).start();
+        old.beginReveal();
+        old.animate().alpha(0f).setDuration(520)
+            .setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator())
+            .withEndAction(done).start();
     }
 
     @Override protected void onDestroy() {
