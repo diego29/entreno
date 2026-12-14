@@ -7,7 +7,7 @@
 <style>/* v93: sin el recuadro de Android al tocar (aquí mismo para que llegue aunque el CSS compartido esté guardado en caché) */*,*::before,*::after{-webkit-tap-highlight-color:rgba(0,0,0,0)!important}button:focus:not(:focus-visible),[role=button]:focus:not(:focus-visible),a:focus:not(:focus-visible){outline:none!important}</style>
 <script>["gesturestart","gesturechange"].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault()},{passive:false})});</script>
 <meta name="theme-color" content="#D63A2B">
-<script type="module" src="../shared/fb.js?v=179" onerror="window.__fbApi={configured:false,error:true};window.__fbResolve?.(window.__fbApi)"></script>
+<script type="module" src="../shared/fb.js?v=185" onerror="window.__fbApi={configured:false,error:true};window.__fbResolve?.(window.__fbApi)"></script>
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="modulepreload" href="../shared/firebase-config.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js">
@@ -2371,13 +2371,13 @@ async function coachEnter(){const u=FB.auth.user;
    Barra: Hoy · Clientes · En vivo · Más. "Hoy" es tu entreno (Reps tal cual); "Clientes" es la cuadrícula de tus clientes;
    las pantallas de detalle (rutina de un cliente, en vivo, rutinas, biblioteca, progreso) son el panel de siempre, cargado
    una sola vez dentro de la app y escondido/mostrado al instante (sin recargar ni cambiar de página). */
-let COACH=false,CF=null,CL={},LV={},SW={},WAIT=[],coachSubs=false;
+let COACH=false,CF=null,CL={},LV={},SW={},WAIT=[],coachSubs=false,coachUID=null,coachLiveSnap=null;
 const CTABS=[["hoy","Hoy",'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>'],["clientes","Clientes",'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.5 3.3-5.5 6.5-5.5s5.9 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c2 .6 3.3 2.6 3.5 5.5"/>'],
   ["vivo","En vivo",'<circle cx="12" cy="12" r="3"/><path d="M6.3 6.3a8 8 0 0 0 0 11.4M17.7 6.3a8 8 0 0 1 0 11.4"/>'],["mas","Más",'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>']];
 async function setupCoach(){const u=FB?.auth?.user;if(!u||u.isAnonymous||COACH)return;
   try{const t=await FB.db.doc("meta/trainer").get();if(!t||t.uid!==u.uid)return}catch(e){return}if(COACH)return;
   try{await feature('coach-v179.js')}catch(e){toast("No se pudo cargar el panel del entrenador.");return}
-  COACH=true;document.documentElement.classList.add("coach");
+  COACH=true;coachUID=u.uid;document.documentElement.classList.add("coach");
   const nav=document.querySelector(".tabs > div");if(nav){nav.querySelectorAll(".tab").forEach(t=>t.remove());
     CTABS.forEach(([k,l,ic])=>{const b=document.createElement("button");b.className="tab"+(k===S.tab?" on":"");b.dataset.tab=k;
       b.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ic}</svg>${l}`;nav.appendChild(b)});
@@ -2386,15 +2386,20 @@ async function setupCoach(){const u=FB?.auth?.user;if(!u||u.isAnonymous||COACH)r
 function coachData(){if(coachSubs)return;coachSubs=true;const db=FB.db;
   db.collection("clients").onSnapshot(sn=>{CL={};sn.docs.forEach(d=>{const x=d.data();if(!x?.solo)CL[d.id]={id:d.id,...x}});coachRedraw()},()=>{});
   db.collection("waitlist").onSnapshot(sn=>{WAIT=sn.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.at||0)-(a.at||0));if(S.tab==="mas"&&!CF&&!pOpen())render()},()=>{});
-  db.collection("live").onSnapshot(sn=>{LV={};sn.docs.forEach(d=>{const x=d.data();if(x&&x.startedAt&&x.exercises)LV[x.clientId||d.id]=x});coachRedraw()},()=>{});
+  db.collection("live").onSnapshot(sn=>{
+    if(!sn.fromCache||!coachLiveSnap){coachLiveSnap=sn;LV={};}
+    sn.docs.forEach(d=>{const x=d.data();if(x&&x.startedAt&&x.exercises)LV[x.clientId||d.id]={...x,clientId:x.clientId||d.id}});
+    coachRedraw()
+  },e=>console.warn("coach live",e),true);
   DAYS.forEach((_,i)=>{const d=new Date(monday);d.setDate(monday.getDate()+i);const date=iso(d);
     db.query("sessions","date",date).onSnapshot(sn=>{SW[date]=sn.docs.map(x=>x.data());coachRedraw()},()=>{})})}
 function coachRedraw(){if((S.tab==="clientes"||(S.tab==="hoy"&&coachDash()))&&!CF&&!pOpen())render()}
 /* el panel: se carga una vez y se queda vivo */
+window.__coachConnection=()=>COACH&&coachUID&&FB?.auth?.user?.uid===coachUID?FB:null;
 function coachFrame(){let f=$("#coachf");if(f)return f;f=document.createElement("iframe");f.id="coachf";f.hidden=true;f.title="Panel del entrenador";
-  f.src="../entrenador/?embed=1";document.body.appendChild(f);return f}
+  f.src="../entrenador/?embed=1&v=185";document.body.appendChild(f);return f}
 function coachGo(o){const f=coachFrame();CF=o.cf||o.tab;render();
-  const go=()=>{const w=f.contentWindow;if(w&&w.__embedGo){try{w.__embedGo(o)}catch(e){}return}setTimeout(go,120)};go()}
+  let attempts=0;const go=()=>{if(!f.isConnected||!CF)return;const w=f.contentWindow;if(w?.__embedReady&&w.__embedGo){try{w.__embedGo(o)}catch(e){console.warn(e)}return}if(++attempts<250)setTimeout(go,120);else toast("El panel sigue conectando. Vuelve a abrir En vivo.")};go()}
 window.__coachResume=()=>{if(!pOpen())coachGo({tab:"vivo",resume:true,cf:"vivo"})};   // v149: el panel tenía una rutina abierta al cerrar la app
 window.__coachBack=()=>{if(!CF)return;CF=null;render()};
 window.__coachFull=f=>document.documentElement.classList.toggle("cfull",!!f&&!!CF);
