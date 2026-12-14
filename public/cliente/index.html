@@ -2314,47 +2314,77 @@ async function qzOpen(...args){
   finally{openingQuiz=false}
 }
 function canWarm(){return !document.hidden&&!navigator.connection?.saveData&&!/^(slow-)?2g$/.test(navigator.connection?.effectiveType||'')}
-function idleReps(fn){if(window.requestIdleCallback)requestIdleCallback(fn,{timeout:3500});else setTimeout(fn,900)}
-let warmed='';
+let warmBusyUntil=0,warmTimer=0,warmRunning=false,warmPending=null,warmAbort=null;
+function warmInteraction(){warmBusyUntil=performance.now()+550;if(warmAbort)warmAbort.abort();if(warmPending)scheduleWarm()}
+for(const event of ['pointerdown','pointerup','touchmove','wheel','scroll','keydown'])document.addEventListener(event,warmInteraction,{capture:true,passive:true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)warmAbort?.abort();else if(warmPending)scheduleWarm()});
+function scheduleWarm(){
+  clearTimeout(warmTimer);
+  if(!warmPending||warmRunning||!canWarm())return;
+  warmTimer=setTimeout(()=>{
+    const run=()=>{if(!warmPending||warmRunning||!canWarm())return;
+      if(performance.now()<warmBusyUntil){scheduleWarm();return}
+      const job=warmPending;warmPending=null;warmRunning=true;warmAbort=new AbortController();
+      Promise.resolve().then(()=>job.run(warmAbort.signal)).catch(()=>{}).finally(()=>{
+        warmRunning=false;warmAbort=null;if(warmPending)scheduleWarm()
+      })
+    };
+    if(window.requestIdleCallback)requestIdleCallback(run);else run()
+  },Math.max(120,warmBusyUntil-performance.now()))
+}
+function queueWarm(key,run){if(warmPending?.key===key)return;warmPending={key,run};scheduleWarm()}
+let warmed='',activeGearKey='';
 const warmedGear=new Set();let gearManifest;
+async function warmManifest(signal){
+  if(gearManifest)return gearManifest;
+  const r=await fetch('../anim/equipo-v179.json',{priority:'low',signal});
+  if(!r.ok)throw Error(r.status);
+  return gearManifest=await r.json()
+}
+async function warmFile(url,signal){
+  const r=await fetch(url,{priority:'low',signal,...(url.startsWith('https:')?{mode:'no-cors'}:{})});
+  if(!r.ok&&r.type!=='opaque')throw Error(r.status);
+  await r.arrayBuffer()
+}
 function warmNextGear(){
   if(!P||!canWarm()||!P.plan||!Array.isArray(P.ex))return;
   const ei=P.plan[P.i]?.ei;if(ei==null)return;
   const ids=[...new Set(P.plan.slice(P.i+1).map(s=>s.ei))].filter(i=>i!==ei).slice(0,2).map(i=>animOf(P.ex[i]?.img)).filter(Boolean);
   if(!ids.length)return;
-  idleReps(async()=>{
-    if(!canWarm())return;
-    gearManifest ||= fetch('../anim/equipo-v179.json',{priority:'low'}).then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).catch(()=>{gearManifest=null;return {}});
-    const map=await gearManifest;
-    for(const file of new Set(ids.flatMap(id=>map[id]||[]))){
-      if(!canWarm()||warmedGear.has(file))continue;
-      warmedGear.add(file);
-      try{const res=await fetch('../anim/modelos/'+file,{priority:'low'});if(!res.ok)throw Error(res.status);await res.arrayBuffer()}catch(e){warmedGear.delete(file)}
-    }
+  const key='gear:'+ids.join('|');
+  if(activeGearKey===key)return;
+  queueWarm(key,async signal=>{
+    activeGearKey=key;
+    try{
+      const map=await warmManifest(signal);
+      for(const file of new Set(ids.flatMap(id=>map[id]||[]))){
+        if(signal.aborted||!canWarm()||!pOpen()||P.plan[P.i]?.ei!==ei)return;
+        if(warmedGear.has(file))continue;
+        await warmFile('../anim/modelos/'+file,signal);warmedGear.add(file)
+      }
+    }finally{activeGearKey=''}
   })
 }
+const warmedFiles=new Set();
 function warm3D(){
-  if(!CLIENT||!canWarm())return;
+  if(!CLIENT||!canWarm()||pOpen())return;
   const today=WEEK?.[P?.k||dayKeyOf(TODAY)];
   const first=(P?.ex||today?.ex||[]).map(e=>animOf(e.img)).find(Boolean);
   const mo=CLIENT.anim==='mujer'?'mujer':'hombre';
   if(!first||first==='elevacion-frontal-polea'||warmed===mo+first)return;
-  warmed=mo+first;
-  idleReps(async()=>{
-    if(!canWarm()||pOpen()||warmed!==mo+first)return;
-    const get=(url,opts={})=>fetch(url,{priority:'low',...opts}).then(r=>r.arrayBuffer()).catch(()=>null);
+  queueWarm('initial:'+mo+first,async signal=>{
+    if(pOpen())return;
     const base='../anim/',m=base+'modelos/';
-    const gear=fetch(base+'equipo-v179.json',{priority:'low'}).then(r=>r.json()).catch(()=>({}));
     const rig=typeof DecompressionStream==='function'?mo+'-rig-v1.bin':mo+'.fbx';
     const jobs=[m+rig,base+'visor-ejercicios.html',base+'atlas-activacion.js?v=315pulse',base+'avatares-reps.js?v=13',
       ...[0,1,2,3].map(i=>'../atlas/'+mo+'36-'+i+'.bin'),...LIBS3D];
-    for(const file of (await gear)[first]||[])jobs.push(m+file);
-    async function next(){
-      while(jobs.length&&canWarm()&&!pOpen()&&warmed===mo+first){
-        const url=jobs.shift();await get(url,url.startsWith('https:')?{mode:'no-cors'}:{})
-      }
+    for(const file of (await warmManifest(signal))[first]||[])jobs.push(m+file);
+    for(const url of jobs){
+      if(signal.aborted||!canWarm()||pOpen())return;
+      if(warmedFiles.has(url))continue;
+      await warmFile(url,signal);warmedFiles.add(url)
     }
-    await Promise.all([next(),next(),next()])
+    warmed=mo+first
   })
 }
 const LIBS3D=["https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js","https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/fflate.min.js","https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js","https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/environments/RoomEnvironment.js"];
