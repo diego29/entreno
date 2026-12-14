@@ -177,7 +177,7 @@ function buildModel(obj,height,only){   // only: músculos a pintar en este ejer
    {const Hp=rest.Hips.p,Sy=rest.RightArm.p.y;REG.jColumna.push({c:V(0,(Hp.y+Sy)/2,Hp.z-.05),r:V(.05,(Sy-Hp.y)/2+.04,.16),back:Hp.z-.03})}}
   // Atlas experimental V5: surface coordinates derived from each model's rest skeleton.
   // Each visible compartment has a tapered origin/insertion path; no extra geometry.
-  const atlasKeys=['pec','pecSup','deltAnt','deltLat','deltPost','triceps','cuadriceps'];
+  const atlasKeys=['pec','pecSup','deltAnt','deltLat','deltPost','triceps','cuadriceps','aductores','isquios'];
   const atlas={}; atlasKeys.forEach(k=>atlas[k]=[]);
   const add=(k,a,b,w,d,front,part)=>atlas[k].push({a,b,w,d,front,part});
   SIDES.forEach(([s,sd])=>{
@@ -197,12 +197,87 @@ function buildModel(obj,height,only){   // only: músculos a pintar en este ejer
     add('triceps',A(.03,-.024,-.046),A(.92,-.012,-.032),.032,.048,-1,'larga');
     add('triceps',A(.27,.020,-.043),A(.92,.008,-.032),.028,.045,-1,'lateral');
     // The deep medial head is intentionally not projected onto the superficial heads.
-    add('cuadriceps',T(.04,0,.045),T(.92,0,.036),.035,.070,1,'recto');
-    add('cuadriceps',T(.07,.052,.010),T(.92,.018,.032),.036,.072,1,'vasto-lateral');
-    add('cuadriceps',T(.27,-.040,.030),T(.93,-.019,.034),.031,.065,1,'vasto-medial');
   });
   const atlasPart=new URLSearchParams(location.search).get('parte')||'';
+  // Measure the actual cross-section of EACH thigh on EACH Hyper mesh.
+  // Use normalized surface angles, not absolute depth from a shared straight tube.
+  const sections=SIDES.map(([side,sign])=>{
+    const h=rest[side+'UpLeg'].p.clone(), knee=rest[side+'Leg'].p.clone();
+    const axis=knee.clone().sub(h), length=axis.length();axis.normalize();
+    const lateral=V(sign,0,0).addScaledVector(axis,-sign*axis.x).normalize();
+    const front=V(0,0,1).addScaledVector(axis,-axis.z).addScaledVector(lateral,-lateral.z).normalize();
+    return {side,sign,h,axis,length,lateral,front,bins:Array.from({length:24},()=>[])};
+  });
+  function coords(v,S){
+    const x=v.x-S.h.x,y=v.y-S.h.y,z=v.z-S.h.z;
+    const dot=a=>x*a.x+y*a.y+z*a.z;
+    return {t:dot(S.axis)/S.length,u:dot(S.lateral),f:dot(S.front)};
+  }
+  for(const m of meshes){
+    if(!m.isSkinnedMesh||/joint/i.test(m.name))continue;
+    m.skeleton.update();const pos=m.geometry.attributes.position,v=V(0,0,0);
+    for(let i=0;i<pos.count;i++){
+      v.fromBufferAttribute(pos,i);m.boneTransform(i,v);v.applyMatrix4(m.matrixWorld);
+      for(const S of sections){
+        if(v.x*S.sign<=0)continue;
+        const p=coords(v,S);
+        if(p.t<0||p.t>=1||Math.abs(p.u)>.24||Math.abs(p.f)>.25)continue;
+        S.bins[Math.floor(p.t*24)].push([p.u,p.f]);
+      }
+    }
+  }
+  const quant=(a,q)=>{const b=a.slice().sort((x,y)=>x-y);return b[Math.floor((b.length-1)*q)]};
+  for(const S of sections){
+    S.profile=S.bins.map((bin,i)=>{
+      const points=bin.length>=8?bin:S.bins.slice(Math.max(0,i-2),Math.min(24,i+3)).flat();
+      if(points.length<4)return null;
+      const u=points.map(p=>p[0]),f=points.map(p=>p[1]);
+      const lo=quant(u,.02),hi=quant(u,.98),back=quant(f,.02),fore=quant(f,.98);
+      return {u:(lo+hi)/2,f:(back+fore)/2,ru:Math.max(.018,(hi-lo)/2),rf:Math.max(.018,(fore-back)/2)};
+    });
+    for(let i=0;i<24;i++)if(!S.profile[i]){
+      const valid=S.profile.map((p,j)=>p?j:-1).filter(j=>j>=0).sort((a,b)=>Math.abs(a-i)-Math.abs(b-i));
+      S.profile[i]=valid.length?S.profile[valid[0]]:{u:0,f:0,ru:.07,rf:.07};
+    }
+  }
+  const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
+  // Independent normalized boundary profiles, in addition to measured section dimensions.
+  const legProfile=MOD==='mujer'?{outer:1.43,inner:-1.28,split:.46,prox:.035}:{outer:1.50,inner:-1.35,split:.43,prox:.025};
+  function legWeight(k,v){
+    let best=0;
+    for(const S of sections){
+      if(v.x*S.sign<=0)continue;
+      const p=coords(v,S),t=p.t;
+      if(t<.015||t>.97)continue;
+      const idx=Math.max(0,Math.min(23,t*24-.5)),i=Math.floor(idx),j=Math.min(23,i+1),a=idx-i;
+      const P={};for(const key of ['u','f','ru','rf'])P[key]=S.profile[i][key]*(1-a)+S.profile[j][key]*a;
+      const u=(p.u-P.u)/P.ru,f=(p.f-P.f)/P.rf,angle=Math.atan2(u,f);
+      let part='',w=0;
+      if(k==='cuadriceps'){
+        // Rectus front, lateral vastus wrapping the outer face, medial teardrop.
+        const split=legProfile.split+.15*t;
+        if(angle>legProfile.outer||angle<legProfile.inner)continue;
+        part=angle>split?'vasto-lateral':angle< -split?'vasto-medial':'recto';
+        const proximal=part==='vasto-medial'?.15:legProfile.prox;
+        const distal=part==='recto'?.91:.95;
+        const ends=smooth(proximal,proximal+.065,t)*(1-smooth(distal,.97,t));
+        const edge=smooth(0,.12,Math.min(legProfile.outer-angle,angle-legProfile.inner));
+        const seam=part==='recto'?split-Math.abs(angle):Math.abs(angle)-split;
+        const separation=.78+.22*smooth(0,.12,seam);
+        const fiber=.88+.12*Math.pow(Math.abs(Math.sin((angle+.12*t)*17)),2);
+        w=ends*edge*separation*fiber;
+      }else if(k==='aductores'){
+        part='aductores';w=smooth(.02,.10,t)*(1-smooth(.72,.9,t))*smooth(.75,1.25,-angle)*(1-smooth(2.6,3.02,-angle));
+      }else if(k==='isquios'){
+        part='isquios';w=smooth(.025,.10,t)*(1-smooth(.87,.97,t))*smooth(1.65,2.05,Math.abs(angle));
+      }
+      if(atlasPart&&atlasPart!==part)continue;
+      best=Math.max(best,w);
+    }
+    return best;
+  }
   function atlasWeight(k,v){
+    if(k==='cuadriceps'||k==='aductores'||k==='isquios')return legWeight(k,v);
     let best=0;
     for(const R of atlas[k]){
       if(atlasPart&&R.part!==atlasPart)continue;
