@@ -1436,7 +1436,7 @@ function resolveImg(src){if(!src)return"";if(String(src).startsWith("media:"))re
 /* v113: Tempo también muestra la animación 3D (antes solo la imagen). Mismo visor que Reps, con el personaje del cliente,
    los discos de la serie y el visor conservado entre redibujos (paint) para no volver a cargar el motor 3D. */
 function animOfE(e){const m=/anim\/fotos\/([a-z0-9-]+)\.jpg$/.exec(imgFor(e)||"");return m?m[1]:""}
-const animSrc=id=>(id==="elevacion-frontal-polea"?"../anim/visor.html":"../anim/visor-ejercicios.html")+"?ej="+encodeURIComponent(id);
+const animSrc=id=>(id==="elevacion-frontal-polea"?"../anim/visor.html":"../anim/visor-ejercicios.html")+"?v=184&ej="+encodeURIComponent(id);
 function animFrame(id,name,cid,disc){const mo=S.clients?.[cid]?.anim==="mujer"?"mujer":"hombre";
   return `<iframe class="anim3d" style="background:#15181E url(../anim/fotos/${id}.jpg) center/contain no-repeat" src="${animSrc(id)}&modelo=${mo}&compact=1"${disc!=null?` data-discos="${esc(disc)}" onload="sendDiscos(this)"`:""} title="Técnica 3D: ${esc(name||"")}"></iframe>`}
 function sendDiscos(f){try{if(f&&f.contentWindow&&f.dataset.discos!=null)f.contentWindow.postMessage({t:"discos",d:f.dataset.discos},"*")}catch(e){}}
@@ -2938,7 +2938,7 @@ function mobPaintC(p){const M=p.mob;if(!M||!$("#mob-clk"))return;const i=mobIdxC
   $("#mob-bar").style.width=(100*M.el/M.tot).toFixed(1)+"%";
   const q=$("#mob-q");if(q&&+q.dataset.i!==i){const go=()=>{if(!$("#mob-q"))return;q.dataset.i=i;q.innerHTML=mobQC(M,i)};if(+q.dataset.i<i){const f=q.querySelector("button.cur .fill");if(f)f.style.transform="scaleX(1)";mobOutC(go)}else go()}}
 function drawMobC(el,p){const M=p.mob;mobSync(M);const i=mobIdxC(M),m=M.L[i],on=M.run||M.el>0,mo=S.clients[p.clientId]?.anim==="mujer"?"mujer":"hombre";
-  const src="../anim/visor-ejercicios.html?ej="+M.L[0].id+"&modelo="+mo+"&compact=1&vars="+M.L.slice(1).map(x=>x.id).join(",");
+  const src="../anim/visor-ejercicios.html?v=184&ej="+M.L[0].id+"&modelo="+mo+"&compact=1&vars="+M.L.slice(1).map(x=>x.id).join(",");
   paint(el,`<div class="in">${headHTML(p,"Calentamiento")}<div style="margin-top:6px"><div class="p-set">Movilidad · ${MOB.DAY[M.day]} · ${mmssC(M.tot)}</div><div class="p-name">Prepara las articulaciones</div></div>
     ${M.why?`<div class="mobwhy">${esc(M.why)}</div>`:""}
     <div class="mobv"><iframe class="anim3d" id="mob-f" data-cur="${M.L[0].id}" src="${src}" title="Calentamiento en 3D"></iframe>

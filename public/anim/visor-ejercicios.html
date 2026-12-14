@@ -55,7 +55,7 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outlin
   <h1 class="full" id="title">Técnica 3D</h1>
   <div class="stage" id="stage">
     <div class="status" id="status">Cargando…</div>
-    <div class="perf-tag" id="perf-tag">v182 · iniciando</div>
+    <div class="perf-tag" id="perf-tag">v184 · iniciando</div>
     <div class="over"><button type="button" class="icon" id="play" aria-label="Pausar"></button></div>
   </div>
   <div class="controls full">
@@ -82,16 +82,19 @@ const rigEquipment=new Set(['banco.glb','barras.glb','rack.glb','mancuernas.glb'
 /* ---------- escena ---------- */
 const MOBILE=matchMedia('(pointer:coarse)').matches||Math.min(screen.width,screen.height)<820;
 const fastMobile=MOBILE&&!rigLab;
-const renderer=new THREE.WebGLRenderer({antialias:!fastMobile,alpha:true,powerPreference:'high-performance'});   // en cel: menos píxeles por cuadro, se ve igual y va más fluido
-renderer.setPixelRatio(rigLab||fastMobile?1:Math.min(window.devicePixelRatio||1,2));renderer.outputEncoding=THREE.sRGBEncoding;
-renderer.shadowMap.enabled=!fastMobile;renderer.shadowMap.type=MOBILE?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;   /* v91: en cel, sombra normal (más ligera) */
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});   // en cel: menos píxeles por cuadro, se ve igual y va más fluido
+const maxDPR=rigLab?1:Math.min(window.devicePixelRatio||1,MOBILE?1.5:2);
+renderer.setPixelRatio(maxDPR);renderer.outputEncoding=THREE.sRGBEncoding;
+renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=!fastMobile;renderer.shadowMap.type=MOBILE?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;   /* v91: en cel, sombra normal (más ligera) */
 stage.prepend(renderer.domElement);
 const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(32,1,0.05,50);
 // El motor actualiza matrices incluso de objetos invisibles. Evitar recorrer
 // todas las máquinas que no pertenecen al ejercicio en cada render.
 function renderVisible(camera){
   const all=scene.children;
-  scene.children=all.filter(o=>o.visible);
+  // Las máquinas se autorizan por identidad, no por el estado de visible que
+  // pudiera haber dejado un callback de carga anterior.
+  scene.children=all.filter(o=>o.visible&&(!equipmentRoots.has(o)||activeEquipmentRoots.has(o)));
   try{renderer.render(scene,camera)}finally{scene.children=all}
 }
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
@@ -127,7 +130,21 @@ function alignY(mesh,axis){mesh.quaternion.setFromUnitVectors(UPV,axis.clone().n
 const G=new THREE.Group();scene.add(G);   // marco del cuerpo: posición y orientación de cada ejercicio
 const SIDES=[['Right',-1],['Left',1]];
 const FINGERS=['Index','Middle','Ring','Pinky'];
-const equipmentJobs=new Map(),equipmentStarted=new Set();
+const equipmentJobs=new Map(),equipmentStarted=new Set(),equipmentPending=new Map(),equipmentFailures=new Map();
+let equipmentRoots=new Set(),activeEquipmentRoots=new Set(),equipmentLeaks=new Set();
+function allowedEquipment(id,x){return new Set([...(x.show||[]),...(id==='jalon-toalla-boca-abajo'?['toallaT']:[])])}
+function refreshEquipmentIsolation(){
+  const permitted=allowedEquipment(exId,ex);
+  equipmentRoots=new Set(Object.values(EQ));
+  activeEquipmentRoots=new Set([...permitted].map(k=>EQ[k]).filter(Boolean));
+  enforceEquipmentIsolation()
+}
+function enforceEquipmentIsolation(){
+  for(const [k,g] of Object.entries(EQ)){
+    if(!equipmentRoots.has(g)){equipmentRoots.add(g);if(k==='toallaT'&&exId==='jalon-toalla-boca-abajo')activeEquipmentRoots.add(g)}
+    if(g.visible&&!activeEquipmentRoots.has(g)){equipmentLeaks.add(k);g.visible=false}
+  }
+}
 function requiredEquipment(x){
   const files=new Set(),show=new Set(x.show||[]);
   const groups={
@@ -150,7 +167,7 @@ function prepareEquipment(x){
   const files=rigLab?[...rigEquipment]:requiredEquipment(x);
   for(const file of files){
     if(equipmentStarted.has(file)||!equipmentJobs.has(file))continue;
-    equipmentStarted.add(file);equipmentJobs.get(file)()
+    equipmentStarted.add(file);equipmentFailures.delete(file);equipmentPending.set(file,equipmentJobs.get(file)())
   }
 }
 function loadGLB(file,cb){equipmentJobs.set(file,()=>requestGLB(file,cb))}
@@ -2002,7 +2019,7 @@ const ACAB=(()=>{const EXP=ACAB_EXP;
   reg('goma','hule espuma soga negro_texturizado tapete');reg('tapiceria','vinil_negro vinil_azul vinil_gris base_cojin');
   const lum=c=>c.r*.3+c.g*.59+c.b*.11,LIB={};
   // metales: reflejos del estudio; piezas no metálicas: el relleno parejo de siempre (envQ) para que los negros no pierdan forma
-  const MET={cromo:1,cepillado:1,aluminio:1,pintado:1},env=(m,ei,k)=>{const e=MET[k]&&!fastMobile?envS():envQ();if(e){m.envMap=e;m.envMapIntensity=ei}};
+  const MET={cromo:1,cepillado:1,aluminio:1,pintado:1},env=(m,ei,k)=>{const e=MET[k]?envS():envQ();if(e){m.envMap=e;m.envMapIntensity=ei}};
   // mismo acabado a un material hecho en código (se cambia en su lugar: las comparaciones material===X del visor siguen sirviendo)
   function fix(m,k){if(!m||!CLS[k])return m;const [me,ro,ei]=CLS[k];m.metalness=me;m.roughness=ro;env(m,k==='pintado'?ei*(1-.6*Math.min(lum(m.color),1)):ei,k);return tone(m)}
   // material del .glb: una sola instancia compartida por nombre
@@ -2018,18 +2035,19 @@ const ACAB=(()=>{const EXP=ACAB_EXP;
     if(n.startsWith('acrilico'))m.roughness=.12;
     m.side=src.side;env(m,k==='pintado'?ei*(1-.6*Math.min(lum(m.color),1)):ei,k);return LIB[n]=tone(m)}
   return {fix,lib}})();
-function requestGLB(file,cb){if(!THREE.GLTFLoader||(rigLab&&!rigEquipment.has(file)))return;new THREE.GLTFLoader().load('modelos/'+file,gl=>{const part={};
+function requestGLB(file,cb){return new Promise(resolve=>{
+  if(!THREE.GLTFLoader||(rigLab&&!rigEquipment.has(file))){equipmentFailures.set(file,'GLTFLoader no disponible');resolve(false);return}
+  new THREE.GLTFLoader().load('modelos/'+file,gl=>{const part={};
+  try{
   gl.scene.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;if(o.material)o.material=Array.isArray(o.material)?o.material.map(ACAB.lib):ACAB.lib(o.material)}});   // v155: acabados compartidos
   ACAB.fix(MBLK,'pintado');CSD=1;
   gl.scene.children.slice().forEach(c=>part[c.name]=c);
-  // Un GLB anterior puede acabar después de cambiar de ejercicio. Sus piezas
-  // se conservan para reutilización, pero no pueden activar grupos ajenos.
-  const stale=!rigLab&&!requiredEquipment(ex).includes(file);
-  const hidden=stale?Object.values(EQ).filter(g=>!g.visible):[];
-  try{cb(part);if(['multi.glb','lat.glb','cross.glb'].includes(file))mtInit()}
-  catch(e){console.error('glb setup',file,e)}
-  finally{hidden.forEach(g=>g.visible=false);rigDirty=true;CSAt=0}
-  },undefined,e=>{equipmentStarted.delete(file);console.warn('glb',file,e)})}
+  cb(part);if(['multi.glb','lat.glb','cross.glb'].includes(file))mtInit();
+  resolve(true)
+  }catch(e){equipmentFailures.set(file,String(e));console.error('glb setup',file,e);resolve(false)}
+  finally{enforceEquipmentIsolation();rigDirty=true;CSD=1;CSAt=0}
+  },undefined,e=>{equipmentStarted.delete(file);equipmentFailures.set(file,String(e));console.warn('glb',file,e);resolve(false)})
+})}
 /* v106: discos según el peso de la serie (Reps manda los discos por lado). Tamaño y color como en la app: 45 azul, 35 amarillo, 25 verde, 10/5 gris, 2.5 plata */
 const PLT={45:[.225,.045,0x2F5FB3],35:[.19,.04,0xE0B12E],25:[.155,.032,0x2E8B57],10:[.125,.024,0x3A3F48],5:[.1,.018,0x6E7581],2.5:[.08,.014,0xC4C8CE]};
 const PLM={},HUBM=new THREE.MeshStandardMaterial({color:0x111214,roughness:.5,metalness:.4});
@@ -2114,12 +2132,12 @@ function setDiscos(list){DISCOS=list;barDiscos();smDiscos();if(!LPQ.sled)return;
 /* v128: la biblioteca cambia de variante (máquina, mancuerna, agarre…) sin recargar el personaje */
 function switchExercise(id,options){
   if(!Object.hasOwn(EX,id))return false;
-  if(!C){exId=id;ex=EX[id];pendingExerciseOptions=options||null;document.documentElement.style.setProperty('--poster','url("posters/'+id+'.svg")');document.getElementById('title').textContent=ex.nombre;document.title=ex.nombre+' · Reps';prepareEquipment(ex);return true}
+  if(!C){exId=id;ex=EX[id];equipmentLeaks.clear();refreshEquipmentIsolation();pendingExerciseOptions=options||null;document.documentElement.style.setProperty('--poster','url("posters/'+id+'.svg")');document.getElementById('title').textContent=ex.nombre;document.title=ex.nombre+' · Reps';prepareEquipment(ex);return true}
   if(!sceneReady)return false;
   const changed=id!==exId;
   try{
     if(changed){
-      sceneReady=false;exId=id;ex=EX[id];
+      sceneReady=false;exId=id;ex=EX[id];equipmentLeaks.clear();refreshEquipmentIsolation();
       document.documentElement.style.setProperty('--poster','url("posters/'+id+'.svg")');
       document.getElementById('title').textContent=ex.nombre;document.title=ex.nombre+' · Reps';
       t=0;last=null;CSAt=0;csPlane.visible=false;exerciseStarted=performance.now();firstFrameMs=0;perfStart=0;perfFrames=0;
@@ -3698,7 +3716,7 @@ function placeBody(){
   const h=H.clone().applyQuaternion(G.quaternion);
   G.position.copy(hipsW).sub(h);G.updateMatrixWorld(true);Ginv.copy(G.quaternion).invert();
 }
-function placeEquipStatic(){GRIPC=null;try{hfReset()}finally{Object.values(EQ).forEach(g=>g.visible=false)}
+function placeEquipStatic(){GRIPC=null;try{hfReset()}finally{Object.values(EQ).forEach(g=>g.visible=false);refreshEquipmentIsolation()}
   (ex.show||[]).forEach(k=>{if(EQ[k])EQ[k].visible=true});if(ex.equip==='fly')placeFly();if(ex.equip==='dip')placeDip();if(ex.place)ex.place();upgradeTowers();dbPick();benchPick();scottPick();rackPick();capPick();
   if(ex.equip==='machine'){
     const loc=(x,y,z)=>G.localToWorld(V(x,y,z));const R=C.rest,hp=R.Hips.p,S=R.RightArm.p,hw=G.localToWorld(hp.clone()),st=ex.body.seat;
@@ -4922,7 +4940,7 @@ document.getElementById('view').onclick=()=>{vi=(vi+1)%4;yawGoal=ex.cam.yaw+[0,.
  [MBLKP,'pintado'],[MBLU,'pintado'],[MNAU,'pintado']].forEach(([m,k])=>{try{ACAB.fix(m,k)}catch(e){}});
 /* v155: SOMBRA DE CONTACTO de la máquina: silueta vista desde el piso, más oscura donde la pieza toca y que se desvanece a 35 cm.
    Se calcula una vez al cambiar de ejercicio o al cargar un .glb (no cuesta nada por cuadro); lo que se mueve sigue con la sombra normal. */
-let CSD=1,CSAt=0;const CS=MOBILE?128:512,CSW=5,csA=new THREE.WebGLRenderTarget(CS,CS),csB=new THREE.WebGLRenderTarget(CS,CS);
+let CSD=1,CSAt=0;const CS=MOBILE?256:512,CSW=5,csA=new THREE.WebGLRenderTarget(CS,CS),csB=new THREE.WebGLRenderTarget(CS,CS);
 const csDepth=new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{uH:{value:.35}},
   vertexShader:'varying float vH;void main(){vec4 w=modelMatrix*vec4(position,1.);vH=w.y;gl_Position=projectionMatrix*viewMatrix*w;}',
   fragmentShader:'uniform float uH;varying float vH;void main(){float a=1.-clamp(vH/uH,0.,1.);gl_FragColor=vec4(0.,0.,0.,a*a);}'});
@@ -4939,7 +4957,7 @@ function contactBake(){
   let baked=false;
   try{hide.forEach(o=>o.visible=false);renderer.setClearColor(0,0);renderer.shadowMap.autoUpdate=false;
   scene.overrideMaterial=csDepth;renderer.setRenderTarget(csA);renderer.clear();renderVisible(csCam);scene.overrideMaterial=null;
-  for(let i=0;i<(fastMobile?1:3);i++){csBlur.uniforms.t.value=csA.texture;csBlur.uniforms.d.value.set((1+i)/CS,0);renderer.setRenderTarget(csB);renderer.render(csQ,csQC);
+  for(let i=0;i<(fastMobile?2:3);i++){csBlur.uniforms.t.value=csA.texture;csBlur.uniforms.d.value.set((1+i)/CS,0);renderer.setRenderTarget(csB);renderer.render(csQ,csQC);
     csBlur.uniforms.t.value=csB.texture;csBlur.uniforms.d.value.set(0,(1+i)/CS);renderer.setRenderTarget(csA);renderer.render(csQ,csQC)}
   baked=true
   }catch(e){console.error('contact shadow',e)}
@@ -4949,7 +4967,7 @@ function contactBake(){
     hide.forEach((o,i)=>o.visible=was[i]);csPlane.visible=baked
   }
 }
-{const pes=placeEquipStatic;placeEquipStatic=function(){const r=pes.apply(this,arguments);CSD=1;return r}}
+{const pes=placeEquipStatic;placeEquipStatic=function(){try{return pes.apply(this,arguments)}finally{enforceEquipmentIsolation();CSD=1}}}
 
 /* ---------- visor ---------- */
 const Q=params,COMPACT=Q.get('compact')==='1';
@@ -4966,7 +4984,7 @@ function setPlay(){playBtn.innerHTML=run?ICON_PAUSE:ICON_PLAY;playBtn.setAttribu
 playBtn.addEventListener('pointerdown',e=>e.stopPropagation());playBtn.onclick=()=>{run=!run;setPlay()};
 document.getElementById('speed').onchange=e=>{speed=parseFloat(e.target.value)||1};
 let visible=true,shown=false;new IntersectionObserver(es=>{visible=es[0].isIntersecting}).observe(stage);   // no dibuja si no se ve (ahorra batería)
-let rigDirty=true;
+let rigDirty=true,auditBusy=false,shadowFrame=0;
 const perfTag=document.getElementById('perf-tag');
 let perfStart=0,perfFrames=0,firstFrameMs=0,exerciseStarted=performance.now();
 function perfFrame(ts){
@@ -4974,27 +4992,28 @@ function perfFrame(ts){
   perfFrames++;
   if(ts-perfStart>=1000){
     const fps=Math.round(perfFrames*1000/(ts-perfStart));
-    perfTag.textContent='v182 · '+fps+' FPS · '+Math.round(firstFrameMs)+' ms';
+    perfTag.textContent='v184 · '+fps+' FPS · '+Math.round(firstFrameMs)+' ms';
     perfFrames=0;perfStart=ts
   }
 }
 const economy=MOBILE&&(navigator.deviceMemory<=4||navigator.hardwareConcurrency<=4||navigator.connection?.saveData);
 let frameBudget=fastMobile?30:15,slowFrames=0,frameSamples=0;
-if(economy&&fastMobile){renderer.setPixelRatio(0.9);resize()}
+if(economy&&fastMobile){renderer.setPixelRatio(Math.min(maxDPR,1.2));resize()}
 function tuneFrame(dt){
   if(!MOBILE||rigLab||dt<=0||dt>200)return;
   if(dt>frameBudget*1.5)slowFrames++;
   if(++frameSamples<24)return;
   if(slowFrames>8){
     if(frameBudget===15)frameBudget=30;
-    else if(renderer.getPixelRatio()>.75){renderer.setPixelRatio(Math.max(.75,renderer.getPixelRatio()-.125));resize()}
+    else if(renderer.getPixelRatio()>1){renderer.setPixelRatio(Math.max(1,renderer.getPixelRatio()-.125));resize()}
+  }else if(slowFrames<3&&renderer.getPixelRatio()<maxDPR){renderer.setPixelRatio(Math.min(maxDPR,renderer.getPixelRatio()+.125));resize()
   }
   slowFrames=frameSamples=0
 }
 if(rigLab)new ResizeObserver(()=>{rigDirty=true}).observe(stage);
-function loop(ts){requestAnimationFrame(loop);if(last===null)last=ts;if(document.hidden||!visible||!sceneReady){last=ts;perfStart=0;perfFrames=0;return}if(rigLab&&C&&!rigDirty&&!CSD)return;if(MOBILE&&ts-last<frameBudget)return;const dt=ts-last;last=ts;if(C)tuneFrame(dt);   /* v91: en cel ~30 cuadros por segundo (la mitad de trabajo, se ve igual de fluido) */
+function loop(ts){requestAnimationFrame(loop);if(last===null)last=ts;if(document.hidden||!visible||!sceneReady||auditBusy){last=ts;perfStart=0;perfFrames=0;return}if(rigLab&&C&&!rigDirty&&!CSD)return;if(MOBILE&&ts-last<frameBudget)return;const dt=ts-last;last=ts;if(C)tuneFrame(dt);   /* v91: en cel ~30 cuadros por segundo (la mitad de trabajo, se ve igual de fluido) */
   rigDirty=false;
-  if(run)t=(t+dt*speed)%T;if(C){try{pose(progress(t))}catch(e){console.error(e)}try{rigFx()}catch(e){}if(C.bones.Hips){const h=C.bones.Hips.getWorldPosition(V());blob.position.x=h.x;blob.position.z=h.z}}if(CSD&&C&&shown){if(!CSAt)CSAt=ts+(fastMobile?650:250);else if(ts>CSAt){CSD=0;CSAt=0;contactBake()}}placeCam();renderVisible(cam);if(!firstFrameMs){firstFrameMs=performance.now()-exerciseStarted;perfTag.textContent='v182 · '+Math.round(firstFrameMs)+' ms'}perfFrame(ts);if(C&&!shown){shown=true;performance.mark('reps:first-frame');requestAnimationFrame(()=>document.documentElement.classList.add('ready'))}}
+  if(run)t=(t+dt*speed)%T;if(C){try{pose(progress(t))}catch(e){console.error(e)}try{rigFx()}catch(e){}if(C.bones.Hips){const h=C.bones.Hips.getWorldPosition(V());blob.position.x=h.x;blob.position.z=h.z}}if(CSD&&C&&shown){if(!CSAt)CSAt=ts+(fastMobile?650:250);else if(ts>CSAt){CSD=0;CSAt=0;contactBake()}}enforceEquipmentIsolation();placeCam();if(fastMobile&&(!firstFrameMs||(++shadowFrame%2===0)))renderer.shadowMap.needsUpdate=true;renderVisible(cam);if(!firstFrameMs){firstFrameMs=performance.now()-exerciseStarted;perfTag.textContent='v184 · '+Math.round(firstFrameMs)+' ms'}perfFrame(ts);if(C&&!shown){shown=true;performance.mark('reps:first-frame');requestAnimationFrame(()=>document.documentElement.classList.add('ready'))}}
 applyMuscEJ();
 function unpackRig(buffer,THREE){
   const n=new DataView(buffer).getUint32(0,true);
@@ -5023,7 +5042,7 @@ const appearance=Q.get('avatar');
 if(!rigLab)window.repsExercise=switchExercise;
 const atlasReady=window.RepsAtlas?.load(MOD);
 // Ninguna máquina procedural debe aparecer antes de configurar el ejercicio.
-Object.values(EQ).forEach(g=>g.visible=false);
+Object.values(EQ).forEach(g=>g.visible=false);refreshEquipmentIsolation();
 prepareEquipment(ex);
 async function getBody(){
   const buffer=await window.__rig;window.__rig=null;
@@ -5071,6 +5090,28 @@ Promise.all([getBody(),atlasReady]).then(([[buffer,replacement,packed],atlasFiel
   placeBody();placeEquipStatic();setMuscles(ex.musc||{pec:1});setCam();sceneReady=true;statusEl.hidden=true;
   if(pendingExerciseOptions){const opts=pendingExerciseOptions;pendingExerciseOptions=null;switchExercise(exId,opts)}
   performance.mark('reps:body');
+  // API de auditoría solo en un visor de pruebas; no afecta la sesión normal.
+  if(Q.get('audit')==='1'&&!rigLab)window.RepsEquipmentAudit={
+    model:MOD,build:184,
+    catalog:()=>Object.entries(EX).map(([id,x])=>({id,name:x.nombre,groups:[...allowedEquipment(id,x)],files:requiredEquipment(x)})),
+    async check(id){
+      auditBusy=true;const wasRun=run;run=false;
+      const errors=[];equipmentLeaks.clear();
+      try{
+        if(!switchExercise(id))throw Error('No se pudo preparar el ejercicio');
+        const files=requiredEquipment(ex);
+        await Promise.all(files.map(f=>equipmentPending.get(f)));
+        files.forEach(f=>{if(!equipmentJobs.has(f))errors.push('GLB sin registro: '+f);else if(equipmentFailures.has(f))errors.push(f+': '+equipmentFailures.get(f))});
+        placeBody();placeEquipStatic();
+        for(const p of [0,.5,1]){
+          try{pose(p);rigFx();enforceEquipmentIsolation();placeCam();renderVisible(cam)}catch(e){errors.push('fase '+p+': '+String(e))}
+        }
+        const expected=[...allowedEquipment(id,ex)];
+        return {id,model:MOD,expected,visible:Object.keys(EQ).filter(k=>EQ[k].visible),unknown:expected.filter(k=>!EQ[k]&&k!=='toallaT'),blocked:[...equipmentLeaks],errors}
+      }catch(e){errors.push(String(e));return {id,model:MOD,errors,blocked:[...equipmentLeaks]}}
+      finally{auditBusy=false;run=wasRun;last=null;rigDirty=true}
+    }
+  };
   if(rigLab){
     const choices=new Set([exId,...(Q.get('vars')||'').split(',')]);
     let showMuscles=true;
