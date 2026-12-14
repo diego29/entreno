@@ -225,6 +225,15 @@
     const lateral = left && right ? left.clone().sub(right).normalize() : null;
     const up = neck && head ? head.clone().sub(neck).normalize() : null;
     const relative = new THREE.Vector3();
+    // V4: superior deltoid cap, driven by lateral abduction, not rest pose.
+    const caps = decoded.hyper && !before && up && lateral && halfWidth > 1
+      ? ['L','R'].map(k => {
+        const attr = new THREE.BufferAttribute(new Float32Array(vertexCount * 3), 3);
+        attr.name = 'shoulder_cap_' + k;
+        return attr;
+      }) : [];
+    const capLocal = new THREE.Matrix3().setFromMatrix4(worldToLocal);
+    const capVector = new THREE.Vector3();
     function refineShoulders(p) {
       if (!neck || !shoulderCenter || !up || halfWidth < 1 || !lateral) return;
       relative.copy(p).sub(shoulderCenter);
@@ -385,6 +394,17 @@
         }
         delta.multiplyScalar(strength).applyMatrix3(unpose).toArray(attr.array, i * 3);
       });
+      if (caps.length) {
+        relative.set(data.getInt16(offset,true),data.getInt16(offset+2,true),data.getInt16(offset+4,true))
+          .multiplyScalar(.01).sub(shoulderCenter);
+        const signed = relative.dot(lateral)/halfWidth;
+        const x = Math.abs(signed), y = relative.dot(up)/halfWidth;
+        const mask = smooth(.72,.98,x)*(1-smooth(1.13,1.53,x))
+          * smooth(-.12,.13,y)*(1-smooth(.42,.75,y));
+        const lift = halfWidth * (decoded.model === 'hombre' ? .23 : .17) * mask;
+        capVector.copy(up).multiplyScalar(lift).applyMatrix3(capLocal).applyMatrix3(unpose);
+        capVector.toArray(caps[signed >= 0 ? 0 : 1].array,i*3);
+      }
       uv[i * 2] = data.getUint16(offset + 6, true) / 65535;
       uv[i * 2 + 1] = data.getUint16(offset + 8, true) / 65535;
     }
@@ -401,8 +421,8 @@
     geometry.setAttribute('skinIndex', new THREE.BufferAttribute(skinIndex, 4));
     geometry.setAttribute('skinWeight', new THREE.BufferAttribute(skinWeight, 4));
     geometry.setIndex(new THREE.BufferAttribute(indices, 1));
-    if (correctives.length) {
-      geometry.morphAttributes.position = correctives;
+    if (correctives.length || caps.length) {
+      geometry.morphAttributes.position = correctives.concat(caps);
       geometry.morphTargetsRelative = true;
     }
     geometry.computeBoundingSphere();
