@@ -1593,7 +1593,7 @@ function start(k){
   if(selfMode())return selfGo(k);
   if(liveFresh(LIVE)){closeSheet();toast(ME.trainer+" ya inició tu entreno: te sincronizo");return joinLive()}
   closeSheet();unlockAudio();keepAwake();const d=WEEK[k];const ex=structuredClone(d.ex);
-  P={srcSig:exSig(d.ex),sskip:{},k,title:d.title,ex,plates:{},bars:{},plan:buildPlan(ex),i:0,res:ex.map(e=>Array(e.sets).fill(null)),phase:"energy",energyStart:"",energyEnd:"",cardio:{machine:d.cardio?.machine||"",min:"",km:""},cardioPlan:d.cardio||null,notes:"",startedAt:Date.now(),startedBy:"cliente",restEnd:0,restTotal:0};
+  P={srcDay:sourceDayC(CLIENT,k),srcSig:exSig(d.ex),sskip:{},k,title:d.title,ex,plates:{},bars:{},plan:buildPlan(ex),i:0,res:ex.map(e=>Array(e.sets).fill(null)),phase:"energy",energyStart:"",energyEnd:"",cardio:{machine:d.cardio?.machine||"",min:"",km:""},cardioPlan:d.cardio||null,notes:"",startedAt:Date.now(),startedBy:"cliente",restEnd:0,restTotal:0};
   try{P.dl=deloadState(CLIENT,SESSIONS,Object.keys(WEEK).length,new Date()).on}catch(e){P.dl=false}
   $("#player").hidden=false;document.body.style.overflow="hidden";draw();
   notifyTrainer(`${ME.name||"Tu cliente"} inició su entreno`,`${d.title||"Rutina"} · Toca para sincronizar`,"entrenador/?join="+encodeURIComponent(CID));
@@ -1882,7 +1882,7 @@ async function finish(o={}){const auto=!!o.auto;if(auto)P.autoEnd=true;const st=
     items.push({path:"logs/g"+rid(),data:{clientId:CID,date,day:P.k,exName:e.name,...(e.swapFrom?{swapFrom:e.swapFrom}:{}),...(hurtOf(e.swapFrom||e.name)||hurtOf(e.name)?{hurt:(hurtOf(e.swapFrom||e.name)||hurtOf(e.name)).zona}:{}),by:"cliente",createdAt:Date.now(),...(P.energyStart?{en:P.energyStart}:{}),
       sets:d.map(x=>({reps:String(x.reps),w:x.w,unit:u,weight:x.w?`${x.w} ${u}`:"",...(x.feel?{feel:x.feel}:{}),...(x.plates?{plates:x.plates,bar:x.bar??0,load:e.load}:{}),...(x.xp?{xp:x.xp,base:x.base}:{}),...(x.t?{t:x.t}:{}),...(x.tgt?{tgt:x.tgt}:{})})),base:{w:baseW(e),reps:e.reps||""},...(P.dl?{dl:true}:{})}})});
   items.push({path:"sessions/w"+rid(),data:{clientId:CID,date,day:P.k,title:P.title,by:"cliente",energyStart:P.energyStart||"",energyEnd:P.energyEnd||"",minutes:st.min,sets:st.sets,volumeKg:st.vol,
-    cardio:{machine:P.cardio.machine||"",min:P.cardio.min||"",km:P.cardio.km||""},cardioPlan:P.cardioPlan||null,notes:(P.notes||"").trim(),startedAt:P.startedAt||0,...(auto?{auto:true}:{}),...(P.dl?{dl:true}:{}),...(P.hurt?.length?{hurt:P.hurt}:{}),...progPayload(),createdAt:Date.now()}});
+    cardio:{machine:P.cardio.machine||"",min:P.cardio.min||"",km:P.cardio.km||""},cardioPlan:P.cardioPlan||null,notes:(P.notes||"").trim(),startedAt:P.startedAt||0,...(auto?{auto:true}:{}),...(P.dl?{dl:true}:{}),...(P.hurt?.length?{hurt:P.hurt}:{}),machineSwaps:P.ex.flatMap((e,index)=>e.swapFrom?[{index,from:e.swapFrom,to:e.name}]:[]),...progPayload(),createdAt:Date.now()}});
   try{await Promise.race([FB.db.batchSet(items),new Promise(r=>setTimeout(r,4000))])}catch(e){btn.disabled=false;btn.textContent="Reintentar";toast("No se pudo enviar: "+(e?.code||"intenta de nuevo"));return}
   if(!auto){const en=k=>ENERGY[k]?.t||"–";const n=(P.notes||"").trim();const cd=P.cardio?.min?` · cardio ${P.cardio.min} min${P.cardio.machine?" "+P.cardio.machine.toLowerCase():""}`:"";
    const pg=nextSummary().filter(x=>x.kind==="peso");const pgt=pg.length?` · ↑ sube peso en ${pg.slice(0,2).map(x=>x.ex).join(", ")}${pg.length>2?"…":""}`:"";
@@ -1914,7 +1914,7 @@ function linked(){return !!P&&!!LIVE&&LIVE.startedAt===P.startedAt}
 function toLiveC(p){
   const res={};p.res.forEach((r,ei)=>r.forEach((x,si)=>{if(!x)return;const e=p.ex[ei],u=uOf(e);
     res[ei+"-"+si]={reps:String(x.reps),w:x.w||0,unit:u,weight:x.w?`${x.w} ${u}`:"",...(x.feel?{feel:x.feel}:{}),...(x.plates?{plates:x.plates,bar:x.bar??0,load:e.load}:{}),...(x.xp?{xp:x.xp,base:x.base}:{}),...(x.t?{t:x.t}:{}),...(x.tgt?{tgt:x.tgt}:{})}}));
-  return cleanJ({draft:p.draft||null,sskip:p.sskip||{},clientId:CID,day:p.k,title:p.title,startedAt:p.startedAt,startedBy:p.startedBy||"cliente",
+  return cleanJ({draft:p.draft||null,sskip:p.sskip||{},clientId:CID,day:p.k,srcDay:p.srcDay||sourceDayC(CLIENT,p.k),title:p.title,startedAt:p.startedAt,startedBy:p.startedBy||"cliente",
     exercises:p.ex.map(e=>({name:e.name,sets:e.sets,reps:e.reps||"",weight:e.weight||0,unit:uOf(e),load:e.load||"",bar:e.bar||0,rest:e.rest||0,notes:e.notes||"",img:e.imgRef||"",noImg:!!e.noImg,ss:!!e.ss,equip:e.equip||"",uni:!!e.uni,barType:e.barType||"",plates:e.plates||null,...(e.pattern?{pattern:e.pattern}:{}),...(e.swapFrom?{swapFrom:e.swapFrom}:{}),...xf(e)})),
     plan:p.plan,k:p.i,skipped:p.skip||{},results:res,phase:p.phase==="alarm"?"set":p.phase==="cardio"?"done":p.phase==="mob"?"energy":p.phase,restEnd:p.restEnd||0,restTotal:p.restTotal||0,
     energyStart:p.energyStart||"",energyEnd:p.energyEnd||"",cardio:p.cardio||{machine:"",min:"",km:""},cardioPlan:p.cardioPlan||null,notes:p.notes||"",
@@ -1926,14 +1926,14 @@ function fromLiveC(d){
   Object.entries(d.results||{}).forEach(([k,v])=>{const[a,b]=k.split("-").map(Number);if(v&&res[a]&&b<res[a].length)
     res[a][b]={reps:String(v.reps??""),w:num(v.w??String(v.weight||"").match(/\d+(?:[.,]\d+)?/)?.[0]??0),...(v.feel?{feel:v.feel}:{}),...(v.plates?{plates:v.plates,bar:v.bar??0}:{}),...(v.xp?{xp:v.xp,base:v.base}:{}),...(v.t?{t:v.t}:{}),...(v.tgt?{tgt:v.tgt}:{})}});
   const plan=d.plan?.length?d.plan:buildPlan(ex);
-  return{k:d.day,title:d.title||"",ex,plan,i:Math.min(d.k||0,plan.length-1),skip:d.skipped||{},res,phase:d.phase||"set",restEnd:d.restEnd||0,restTotal:d.restTotal||0,
+  return{k:d.day,srcDay:d.srcDay||sourceDayC(CLIENT,d.day),title:d.title||"",ex,plan,i:Math.min(d.k||0,plan.length-1),skip:d.skipped||{},res,phase:d.phase||"set",restEnd:d.restEnd||0,restTotal:d.restTotal||0,
     energyStart:d.energyStart||"",energyEnd:d.energyEnd||"",cardio:{machine:"",min:"",km:"",...(d.cardio||{})},cardioPlan:d.cardioPlan||null,notes:d.notes||"",
     plates:d.plates||{},bars:d.bars||{},xp:d.xp||{},ack:d.ack||"",dl:!!d.dl,pl:d.pl||{},lastFeel:d.lastFeel||null,lastAt:d.lastAt||0,draft:d.draft||null,sskip:d.sskip||{},hurt:d.hurt||[],warm:d.warm||{},startedAt:d.startedAt||Date.now(),startedBy:d.startedBy||"",rev:d.rev||0,synced:true}}
 function pushLive(){if(!P||!FB?.db||!CID)return;const data=toLiveC(P);const sg=liveSig(data);if(sg===lastSig)return;lastSig=sg;
   P.rev=Math.max(P.rev||0,LIVE?.rev||0)+1;P.synced=true;FB.db.doc("live/"+CID).set({...data,rev:P.rev,updatedBy:DEV,updatedAt:Date.now(),hbC:document.visibilityState==="visible"?Date.now():0,hbT:LIVE?.hbT||0}).catch(()=>{})}
 function adopt(d){
   if(bursting){pendingLive=d;return}
-  const prev=P;const n=fromLiveC(d);n.srcSig=prev?.srcSig;n.lastOver=prev?.lastOver;n.cardioSt=prev?.cardioSt;n.paused=!!prev?.paused;
+  const prev=P;const n=fromLiveC(d);n.srcSig=prev?.srcSig;if(prev?.startedAt===n.startedAt){n.swaps=prev.swaps;n.swapOrig=prev.swapOrig}n.lastOver=prev?.lastOver;n.cardioSt=prev?.cardioSt;n.paused=!!prev?.paused;
   /* v176: lo que llega del otro teléfono no trae las aproximaciones: se conservan las ya hechas y la que va en curso (antes se reiniciaban en bucle) */
   if(prev&&prev.startedAt===n.startedAt){n.warm={...(prev.warm||{}),...(n.warm||{})};const c=n.plan[n.i];if(prev.wi&&c&&c.ei===prev.wi.ei&&!n.res[c.ei]?.some(Boolean))n.wi=prev.wi}
   const sameStep=prev&&prev.i===n.i;
@@ -2196,7 +2196,7 @@ function mergeP(newEx){const old=P.ex,used=new Set(),map={};
   const nci=cur&&map[cur.ei];let k=nci!=null?P.plan.findIndex(x=>x.ei===nci&&x.si===cur.si):-1;if(k<0||!pendingK(k))k=frontierK();
   if(k<0){if(P.phase!=="energy"&&P.phase!=="mob"&&P.phase!=="done"&&P.phase!=="cardio")setsOver();P.i=Math.max(0,P.plan.length-1)}else{P.i=k;if(P.phase==="done"||P.phase==="cardio")P.phase="set"}}
 /* v147: cambiar de máquina. Si la máquina no está o está ocupada, quien entrena cambia el ejercicio por otro del mismo patrón
-   de movimiento de la biblioteca. Solo vale para este entreno (la rutina no cambia); el registro guarda swapFrom para el coach. */
+   de movimiento de la biblioteca. Se guarda en esta rutina y el registro conserva swapFrom para el coach. */
 const libArr=()=>Object.entries(LIB).map(([id,x])=>({id,...x}));
 function libOf(e){const k=exKey(e.swapFrom||e.name),A=libArr();return A.find(x=>exKey(x.name)===k)||(e.imgRef?A.find(x=>x.img===e.imgRef):null)||null}
 function altsFor(e){if(num(e.tWork)>0)return[];const pat=e.pattern||libOf(e)?.pattern||"";if(!pat)return[];const cur=exKey(e.name),orig=exKey(e.swapFrom||""),seen=new Set();
@@ -2204,7 +2204,7 @@ function altsFor(e){if(num(e.tWork)>0)return[];const pat=e.pattern||libOf(e)?.pa
     .sort((a,b)=>(exKey(b.name)===orig)-(exKey(a.name)===orig)||(!!lastTime(b.name))-(!!lastTime(a.name))||String(b.img||"").startsWith("anim:")-String(a.img||"").startsWith("anim:")||a.name.localeCompare(b.name))}
 let ALTS=[];
 function swapSheet(){const e=P.ex[stepNow().ei];P.hurtZ=null;ALTS=altsFor(e);if(!ALTS.length){toast("No hay otra máquina para este ejercicio");return}
-  openSheet(`<div class="eyebrow">Cambiar máquina</div><h2 style="margin:2px 0 4px">${esc(e.name)}</h2><p class="muted" style="margin:0 0 12px;font-size:14px">¿No está o está ocupada? Cámbiala por otra que trabaja lo mismo. Solo cambia en este entreno; ${esc(ME.trainer)} lo verá.</p>
+  openSheet(`<div class="eyebrow">Cambiar máquina</div><h2 style="margin:2px 0 4px">${esc(e.name)}</h2><p class="muted" style="margin:0 0 12px;font-size:14px">¿No está o está ocupada? Cámbiala por otra que trabaja lo mismo. Se guardará también para la siguiente sesión de esta rutina; ${esc(ME.trainer)} lo verá.</p>
     <div class="stack">${ALTS.map((x,i)=>{const lt=lastTime(x.name),ls=lt?refSet(lt.sets):null,og=exKey(x.name)===exKey(e.swapFrom||"");
       return `<button class="pickday swapx" data-swapto="${i}"><div class="row" style="gap:12px;align-items:center">${thumb(resolveImg(x.img),x.name)}<div class="grow"><span class="pdn">${esc(x.name)}</span>
         <div class="sub">${og?"La original de tu rutina":ls?`La vez pasada: ${esc(ls.reps)} × ${fmtN(ls.w)} lb`:"Primera vez"}</div></div></div></button>`}).join("")}</div>`)}
@@ -2212,17 +2212,30 @@ function swapTo(i){const L=ALTS[i];if(!P||!L)return;const ei=stepNow().ei,e=P.ex
   if(P.res[ei].some(Boolean)){toast("Ya registraste series de este ejercicio");return}
   const orig=e.swapFrom||e.name,ok=exKey(orig);P.swaps=P.swaps||{};P.swapOrig=P.swapOrig||{};if(!e.swapFrom)P.swapOrig[ok]={...structuredClone(e),img:""};
   let o;if(exKey(L.name)===ok&&P.swapOrig[ok]){o=structuredClone(P.swapOrig[ok]);o.img=o.noImg?"":resolveImg(o.imgRef)||libImg(o.name);delete P.swaps[ok]}
-  else{const ll=lastLog(L.name);o={name:L.name,sets:e.sets,reps:ll?.base?.reps||e.reps,weight:ll?num(ll.base?.w):0,unit:"lb",load:L.load||"",bar:L.load==="plates2"?num(L.bar||45):0,rest:e.rest,
-    notes:L.notes||"",img:resolveImg(L.img||""),imgRef:L.img||"",ss:e.ss,plates:null,pattern:L.pattern||e.pattern||"",equip:L.equip||"",uni:!!L.uni,barType:L.barType||"",...xf(L),swapFrom:orig};P.swaps[ok]={...o,img:""}}
+  else{const ll=lastLog(L.name);o={name:L.name,sets:e.sets,reps:e.reps,weight:ll?num(ll.base?.w):0,unit:"lb",load:L.load||"",bar:L.load==="plates2"?num(L.bar||45):0,rest:e.rest,
+    notes:L.notes||"",img:resolveImg(L.img||""),imgRef:L.img||"",ss:e.ss,plates:null,pattern:L.pattern||e.pattern||"",equip:L.equip||"",uni:!!L.uni,barType:L.barType||"",...xf(L),...(exKey(L.name)!==ok?{swapFrom:orig}:{})};if(o.swapFrom)P.swaps[ok]={...o,img:""};else delete P.swaps[ok]}
   P.ex[ei]=o;if(P.pl)delete P.pl[ei];delete P.plates[ei];delete P.bars[ei];if(P.xp)delete P.xp[ei];P.draft=null;
   saveP();pushLive();drawUI();toast(o.swapFrom?`Cambiado a ${o.name}`:"Regresaste a la de tu rutina");
-  /* v159: quien entrena solo y lo cambió por "Me molesta": también queda en su rutina de las siguientes semanas */
-  const hz=P.hurtZ;P.hurtZ=null;if(CLIENT?.solo&&hz&&o.swapFrom)persistSwap(orig,L)}
-async function persistSwap(orig,L){const r=structuredClone(CLIENT.routine||{});let n=0;
-  for(const k in r)(r[k]?.exercises||[]).forEach((x,i)=>{if(exKey(x.name)!==exKey(orig))return;n++;
-    r[k].exercises[i]={...x,name:L.name,...(L.id?{libId:L.id}:{}),pattern:L.pattern||x.pattern||"",img:L.img||"",load:L.load||"",bar:L.bar??"",equip:L.equip||"",uni:!!L.uni,barType:L.barType||"",weight:"",notes:L.notes||""}});
-  if(!n)return;
-  try{await FB.db.doc("clients/"+CID).update({routine:r},{confirm:true});CLIENT.routine=r;setTimeout(()=>toast(`${L.name} ya quedó en tu rutina`),1800)}catch(e){console.warn("rutina sin cambiar:",e?.code||e)}}
+  P.hurtZ=null;persistSwap(P,ei,e.name,orig,L)}
+/* Resolve the actual assigned day (including a moved/extra workout), and change one slot only. */
+function sourceDayC(c,k){const m=c?.moves;if(m?.week===iso(monday)&&m.map&&k in m.map)return m.map[k]||("x"+iso(monday).replace(/-/g,"")+k);return k}
+async function persistSwap(p,ei,previous,orig,L){
+  if(!CLIENT||!L.id)return;
+  const day=p.srcDay||sourceDayC(CLIENT,p.k),d=CLIENT.routine?.[day],ex=d?.exercises;
+  if(!Array.isArray(ex))return toast("No encontré la rutina asignada; el cambio queda en esta sesión.");
+  const matches=x=>x&&[previous,orig].some(n=>exKey(x.name)===exKey(n));
+  const candidates=ex.map((x,i)=>matches(x)?i:-1).filter(i=>i>=0);
+  const index=matches(ex[ei])?ei:candidates.length===1?candidates[0]:-1;
+  if(index<0)return toast("No pude identificar el ejercicio de tu rutina; avisa a tu entrenador.");
+  const old=ex[index];if(exKey(old.name)===exKey(L.name))return;
+  const next={...old};for(const k of [...XF,"plates","noImg","libId"])delete next[k];
+  Object.assign(next,{name:L.name,libId:L.id,pattern:L.pattern||old.pattern||"",img:L.img||"",load:L.load||"",bar:L.bar??"",equip:L.equip||"",uni:!!L.uni,barType:L.barType||"",weight:"",unit:"lb",notes:L.notes||"",...xf(L)});
+  const exercises=structuredClone(ex);exercises[index]=next;
+  const lastMachineSwap={day,index,from:old.name,to:L.name,libId:L.id,at:Date.now()};
+  try{await FB.db.doc("clients/"+CID).merge({routine:{[day]:{exercises}},lastMachineSwap});
+    if(!navigator.onLine)toast("Cambio pendiente de sincronizar con tu rutina");
+  }catch(e){toast("No se pudo guardar en tu rutina: "+(e?.code||"intenta de nuevo"))}
+}
 /* v158: "Me molesta". Quien entrena marca en qué zona le molesta el ejercicio; se le ofrecen ejercicios del mismo
    patrón que no cargan esa zona (PERFIL.reglas como si fuera "duele al moverme"), saltarlo o seguir con cuidado.
    Queda en la sesión (hurt) y en el registro del ejercicio para el coach, y se le avisa al coach en ese momento. */
@@ -2238,14 +2251,14 @@ function hurtZone(z){const s=stepNow(),ei=s.ei,e=P.ex[ei];
   const left=P.res[ei].filter(r=>!r).length;
   openSheet(`<div class="eyebrow">Molestia en ${esc(PERFIL.ZN[z].toLowerCase())}</div><h2 style="margin:2px 0 4px">¿Qué hacemos?</h2>
     <p class="muted" style="margin:0 0 12px;font-size:14px">Si es dolor punzante o va en aumento, no sigas con este ejercicio.</p>
-    ${ALTS.length?`<div class="eyebrow" style="margin-bottom:6px">Cámbialo por uno que no carga tu ${esc(PERFIL.ZN[z].toLowerCase())}${CLIENT?.solo?" · se queda en tu rutina":""}</div><div class="stack" style="margin-bottom:12px">${ALTS.slice(0,4).map((x,i)=>`<button class="pickday swapx" data-swapto="${i}"><div class="row" style="gap:12px;align-items:center">${thumb(resolveImg(x.img),x.name)}<div class="grow"><span class="pdn">${esc(x.name)}</span><div class="sub">${lastTime(x.name)?"Ya lo has hecho":"Primera vez"}</div></div></div></button>`).join("")}</div>`:""}
+    ${ALTS.length?`<div class="eyebrow" style="margin-bottom:6px">Cámbialo por uno que no carga tu ${esc(PERFIL.ZN[z].toLowerCase())} · se queda en tu rutina</div><div class="stack" style="margin-bottom:12px">${ALTS.slice(0,4).map((x,i)=>`<button class="pickday swapx" data-swapto="${i}"><div class="row" style="gap:12px;align-items:center">${thumb(resolveImg(x.img),x.name)}<div class="grow"><span class="pdn">${esc(x.name)}</span><div class="sub">${lastTime(x.name)?"Ya lo has hecho":"Primera vez"}</div></div></div></button>`).join("")}</div>`:""}
     <div class="stack"><button class="btn block" id="hurt-skip">${started?`Saltar las ${left} serie${left===1?"":"s"} que faltan`:"Saltar este ejercicio"}</button>
     <button class="btn ghost block" id="hurt-ok">Sigo con cuidado</button></div>`)}
 function hurtSkip(){const ei=stepNow().ei;P.hurtZ=null;closeSheet();P.sskip=P.sskip||{};
   P.plan.forEach(x=>{if(x.ei===ei&&!P.res[ei][x.si])P.sskip[skey(x)]=true});
   toast(`${P.ex[ei].name}: saltado`);saveP();pushLive();advance({noRest:true})}
 function syncP(){if(!P||!WEEK[P.k]||P.phase==="done")return;const ex=structuredClone(WEEK[P.k].ex);const sig=exSig(ex);if(P.srcSig===undefined){P.srcSig=sig;return}if(sig===P.srcSig)return;
-  P.srcSig=sig;ex.forEach((x,i)=>{const sw=P.swaps?.[exKey(x.name)];if(sw)ex[i]={...structuredClone(sw),img:resolveImg(sw.imgRef),sets:x.sets,ss:x.ss,rest:x.rest}});mergeP(ex);saveP();pushLive();if(pOpen()&&!bursting)drawUI();toast("Tu entrenador actualizó la rutina")}
+  P.srcSig=sig;const used=new Set();ex.forEach((x,i)=>{const match=o=>o?.swapFrom&&[o.name,o.swapFrom].some(n=>exKey(n)===exKey(x.name));const at=match(P.ex[i])&&!used.has(i)?i:P.ex.findIndex((o,j)=>!used.has(j)&&match(o));if(at<0)return;used.add(at);const sw=P.ex[at];ex[i]=exKey(sw.name)===exKey(x.name)?{...x,swapFrom:sw.swapFrom}:{...structuredClone(sw),sets:x.sets,ss:x.ss,rest:x.rest}});mergeP(ex);saveP();pushLive();if(pOpen()&&!bursting)drawUI();toast("Tu entrenador actualizó la rutina")}
 const featureScripts=new Map();
 function feature(src){
   if(!featureScripts.has(src))featureScripts.set(src,new Promise((resolve,reject)=>{
