@@ -80,7 +80,7 @@
     {id:"dias",sec:"Tu tiempo",t:"¿Cuántos días a la semana?",g:1,hf:function(a){return +a.exp<=1?"Para empezar, hasta 4 días: así te recuperas bien entre sesiones.":""},
       ofilter:function(a,o){return +a.exp>1||+o[0]<=4},o:[["2","2 días"],["3","3 días"],["4","4 días"],["5","5 días"],["6","6 días"]]},
     {id:"dur",sec:"Tu tiempo",t:"¿Cuánto tiempo tienes por sesión?",o:[["20","Express · 20–30 min","4 ejercicios básicos"],["45","Normal · 45–60 min","6 ejercicios en biseries"],["60","Completa · 60 min o más","6 ejercicios, más pesado y con calma"]]},
-    {id:"prio",sec:"Tu rutina",t:"¿Qué quieres trabajar más?",h:"Toca hasta 2 músculos. Les damos más series.",multi:1,max:2,none:"ning",g:1,o:[["gluteo","Glúteo"],["pierna","Pierna"],["pecho","Pecho"],["espalda","Espalda"],["hombro","Hombro"],["brazos","Brazos"],["abdomen","Abdomen"],["ning","Todo parejo"]]},
+    {id:"prio",sec:"Tu rutina",t:"¿Qué quieres trabajar más?",h:"Toca hasta 4 grupos musculares. Les damos prioridad.",multi:1,max:4,none:"ning",g:1,o:[["gluteo","Femoral y glúteos"],["cuadriceps","Cuádriceps y aductores"],["pantorrilla","Pantorrilla"],["pecho","Pecho"],["espalda","Espalda"],["hombro","Hombro"],["brazos","Brazos"],["abdomen","Abdomen"],["ning","Todo parejo"]]},
     {id:"abs",sec:"Tu rutina",t:"¿Quieres abdomen al final?",when:function(a){return (a.prio||[]).indexOf("abdomen")<0},o:[["si","Sí, todos los días"],["alg","Algunos días","2 o 3 veces por semana"],["no","No"]]},
     {id:"cardio",sec:"Tu rutina",t:"¿Quieres cardio al terminar?",o:[["no","No"],["poco","Un poco","10–15 minutos"],["medio","Sí","20–30 minutos"]]},
     {id:"cmaq",sec:"Tu rutina",t:"¿En qué haces cardio?",when:function(a){return a.cardio&&a.cardio!=="no"},
@@ -122,10 +122,10 @@
   /* Patrones que tocan cada zona (para la nota "cuida tu…" y para preferir trabajo a una mano o una pierna) */
   var INJP={hombro:/empuje|hombro|apertura|jalon|remo/,codo:/codo|empuje|jalon|remo/,cuello:/empuje_v|core_flex/,espalda:/bisagra|sentadilla|remo/,cadera:/sentadilla|zancada|bisagra|abd_cadera|ext_cadera|patada/,rodilla:/sentadilla|zancada|ext_rodilla|curl_fem/,tobillo:/zancada|pantorrilla|sentadilla/};
   /* Músculos prioritarios → patrones que reciben una serie más (y un ejercicio extra donde quepa) */
-  var PRIO={gluteo:["ext_cadera","abd_cadera","patada","zancada"],pierna:["sentadilla","curl_fem","ext_rodilla","zancada"],pecho:["empuje_h","apertura"],espalda:["jalon_v","remo","hombro_post"],
+  var PRIO={gluteo:["curl_fem","bisagra","ext_cadera","abd_cadera","patada","zancada"],cuadriceps:["sentadilla","ext_rodilla","zancada","add_cadera","adu_cadera"],pantorrilla:["pantorrilla"],pierna:["sentadilla","curl_fem","ext_rodilla","zancada"],pecho:["empuje_h","apertura"],espalda:["jalon_v","remo","hombro_post"],
     hombro:["hombro_lat","empuje_v","hombro_post"],brazos:["flex_codo","ext_codo"],abdomen:["core_estab","core_flex"]};
   function q1(id){return Q.filter(function(x){return x.id===id})[0]}
-  function lab(id,v){var q=q1(id);var o=q&&q.o&&q.o.filter(function(x){return x[0]===v})[0];return o?o[1]:""}
+  function lab(id,v){var q=q1(id);var o=q&&q.o&&q.o.filter(function(x){return x[0]===v})[0];return o?o[1]:(id==="prio"&&v==="pierna"?"Pierna (anterior)": "")}
   function zonas(a){return (a.zonas||[]).filter(function(z){return z!=="ning"&&ZN[z]})}
   function riesgo(a){return (a.parq||[]).filter(function(p){return p!=="ning"})}
   /* v159: marcas que piden visto bueno médico antes de armar la rutina sola */
