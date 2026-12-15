@@ -57,7 +57,7 @@ window.atlasTap=(source,key)=>{
 function atlasRefresh(){
  const host=$("#qAtlasHost"),wrap=$("#atlasActions");if(!host||!wrap)return;
  const mode=host.dataset.mode;wrap.innerHTML=qzBody(mode,true);
- if(host.dataset.view==="2d")host.innerHTML=qzAtlas2D(mode);
+ if(host.dataset.view==="list")host.innerHTML=qzAtlasList(mode);
  const q=qVis()[QF.i],ok=$("#qz-ok");if(ok&&q)ok.disabled=!qDone(q);
  atlasSync();
 }
@@ -67,11 +67,12 @@ function qzBody(mode,onlyActions=false){const a=QF.a,sex=a.pers==="mujer"?"mujer
   const chips=inj?PERFIL.zonas(a).map(z=>`<span>${esc(PERFIL.ZN[z]+ladoTx(z,(a.lado||{})[z]))}</span>`).join(""):
     pr.filter(x=>x!=="ning").map(x=>`<span>${esc(PERFIL.lab("prio",x))}</span>`).join("")+(all?"<span>Todo el cuerpo</span>":"");
   const none=inj?(a.zonas||[]).includes("ning"):all;
-  const actions=`<div class="qb-chips" aria-live="polite">${chips||`<em>${inj?"Toca la zona que te molesta":"Toca hasta 2 músculos"}</em>`}</div>
+  const showAtlas=!inj||(!none&&(QF.injuryAtlas||PERFIL.zonas(a).length>0));
+  const actions=`${inj?`<button type="button" id="bz-yes" class="qo" aria-pressed="${!!showAtlas}"><span class="qck">${QCHK}</span><b>Sí, tengo molestias</b></button>`:""}<div class="qb-chips" aria-live="polite">${chips||(inj&&!showAtlas?"":`<em>${inj?"Toca la zona que te molesta":"Toca hasta 2 músculos"}</em>`)}</div>
     ${inj?"":`<button class="qo qb-abs" aria-pressed="${pr.includes("abdomen")}" data-bm="abdomen">${QCK2}<b>Abdomen</b></button>`}
     <button class="qo qb-none" aria-pressed="${none}" id="${inj?"bz-none":"bm-all"}"><span class="qck">${QCHK}</span><b>${inj?"No tengo molestias":"Todo parejo"}</b></button>`;
   if(onlyActions)return actions;
-  return `<div id="qAtlasHost" data-mode="${mode}" data-view="3d"><iframe title="Selector corporal 3D" id="qAtlas" data-mode="${mode}" src="../atlas/index.html?mode=${mode}&sex=${sex}" onload="atlasSync()" style="display:block;width:100%;height:clamp(330px,46dvh,530px);border:0;border-radius:20px"></iframe></div><button type="button" class="qz-view-toggle" id="qAtlasToggle">Usar vista 2D</button><div id="atlasActions">${actions}</div>`
+  return `<div id="atlasActions">${actions}</div><div id="qAtlasHost" data-mode="${mode}" data-view="atlas">${showAtlas?`<iframe title="Mapa anatómico Atlas" id="qAtlas" data-mode="${mode}" src="../atlas/index.html?mode=${mode}&sex=${sex}&fixed=1&v=182" onload="atlasSync()" style="display:block;width:100%;height:clamp(330px,46dvh,530px);border:0;border-radius:20px"></iframe><button type="button" class="qz-view-toggle" id="qAtlasToggle">Seleccionar por nombre</button>`:""}</div>`
 }
 function bzTap(k){const a=QF.a,S=zSet(a);if(!/:/.test(k)||S.has(k))S.has(k)?S.delete(k):S.add(k);else S.add(k);zWrite(a,S);navigator.vibrate?.(8);atlasRefresh()}
 function bmTap(k){const a=QF.a;let p=(a.prio||[]).filter(x=>x!=="ning");p=p.includes(k)?p.filter(x=>x!==k):[...p,k];if(p.length>2)p=p.slice(-2);a.prio=p;navigator.vibrate?.(8);atlasRefresh()}
@@ -162,15 +163,17 @@ qzStyle.textContent=`
 `;
 document.head.appendChild(qzStyle);
 function qzStopAtlas(){clearTimeout(qzAtlasTimer);clearInterval(qzAtlasPoll)}
-function qzAtlas2D(mode){
- const a=QF.a,sex=a.pers==="mujer"?"mujer":"hombre",inj=mode==="zonas",S=inj?zSet(a):null,pr=a.prio||[];
- const on=inj?k=>S.has(k):k=>pr.includes("ning")||pr.includes(k);
- return `<div class="qbody ${inj?"inj":"mus"}"><figure>${CUERPO.svg(sex,"frente",mode,on)}<figcaption>Frente</figcaption></figure><figure>${CUERPO.svg(sex,"espalda",mode,on)}<figcaption>Espalda</figcaption></figure></div>`;
+function qzAtlasList(mode){
+ const a=QF.a,inj=mode==="zonas",q=PERFIL.Q.find(x=>x.id===(inj?"zonas":"prio"));
+ const keys=inj?zSet(a):new Set(a.prio||[]);
+ return '<div class="qz-opts">'+q.o.filter(x=>x[0]!=="ning").flatMap(([k,label])=>{
+ const choices=inj&&/^(hombro|codo|cadera|rodilla|tobillo)$/.test(k)?[[k+":izq",label+" · Izq."],[k+":der",label+" · Der."]]:[[k,label]];
+ return choices.map(([v,t])=>'<button type="button" class="qo" aria-pressed="'+keys.has(v)+'" data-'+(inj?"bz":"bm")+'="'+esc(v)+'"><span class="qck">'+QCHK+'</span><b>'+esc(t)+'</b></button>');
+ }).join("")+'</div>';
 }
 function qzSwitchAtlas(){
- const host=$("#qAtlasHost");if(!host)return;
- qzStopAtlas();host.dataset.view="2d";host.innerHTML=qzAtlas2D(host.dataset.mode);
- const toggle=$("#qAtlasToggle");if(toggle)toggle.hidden=true;
+ const host=$("#qAtlasHost");if(!host||!$("#qAtlas"))return;
+ qzStopAtlas();host.dataset.view="list";host.innerHTML=qzAtlasList(host.dataset.mode);
 }
 function qzWatchAtlas(){
  qzStopAtlas();const frame=$("#qAtlas");if(!frame)return;
@@ -328,7 +331,8 @@ document.addEventListener("click",e=>{
   const bz=e.target.closest("[data-bz]");if(bz)return bzTap(bz.dataset.bz);
   const bm=e.target.closest("[data-bm]");if(bm)return bmTap(bm.dataset.bm);
   const wd=e.target.closest("[data-wd]");if(wd)return wdTap(wd.dataset.wd);
-  if(e.target.closest("#bz-none")){const a=QF.a;a.zonas=["ning"];a.lado={};a.nivel={};a.mov={};return atlasRefresh()}
+  if(e.target.closest("#bz-yes")){QF.injuryAtlas=true;if((QF.a.zonas||[]).includes("ning"))QF.a.zonas=[];return qzRedraw()}
+  if(e.target.closest("#bz-none")){const a=QF.a;QF.injuryAtlas=false;a.zonas=["ning"];a.lado={};a.nivel={};a.mov={};a.cond=[];return qzRedraw()}
   if(e.target.closest("#bm-all")){const a=QF.a;a.prio=["ning"];return atlasRefresh()}
   const o=e.target.closest(".qo[data-qv]");if(o)return qzPick(o);
   const ed=e.target.closest("[data-qe]");if(ed){QF.dir=1;if(ed.dataset.qe==="name"){QF.stage="name";return qzDraw()}QF.stage="q";QF.i=+ed.dataset.qe;QF.fromEdit=true;return qzDraw()}
