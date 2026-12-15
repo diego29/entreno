@@ -62,3 +62,26 @@ html.bigtext .sub,html.bigtext .muted{line-height:1.5}
  .tabs .tab{font-size:12px!important;padding-inline:5px!important}
  .tabs .tab.on svg{width:16px!important;margin-right:4px}
 }
+
+/* Compact coach session: keep title separate from action controls at phone widths. */
+@media(max-width:600px){
+ .player .in>.row:first-child:has(#pl-min){display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px}
+ .player .in>.row:first-child:has(#pl-min)>.grow{order:-1;flex:0 0 100%;text-align:center}
+ .player .in>.row:first-child:has(#pl-min)>.grow .eyebrow{font-size:11px;line-height:1.25}
+ .player .in>.row:first-child:has(#pl-min) .icon-btn{width:34px;height:34px}
+ .player .in{gap:10px;padding-inline:12px}
+ .player .exhero{padding:12px 14px;gap:6px;border-radius:20px}
+ .player .exhero .p-name{font-size:clamp(22px,7vw,28px);line-height:1.04}
+ .player .p-name{font-size:32px;line-height:1.03}
+ .player .p-set,.player .exhero .p-set{font-size:14px}
+ .player .presence{margin:2px 0;gap:5px}
+ .player .presence .pr{padding:3px 7px;font-size:11px}
+ .patcard{grid-template-columns:minmax(0,1fr) auto auto;gap:5px}
+ .patcard>.grow{grid-column:auto}
+ .patcard .btn{width:auto;padding:7px 8px;font-size:12px}
+}
+@media(max-width:330px){
+ .patcard{grid-template-columns:1fr 1fr}
+ .patcard>.grow{grid-column:1/-1}
+ .patcard .btn{width:100%}
+}
