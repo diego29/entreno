@@ -47,7 +47,7 @@ function atlasSync(){
  const frame=document.getElementById('qAtlas');
  if(!frame)return;
  const a=QF.a,inj=frame.dataset.mode==='zonas';
- frame.contentWindow.syncBody?.(inj?[...zSet(a)]:a.prio||[]);
+ try{frame.contentWindow.syncBody?.(inj?[...zSet(a)]:a.prio||[])}catch(e){qzSwitchAtlas()}
 }
 window.atlasTap=(source,key)=>{
  const frame=document.getElementById('qAtlas');
@@ -55,10 +55,10 @@ window.atlasTap=(source,key)=>{
  if(frame.dataset.mode==='zonas')bzTap(key);else bmTap(key);
 };
 function atlasRefresh(){
- const frame=document.getElementById('qAtlas');
- if(!frame)return qzRedraw();
- const wrap=document.getElementById('atlasActions'),open=wrap.querySelector('details').open;wrap.innerHTML=qzBody(frame.dataset.mode,true);wrap.querySelector('details').open=open;
- document.getElementById('qz-ok').disabled=!qDone(qVis()[QF.i]);
+ const host=$("#qAtlasHost"),wrap=$("#atlasActions");if(!host||!wrap)return;
+ const mode=host.dataset.mode;wrap.innerHTML=qzBody(mode,true);
+ if(host.dataset.view==="2d")host.innerHTML=qzAtlas2D(mode);
+ const q=qVis()[QF.i],ok=$("#qz-ok");if(ok&&q)ok.disabled=!qDone(q);
  atlasSync();
 }
 function qzBody(mode,onlyActions=false){const a=QF.a,sex=a.pers==="mujer"?"mujer":"hombre",inj=mode==="zonas";
@@ -68,12 +68,10 @@ function qzBody(mode,onlyActions=false){const a=QF.a,sex=a.pers==="mujer"?"mujer
     pr.filter(x=>x!=="ning").map(x=>`<span>${esc(PERFIL.lab("prio",x))}</span>`).join("")+(all?"<span>Todo el cuerpo</span>":"");
   const none=inj?(a.zonas||[]).includes("ning"):all;
   const actions=`<div class="qb-chips" aria-live="polite">${chips||`<em>${inj?"Toca la zona que te molesta":"Toca hasta 2 músculos"}</em>`}</div>
-    <details><summary style="padding:12px;text-align:center;cursor:pointer">Seleccionar en vista 2D</summary>
-    <div class="qbody ${inj?"inj":"mus"}"><figure>${CUERPO.svg(sex,"frente",mode,on)}<figcaption>Frente</figcaption></figure><figure>${CUERPO.svg(sex,"espalda",mode,on)}<figcaption>Espalda</figcaption></figure></div>
-    ${inj?"":`<button class="qo qb-abs" aria-pressed="${pr.includes("abdomen")}" data-bm="abdomen">${QCK2}<b>Abdomen</b></button>`}</details>
+    ${inj?"":`<button class="qo qb-abs" aria-pressed="${pr.includes("abdomen")}" data-bm="abdomen">${QCK2}<b>Abdomen</b></button>`}
     <button class="qo qb-none" aria-pressed="${none}" id="${inj?"bz-none":"bm-all"}"><span class="qck">${QCHK}</span><b>${inj?"No tengo molestias":"Todo parejo"}</b></button>`;
   if(onlyActions)return actions;
-  return `<iframe title="Selector corporal 3D" id="qAtlas" data-mode="${mode}" src="../atlas/index.html?mode=${mode}&sex=${sex}" onload="atlasSync()" style="display:block;width:100%;height:clamp(330px,46dvh,530px);border:0;border-radius:20px"></iframe><div id="atlasActions">${actions}</div>`
+  return `<div id="qAtlasHost" data-mode="${mode}" data-view="3d"><iframe title="Selector corporal 3D" id="qAtlas" data-mode="${mode}" src="../atlas/index.html?mode=${mode}&sex=${sex}" onload="atlasSync()" style="display:block;width:100%;height:clamp(330px,46dvh,530px);border:0;border-radius:20px"></iframe></div><button type="button" class="qz-view-toggle" id="qAtlasToggle">Usar vista 2D</button><div id="atlasActions">${actions}</div>`
 }
 function bzTap(k){const a=QF.a,S=zSet(a);if(!/:/.test(k)||S.has(k))S.has(k)?S.delete(k):S.add(k);else S.add(k);zWrite(a,S);navigator.vibrate?.(8);atlasRefresh()}
 function bmTap(k){const a=QF.a;let p=(a.prio||[]).filter(x=>x!=="ning");p=p.includes(k)?p.filter(x=>x!==k):[...p,k];if(p.length>2)p=p.slice(-2);a.prio=p;navigator.vibrate?.(8);atlasRefresh()}
@@ -133,22 +131,57 @@ function wheelInit(){const w=$("#qz-wheel");if(!w)return;const items=[...w.query
   w.addEventListener("keydown",e=>{if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();w.scrollBy({top:e.key==="ArrowDown"?EH:-EH,behavior:"smooth"})}});
   items.forEach((el,i)=>el.onclick=()=>w.scrollTo({top:i*EH,behavior:"smooth"}))}
 function openQuizNow(mode,o={}){
+  qzNavUntil=0;
   const old=o.blank?{}:CLIENT?.perfil?.a||PERF.doc?.a||{};
   const ageOld=o.blank?0:+(CLIENT?.age||0),edad=ageOld?(ageOld<30?"18":ageOld<40?"30":ageOld<50?"40":ageOld<60?"50":"60"):"";
   QF={open:true,demo:!!o.demo,a:{...(edad?{edad}:{}),...(CLIENT?.anim&&!o.blank?{pers:CLIENT.anim==="mujer"?"mujer":"hombre"}:{}),...structuredClone(old)},i:0,dir:1,stage:mode==="solo"&&!o.existing?"name":"q",mode,u:o.u||null,existing:!!o.existing,
     name:o.name||CLIENT?.name||"",fromEdit:false};
   document.querySelector(".tabs").hidden=true;qzDraw();scrollTo(0,0)}
-function qzClose(){anatomyCache=null;QF.open=false;document.querySelector(".tabs").hidden=false;render()}
+function qzClose(){qzStopAtlas();anatomyCache=null;QF.open=false;document.querySelector(".tabs").hidden=false;render()}
 function qzOpt(v,b,s,on,multi,k,extra=""){return `<button class="qo${multi?" m":""}" aria-pressed="${on}" data-qv="${esc(v)}" style="--k:${k}" ${extra}><span class="qck">${QCHK}</span><span><b>${b}</b>${s?`<small>${s}</small>`:""}</span></button>`}
 function qzShell(body,foot,o={}){
+  qzStopAtlas();
   const L=qVis(),n=L.length+(QF.mode==="solo"&&!QF.existing?1:0);
   const pos=QF.stage==="name"?0:QF.stage==="q"?QF.i+(QF.mode==="solo"&&!QF.existing?1:0):n;
   const canBack=!(QF.stage==="q"&&QF.i===0&&QF.mode==="cliente")&&QF.stage!=="done";
   $("#app").innerHTML=`<div class="qz qz-in-${QF.dir>0?"r":QF.dir<0?"l":"0"}">
     <div class="qz-top"><button class="qz-back" id="qz-b" ${canBack?"":"disabled"} aria-label="Regresar">${QBACK}Atrás</button>
       <div class="qz-bar"><i style="width:${Math.round(pos/n*100)}%"></i></div><span class="qz-n">${o.count||`${Math.min(pos+1,n)} de ${n}`}</span></div>
-    <div class="qz-body">${body}</div><div class="qz-foot">${foot}</div></div>`}
+    <div class="qz-body">${body}</div><div class="qz-foot">${foot}</div></div>`;if(QF.dir)scrollTo(0,0);qzWatchAtlas()}
 let anatomyCache=null;
+let qzNavUntil=0,qzAtlasTimer=0,qzAtlasPoll=0;
+const qzStyle=document.createElement("style");
+qzStyle.textContent=`
+.qz .qz-foot{z-index:5;padding:12px 0 max(8px,env(safe-area-inset-bottom));background:var(--bg)}
+.qz .qz-foot .go{min-height:54px;border-radius:999px;font:700 16px var(--body);letter-spacing:0;text-transform:none;background:linear-gradient(120deg,var(--accent),#ff7057);color:#fff;border:1px solid rgba(255,255,255,.14);box-shadow:0 5px 18px #0003;animation:none!important}
+.qz .qz-foot .go:disabled{background:var(--surface);color:var(--muted);border-color:var(--line);opacity:1;box-shadow:none}
+.qz-in-r .qz-body,.qz-in-l .qz-body{animation-duration:.22s}
+.qz .qo,.qz .qz-card,.qz .qz-hero{animation:none}
+.qz-view-toggle{align-self:center;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:10px 18px;font:600 14px var(--body)}
+@media(prefers-reduced-motion:reduce){.qz .qz-body{animation:none!important}}
+`;
+document.head.appendChild(qzStyle);
+function qzStopAtlas(){clearTimeout(qzAtlasTimer);clearInterval(qzAtlasPoll)}
+function qzAtlas2D(mode){
+ const a=QF.a,sex=a.pers==="mujer"?"mujer":"hombre",inj=mode==="zonas",S=inj?zSet(a):null,pr=a.prio||[];
+ const on=inj?k=>S.has(k):k=>pr.includes("ning")||pr.includes(k);
+ return `<div class="qbody ${inj?"inj":"mus"}"><figure>${CUERPO.svg(sex,"frente",mode,on)}<figcaption>Frente</figcaption></figure><figure>${CUERPO.svg(sex,"espalda",mode,on)}<figcaption>Espalda</figcaption></figure></div>`;
+}
+function qzSwitchAtlas(){
+ const host=$("#qAtlasHost");if(!host)return;
+ qzStopAtlas();host.dataset.view="2d";host.innerHTML=qzAtlas2D(host.dataset.mode);
+ const toggle=$("#qAtlasToggle");if(toggle)toggle.hidden=true;
+}
+function qzWatchAtlas(){
+ qzStopAtlas();const frame=$("#qAtlas");if(!frame)return;
+ qzAtlasTimer=setTimeout(()=>{if($("#qAtlas")===frame)qzSwitchAtlas()},8000);
+ qzAtlasPoll=setInterval(()=>{if($("#qAtlas")!==frame){qzStopAtlas();return}
+  try{const status=frame.contentDocument?.getElementById("status")?.textContent||"";
+   if(/No se pudo cargar|Contexto WebGL perdido|Modo Canvas/.test(status))qzSwitchAtlas();
+   else if(/Toca para seleccionar/.test(status))clearTimeout(qzAtlasTimer);
+  }catch(e){qzSwitchAtlas()}
+ },500);
+}
 function quizAnatomy(sex){
   if(anatomyCache?.sex===sex)return anatomyCache.data;
   const read=async(version,count)=>{
@@ -180,7 +213,7 @@ function qzDraw(){
   else if(QUI[q.id])h+=QUI[q.id](q,a);
   else h+=`<div class="qz-opts${q.g?" g2":""}">${q.o.filter(o=>!q.ofilter||q.ofilter(a,o)).map((o,k)=>qzOpt(o[0],o[1],q.hideSub?"":o[2],q.multi?(a[q.id]||[]).includes(o[0]):a[q.id]===o[0],q.multi,k)).join("")}</div>`;
   const last=QF.i===L.length-1;
-  qzShell(h,`<button class="go" id="qz-ok" ${qDone(q)?"":"disabled"}>${last?"Aceptar y ver resumen":"Aceptar"}</button>${QF.mode==="cliente"&&QF.i===0&&!QF.fromEdit?`<button class="qz-skip" id="qz-later">Ahora no</button>`:""}`);
+  qzShell(h,`<button class="go" id="qz-ok" ${qDone(q)?"":"disabled"}>${last?"Ver resumen":"Siguiente"}</button>${QF.mode==="cliente"&&QF.i===0&&!QF.fromEdit?`<button class="qz-skip" id="qz-later">Ahora no</button>`:""}`);
   if(q.id==="edad")wheelInit()}
 function qzPick(btn){
   const q=qVis()[QF.i],v=btn.dataset.qv,a=QF.a;if(!q)return;
@@ -200,15 +233,16 @@ function qzPick(btn){
   const sel=q.perZone&&q.multi?(a[q.id][zk]||[]):a[q.id];
   if(q.multi)box.querySelectorAll(".qo").forEach(b=>b.setAttribute("aria-pressed",String(sel.includes(b.dataset.qv))));
   else box.querySelectorAll(".qo").forEach(b=>b.setAttribute("aria-pressed",String(b===btn)));
-  const ok=$("#qz-ok");if(ok){const was=ok.disabled;ok.disabled=!qDone(q);if(was&&!ok.disabled){ok.classList.remove("ready");void ok.offsetWidth;ok.classList.add("ready")}}
+  const ok=$("#qz-ok");if(ok){const was=ok.disabled;ok.disabled=!qDone(q);if(was&&!ok.disabled){ok.classList.remove("ready");ok.classList.add("ready")}}
   if(QREDRAW.has(q.id))qzRedraw()}
 function qzNext(){
-  if(QF.stage==="name"){const n=($("#qz-name")?.value||"").trim();if(!n)return;QF.name=n;QF.stage="q";QF.i=0;QF.dir=1;return qzDraw()}
-  const L=qVis(),q=L[QF.i];if(!q||!qDone(q))return;QF.dir=1;
+  if(Date.now()<qzNavUntil)return;
+  if(QF.stage==="name"){const n=($("#qz-name")?.value||"").trim();if(!n)return;qzNavUntil=Date.now()+240;QF.name=n;QF.stage="q";QF.i=0;QF.dir=1;return qzDraw()}
+  const L=qVis(),q=L[QF.i];if(!q||!qDone(q))return;qzNavUntil=Date.now()+240;QF.dir=1;
   if(QF.fromEdit){const k=L.findIndex((x,j)=>j>QF.i&&!qDone(x));if(k<0){QF.fromEdit=false;QF.stage="s";return qzDraw()}QF.i=k;return qzDraw()}
   if(QF.i<L.length-1){QF.i++;return qzDraw()}
   QF.stage="s";qzDraw()}
-function qzBack(){QF.dir=-1;
+function qzBack(){if(Date.now()<qzNavUntil)return;qzNavUntil=Date.now()+240;QF.dir=-1;
   if(QF.stage==="e"){QF.stage="s";return qzDraw()}
   if(QF.stage==="s"){QF.stage="q";QF.i=qVis().length-1;return qzDraw()}
   if(QF.stage==="name"){if(QF.demo)return qzClose();anatomyCache=null;QF.open=false;return newUser()}
@@ -289,6 +323,8 @@ async function buildDemo(){
   catch(e){QF.stage="s";qzShell(`<p class="qz-sec">Cliente de ejemplo</p><h1>No se pudo crear</h1><p class="qz-help">Revisa tu internet e intenta otra vez.<br><small>${esc(e?.code||e?.message||"")}</small></p>`,`<button class="go" id="qz-yes">Reintentar</button>`,{count:"Error"})}}
 document.addEventListener("click",e=>{
   if(!QF.open)return;
+  if(Date.now()<qzNavUntil)return;
+  if(e.target.closest("#qAtlasToggle"))return qzSwitchAtlas();
   const bz=e.target.closest("[data-bz]");if(bz)return bzTap(bz.dataset.bz);
   const bm=e.target.closest("[data-bm]");if(bm)return bmTap(bm.dataset.bm);
   const wd=e.target.closest("[data-wd]");if(wd)return wdTap(wd.dataset.wd);
