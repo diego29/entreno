@@ -3146,7 +3146,6 @@ function doneHTML(p){
     <button class="btn primary block done-btn" id="pl-save">Guardar en progreso</button>
     <button class="btn block danger" id="pl-discard" data-label="Descartar entrenamiento">Descartar entrenamiento</button>`;
 }
-async function confirmedWorkoutWrite(path,data){try{await S.db.doc(path).set(data,{confirm:true});return true}catch(e){toast("Guardado sin confirmar. Puedes reintentar.");return false}}
 const savingWorkouts=new Set();
 async function saveWorkout(p,o={}){
   if(savingWorkouts.has(p.clientId))return false;
@@ -3158,15 +3157,14 @@ async function saveWorkout(p,o={}){
   /* la fecha es la del día en que EMPEZÓ la rutina, aunque se guarde después de medianoche */
   const date=isoD(new Date(p.startedAt||Date.now()));
   const sessionKey=encodeURIComponent(p.clientId)+"-"+String(p.startedAt);
-  if(!p.sessionSaved){const st=stats(p);
-    const ok=await confirmedWorkoutWrite("sessions/p0-"+sessionKey,{clientId:p.clientId,date,day:p.day,title:p.title||p.dayName,energyStart:p.energyStart||"",energyEnd:p.energyEnd||"",
-      cardio:{machine:p.cardio?.machine||"",min:p.cardio?.min||"",km:p.cardio?.km||""},cardioPlan:p.cardioPlan||null,notes:(p.notes||"").trim(),minutes:st.min,sets:st.sets,volumeKg:st.vol,feel:st.f,startedAt:p.startedAt||0,...(auto?{auto:true}:{}),...(p.dl?{dl:true}:{}),...progPayloadP(p),createdAt:Date.now()});
-    if(!ok){fail();return false}p.sessionSaved=true;persist()}
+  const items=[];const st=stats(p);
+  if(!p.sessionSaved){
+    items.push({path:"sessions/p0-"+sessionKey,data:{clientId:p.clientId,date,day:p.day,title:p.title||p.dayName,energyStart:p.energyStart||"",energyEnd:p.energyEnd||"",
+      cardio:{machine:p.cardio?.machine||"",min:p.cardio?.min||"",km:p.cardio?.km||""},cardioPlan:p.cardioPlan||null,notes:(p.notes||"").trim(),minutes:st.min,sets:st.sets,volumeKg:st.vol,feel:st.f,startedAt:p.startedAt||0,...(auto?{auto:true}:{}),...(p.dl?{dl:true}:{}),...progPayloadP(p),createdAt:Date.now()}});}
   for(let i=0;i<p.exercises.length;i++){const sets=p.results[i].filter(Boolean);if(!sets.length)continue;
-    const note=(p.exNotes?.[i]||"").trim();const ok=await confirmedWorkoutWrite("logs/p0-"+sessionKey+"-"+i,{clientId:p.clientId,date,day:p.day,exName:p.exercises[i].name,sets,base:{w:baseW(p.exercises[i]),reps:p.exercises[i].reps||""},...(p.energyStart?{en:p.energyStart}:{}),...(p.dl?{dl:true}:{}),...(note?{note}:{}),createdAt:Date.now()});
-    if(!ok){fail();return false}
-    p.results[i]=p.results[i].map(()=>null);persist(); /* lo ya guardado no se duplica si reintentas */
+    const note=(p.exNotes?.[i]||"").trim();items.push({path:"logs/p0-"+sessionKey+"-"+i,data:{clientId:p.clientId,date,day:p.day,exName:p.exercises[i].name,sets,base:{w:baseW(p.exercises[i]),reps:p.exercises[i].reps||""},...(p.energyStart?{en:p.energyStart}:{}),...(p.dl?{dl:true}:{}),...(note?{note}:{}),createdAt:Date.now()}});
   }
+  try{await S.db.batchSet(items,{confirm:true})}catch(e){fail();toast("Guardado sin confirmar. Puedes reintentar.");return false}
   const name=p.clientName;
   if(auto){endSession(p.clientId);if(!OPEN)render();return true}
   S.progClient=p.clientId;endSession(p.clientId);toast(`Entrenamiento de ${name} guardado`);
