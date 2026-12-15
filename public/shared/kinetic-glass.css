@@ -34,3 +34,31 @@ body,.player{background:var(--kg-backdrop);background-repeat:no-repeat;backgroun
  .btn.primary,.go{transition:transform .2s cubic-bezier(.34,1.56,.64,1),box-shadow .2s ease}
  .btn.primary:active,.go:active{transform:scale(.96)}
 }
+
+/* Compact responsive geometry: preserve the original component metrics and glass paint.
+   Large-text mode must not zoom the entire layout (fixed controls lose usable width). */
+html.bigtext body{zoom:1}
+html.bigtext .sub,html.bigtext .muted{line-height:1.5}
+@media(max-width:480px){
+ .player .in>.row:first-child:has(#pl-min){display:grid;grid-template-columns:repeat(3,minmax(0,38px)) minmax(0,1fr) repeat(2,minmax(0,38px));gap:5px;align-items:center}
+ .player .in>.row:first-child:has(#pl-min):not(:has(#pl-ping)){grid-template-columns:repeat(2,minmax(0,38px)) minmax(0,1fr) repeat(2,minmax(0,38px))}
+ .player .in>.row:first-child:has(#pl-min)>.grow{min-width:0;overflow-wrap:normal}
+ .player .in>.row:first-child:has(#pl-min)>.grow .eyebrow{white-space:normal;overflow-wrap:normal;letter-spacing:.04em;font-size:10px;line-height:1.25}
+ .player .in>.row:first-child:has(#pl-min) .icon-btn{width:38px;height:38px}
+ .patcard{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px}
+ .patcard .btn{padding:8px 10px;font-size:13px;white-space:nowrap}
+ .patcard .eyebrow{letter-spacing:.06em}
+ .energy{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+ .energy button{min-width:0;font-size:20px;padding:14px 4px}
+ .fab{font-size:14px;padding:11px 14px}
+}
+@media(max-width:350px){
+ .player .in>.row:first-child:has(#pl-min){display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px}
+ .player .in>.row:first-child:has(#pl-min)>.grow{order:-1;flex:0 0 100%;text-align:center}
+ .patcard{grid-template-columns:1fr 1fr}
+ .patcard>.grow{grid-column:1/-1}
+ .patcard .btn{width:100%}
+ .player .p-name{font-size:34px}
+ .tabs .tab{font-size:12px!important;padding-inline:5px!important}
+ .tabs .tab.on svg{width:16px!important;margin-right:4px}
+}
