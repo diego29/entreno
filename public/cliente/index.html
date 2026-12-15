@@ -13,7 +13,7 @@
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js">
-<link rel="preload" as="script" href="../shared/perfil.js?v=160">
+<link rel="preload" as="script" href="../shared/perfil.js?v=184">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="../icons/cliente-192.png">
 <link rel="apple-touch-icon" href="../icons/cliente-192.png">
@@ -864,7 +864,7 @@ body{background:var(--kg-app-bg);background-repeat:no-repeat;min-height:100dvh}
 <script src="../shared/liquid.js" defer></script>
 <div id="player" class="player" hidden></div>
 <div id="layer"></div>
-<script src="../shared/perfil.js?v=160"></script>
+<script src="../shared/perfil.js?v=184"></script>
 
 
 <script>
@@ -2308,7 +2308,7 @@ async function qzOpen(...args){
   openingQuiz=true;
   try{
     await Promise.all([feature('../shared/armar.js?v=173'),feature('../shared/cuerpo.js?v=161')]);
-    await feature('preguntas-v179.js?v=182quiz');
+    await feature('preguntas-v179.js?v=184quiz');
     openQuizNow(...args)
   }catch(err){console.warn(err);toast('No se pudo abrir el cuestionario. Revisa tu conexión y vuelve a intentar.')}
   finally{openingQuiz=false}
