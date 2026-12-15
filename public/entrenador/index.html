@@ -3146,18 +3146,24 @@ function doneHTML(p){
     <button class="btn primary block done-btn" id="pl-save">Guardar en progreso</button>
     <button class="btn block danger" id="pl-discard" data-label="Descartar entrenamiento">Descartar entrenamiento</button>`;
 }
+async function confirmedWorkoutWrite(path,data){try{await S.db.doc(path).set(data,{confirm:true});return true}catch(e){toast("Guardado sin confirmar. Puedes reintentar.");return false}}
+const savingWorkouts=new Set();
 async function saveWorkout(p,o={}){
+  if(savingWorkouts.has(p.clientId))return false;
+  savingWorkouts.add(p.clientId);
+  try {
   const auto=!!o.auto;const btn=auto?null:$("#pl-save");const fail=()=>{if(btn){btn.disabled=false;btn.textContent="Reintentar guardar"}};
   if(btn){btn.disabled=true;btn.textContent="Guardando…"}
   if(auto)p.autoEnd=true;
   /* la fecha es la del día en que EMPEZÓ la rutina, aunque se guarde después de medianoche */
   const date=isoD(new Date(p.startedAt||Date.now()));
+  const sessionKey=encodeURIComponent(p.clientId)+"-"+String(p.startedAt);
   if(!p.sessionSaved){const st=stats(p);
-    const ok=await save("sessions/w"+uid(),{clientId:p.clientId,date,day:p.day,title:p.title||p.dayName,energyStart:p.energyStart||"",energyEnd:p.energyEnd||"",
+    const ok=await confirmedWorkoutWrite("sessions/p0-"+sessionKey,{clientId:p.clientId,date,day:p.day,title:p.title||p.dayName,energyStart:p.energyStart||"",energyEnd:p.energyEnd||"",
       cardio:{machine:p.cardio?.machine||"",min:p.cardio?.min||"",km:p.cardio?.km||""},cardioPlan:p.cardioPlan||null,notes:(p.notes||"").trim(),minutes:st.min,sets:st.sets,volumeKg:st.vol,feel:st.f,startedAt:p.startedAt||0,...(auto?{auto:true}:{}),...(p.dl?{dl:true}:{}),...progPayloadP(p),createdAt:Date.now()});
     if(!ok){fail();return false}p.sessionSaved=true;persist()}
   for(let i=0;i<p.exercises.length;i++){const sets=p.results[i].filter(Boolean);if(!sets.length)continue;
-    const note=(p.exNotes?.[i]||"").trim();const ok=await save("logs/g"+uid(),{clientId:p.clientId,date,day:p.day,exName:p.exercises[i].name,sets,base:{w:baseW(p.exercises[i]),reps:p.exercises[i].reps||""},...(p.energyStart?{en:p.energyStart}:{}),...(p.dl?{dl:true}:{}),...(note?{note}:{}),createdAt:Date.now()});
+    const note=(p.exNotes?.[i]||"").trim();const ok=await confirmedWorkoutWrite("logs/p0-"+sessionKey+"-"+i,{clientId:p.clientId,date,day:p.day,exName:p.exercises[i].name,sets,base:{w:baseW(p.exercises[i]),reps:p.exercises[i].reps||""},...(p.energyStart?{en:p.energyStart}:{}),...(p.dl?{dl:true}:{}),...(note?{note}:{}),createdAt:Date.now()});
     if(!ok){fail();return false}
     p.results[i]=p.results[i].map(()=>null);persist(); /* lo ya guardado no se duplica si reintentas */
   }
@@ -3166,6 +3172,7 @@ async function saveWorkout(p,o={}){
   S.progClient=p.clientId;endSession(p.clientId);toast(`Entrenamiento de ${name} guardado`);
   if(!OPEN){S.tab="progreso";S.progEx=null;S.clientId=null;window.scrollTo(0,0);render()}
   return true
+  } finally { savingWorkouts.delete(p.clientId); }
 }
 /* ---- Cierre automático: a las 11 pm del día en que empezó, toda rutina abierta se guarda como terminada ese día ---- */
 function closeAt(t){const d=new Date(t);d.setHours(23,0,0,0);return t>=d.getTime()?t+4*3600e3:d.getTime()}
