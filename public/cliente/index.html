@@ -1923,15 +1923,16 @@ function drawDone(){const st=stats();
     ${cardioEndHTML()}
 
     <div class="spacer"></div><button class="go" id="p-save">Enviar a ${esc(ME.trainer)}</button></div>`}
-async function finish(o={}){const auto=!!o.auto;if(auto)P.autoEnd=true;const st=stats();const date=iso(new Date(P.startedAt||Date.now()));const btn=auto?{}:$("#p-save");btn.disabled=true;btn.textContent="Enviando…";
-  const rid=()=>Math.random().toString(36).slice(2,8)+Date.now().toString(36);
+let finishingC=false;
+async function finish(o={}){if(finishingC||!P)return;const auto=!!o.auto;if(auto)P.autoEnd=true;const st=stats();const date=iso(new Date(P.startedAt||Date.now()));const btn=auto?{}:$("#p-save");btn.disabled=true;btn.textContent="Enviando…";
+  const sessionKey=encodeURIComponent(CID)+"-"+String(P.startedAt);
   const items=[];
   P.res.forEach((r,i)=>{const d=r.filter(Boolean);if(!d.length)return;const e=P.ex[i],u=uOf(e);
-    items.push({path:"logs/g"+rid(),data:{clientId:CID,date,day:P.k,exName:e.name,...(e.swapFrom?{swapFrom:e.swapFrom}:{}),...(hurtOf(e.swapFrom||e.name)||hurtOf(e.name)?{hurt:(hurtOf(e.swapFrom||e.name)||hurtOf(e.name)).zona}:{}),by:"cliente",createdAt:Date.now(),...(P.energyStart?{en:P.energyStart}:{}),
+    items.push({path:"logs/p0-"+sessionKey+"-"+i,data:{clientId:CID,date,day:P.k,exName:e.name,...(e.swapFrom?{swapFrom:e.swapFrom}:{}),...(hurtOf(e.swapFrom||e.name)||hurtOf(e.name)?{hurt:(hurtOf(e.swapFrom||e.name)||hurtOf(e.name)).zona}:{}),by:"cliente",createdAt:Date.now(),...(P.energyStart?{en:P.energyStart}:{}),
       sets:d.map(x=>({reps:String(x.reps),w:x.w,unit:u,weight:x.w?`${x.w} ${u}`:"",...(x.feel?{feel:x.feel}:{}),...(x.plates?{plates:x.plates,bar:x.bar??0,load:e.load}:{}),...(x.xp?{xp:x.xp,base:x.base}:{}),...(x.t?{t:x.t}:{}),...(x.tgt?{tgt:x.tgt}:{})})),base:{w:baseW(e),reps:e.reps||""},...(P.dl?{dl:true}:{})}})});
-  items.push({path:"sessions/w"+rid(),data:{clientId:CID,date,day:P.k,title:P.title,by:"cliente",energyStart:P.energyStart||"",energyEnd:P.energyEnd||"",minutes:st.min,sets:st.sets,volumeKg:st.vol,
+  items.push({path:"sessions/p0-"+sessionKey,data:{clientId:CID,date,day:P.k,title:P.title,by:"cliente",energyStart:P.energyStart||"",energyEnd:P.energyEnd||"",minutes:st.min,sets:st.sets,volumeKg:st.vol,
     cardio:{machine:P.cardio.machine||"",min:P.cardio.min||"",km:P.cardio.km||""},cardioPlan:P.cardioPlan||null,notes:(P.notes||"").trim(),startedAt:P.startedAt||0,...(auto?{auto:true}:{}),...(P.dl?{dl:true}:{}),...(P.hurt?.length?{hurt:P.hurt}:{}),...progPayload(),createdAt:Date.now()}});
-  try{await Promise.race([FB.db.batchSet(items),new Promise(r=>setTimeout(r,4000))])}catch(e){btn.disabled=false;btn.textContent="Reintentar";toast("No se pudo enviar: "+(e?.code||"intenta de nuevo"));return}
+  finishingC=true;saveP();try{await FB.db.batchSet(items,{confirm:true})}catch(e){btn.disabled=false;btn.textContent="Reintentar";toast("Guardado sin confirmar. Tu sesión sigue disponible.");return}finally{finishingC=false}
   if(!auto){const en=k=>ENERGY[k]?.t||"–";const n=(P.notes||"").trim();const cd=P.cardio?.min?` · cardio ${P.cardio.min} min${P.cardio.machine?" "+P.cardio.machine.toLowerCase():""}`:"";
    const pg=nextSummary().filter(x=>x.kind==="peso");const pgt=pg.length?` · ↑ sube peso en ${pg.slice(0,2).map(x=>x.ex).join(", ")}${pg.length>2?"…":""}`:"";
    notifyTrainer(`${ME.name||"Tu cliente"} terminó ${P.title||"su entreno"}`,`${st.sets} series · ${st.min} min · energía ${en(P.energyStart)} → ${en(P.energyEnd)}${cd}${pgt}${P.hurt?.length?` · ⚠ molestia: ${P.hurt.map(h=>PERFIL.ZN[h.zona].toLowerCase()+" en "+h.ex).join(", ")}`:""}${n?` · “${n.slice(0,140)}”`:""}`,"entrenador/")}
