@@ -147,12 +147,12 @@ function qzShell(body,foot,o={}){
   $("#app").innerHTML=`<div class="qz qz-in-${QF.dir>0?"r":QF.dir<0?"l":"0"}">
     <div class="qz-top"><button class="qz-back" id="qz-b" ${canBack?"":"disabled"} aria-label="Regresar">${QBACK}Atrás</button>
       <div class="qz-bar"><i style="width:${Math.round(pos/n*100)}%"></i></div><span class="qz-n">${o.count||`${Math.min(pos+1,n)} de ${n}`}</span></div>
-    <div class="qz-body">${body}</div><div class="qz-foot">${foot}</div></div>`;if(QF.dir)scrollTo(0,0);qzWatchAtlas()}
+    <div class="qz-body">${body}</div><div class="qz-foot">${foot}</div></div>`;if(QF.dir)scrollTo(0,0);qzWatchAtlas();const next=$("#qz-ok");if(next){next.type="button";next.onclick=e=>{e.preventDefault();e.stopPropagation();qzNext()}}}
 let anatomyCache=null;
 let qzNavUntil=0,qzAtlasTimer=0,qzAtlasPoll=0;
 const qzStyle=document.createElement("style");
 qzStyle.textContent=`
-.qz .qz-foot{z-index:5;padding:12px 0 max(8px,env(safe-area-inset-bottom));background:var(--bg)}
+.qz .qz-foot{z-index:5;padding:12px 0 max(8px,env(safe-area-inset-bottom));background:transparent}
 .qz .qz-foot .go{min-height:54px;border-radius:999px;font:700 16px var(--body);letter-spacing:0;text-transform:none;background:linear-gradient(120deg,var(--accent),#ff7057);color:#fff;border:1px solid rgba(255,255,255,.14);box-shadow:0 5px 18px #0003;animation:none!important}
 .qz .qz-foot .go:disabled{background:var(--surface);color:var(--muted);border-color:var(--line);opacity:1;box-shadow:none}
 .qz-in-r .qz-body,.qz-in-l .qz-body{animation-duration:.22s}
@@ -204,7 +204,7 @@ function qzDraw(){
   if(QF.stage==="e")return qzEdit();
   const L=qVis();QF.i=Math.max(0,Math.min(QF.i,L.length-1));const q=L[QF.i],a=QF.a;
   if(a.pers&&canWarm()&&typeof DecompressionStream==='function'&&L.slice(QF.i+1,QF.i+4).some(v=>['prio','zonas'].includes(v.id))){
-    const sex=a.pers;idleReps(()=>{if(canWarm()&&QF.open&&QF.a.pers===sex)window.repsAnatomy(sex)})
+    const sex=a.pers;try{idleReps(()=>{if(canWarm()&&QF.open&&QF.a.pers===sex)window.repsAnatomy(sex)?.catch(()=>{})})}catch(e){console.warn("Quiz precarga",e)}
   }
   const hh=q.hf?q.hf(a):q.h;
   let h=`<p class="qz-sec">${q.sec}</p><h1>${q.t}</h1>${hh?`<p class="qz-help">${hh}</p>`:""}`;
@@ -238,7 +238,7 @@ function qzPick(btn){
 function qzNext(){
   if(Date.now()<qzNavUntil)return;
   if(QF.stage==="name"){const n=($("#qz-name")?.value||"").trim();if(!n)return;qzNavUntil=Date.now()+240;QF.name=n;QF.stage="q";QF.i=0;QF.dir=1;return qzDraw()}
-  const L=qVis(),q=L[QF.i];if(!q||!qDone(q))return;qzNavUntil=Date.now()+240;QF.dir=1;
+  const L=qVis(),q=L[QF.i];if(!q||!qDone(q)){toast("Selecciona una respuesta para continuar");return}qzNavUntil=Date.now()+240;QF.dir=1;
   if(QF.fromEdit){const k=L.findIndex((x,j)=>j>QF.i&&!qDone(x));if(k<0){QF.fromEdit=false;QF.stage="s";return qzDraw()}QF.i=k;return qzDraw()}
   if(QF.i<L.length-1){QF.i++;return qzDraw()}
   QF.stage="s";qzDraw()}
@@ -328,11 +328,11 @@ document.addEventListener("click",e=>{
   const bz=e.target.closest("[data-bz]");if(bz)return bzTap(bz.dataset.bz);
   const bm=e.target.closest("[data-bm]");if(bm)return bmTap(bm.dataset.bm);
   const wd=e.target.closest("[data-wd]");if(wd)return wdTap(wd.dataset.wd);
-  if(e.target.closest("#bz-none")){const a=QF.a;a.zonas=(a.zonas||[]).includes("ning")?[]:["ning"];a.lado={};a.nivel={};a.mov={};return atlasRefresh()}
-  if(e.target.closest("#bm-all")){const a=QF.a;a.prio=(a.prio||[]).includes("ning")?[]:["ning"];return atlasRefresh()}
+  if(e.target.closest("#bz-none")){const a=QF.a;a.zonas=["ning"];a.lado={};a.nivel={};a.mov={};return atlasRefresh()}
+  if(e.target.closest("#bm-all")){const a=QF.a;a.prio=["ning"];return atlasRefresh()}
   const o=e.target.closest(".qo[data-qv]");if(o)return qzPick(o);
   const ed=e.target.closest("[data-qe]");if(ed){QF.dir=1;if(ed.dataset.qe==="name"){QF.stage="name";return qzDraw()}QF.stage="q";QF.i=+ed.dataset.qe;QF.fromEdit=true;return qzDraw()}
-  if(e.target.closest("#qz-ok"))return qzNext();
+  if(e.target.closest("#qz-ok"))return;
   if(e.target.closest("#qz-b"))return qzBack();
   if(e.target.closest("#qz-no")){QF.dir=1;QF.stage="e";return qzDraw()}
   if(e.target.closest("#qz-sum")){QF.dir=-1;QF.stage="s";return qzDraw()}
