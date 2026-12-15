@@ -2308,7 +2308,7 @@ async function qzOpen(...args){
   openingQuiz=true;
   try{
     await Promise.all([feature('../shared/armar.js?v=173'),feature('../shared/cuerpo.js?v=161')]);
-    await feature('preguntas-v179.js?v=184quiz');
+    await feature('preguntas-v179.js?v=185fotos');
     openQuizNow(...args)
   }catch(err){console.warn(err);toast('No se pudo abrir el cuestionario. Revisa tu conexión y vuelve a intentar.')}
   finally{openingQuiz=false}
