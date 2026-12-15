@@ -1,6 +1,6 @@
 // Cambiar la URL o la versión del grupo al sustituir un modelo.
-const CACHE='entreno-v189',BODY='reps-body-v1',GEAR='reps-gear-v1',LIB='reps-static-v1';
-const SHELL=['./cliente/','./shared/perfil.js?v=160','./shared/fb.js?v=179',
+const CACHE='entreno-v190',BODY='reps-body-v1',GEAR='reps-gear-v1',LIB='reps-static-v1';
+const SHELL=['./cliente/','./cliente/preguntas-v179.js?v=190fotos','./shared/perfil.js?v=184','./shared/fb.js?v=179',
  './shared/kinetic-glass.css?v=187','./shared/firebase-config.js','./shared/liquid.js','./shared/liquid.css?v=93',
  './cliente/manifest.webmanifest','./icons/cliente-192.png'];
 self.addEventListener('install',e=>e.waitUntil((async()=>{
@@ -43,9 +43,12 @@ self.addEventListener('fetch',e=>{
   // a response fetched for another iframe URL or change its navigation mode.
   // Rig, atlas, scripts and GLB assets still use persistent caches.
   if(own&&['/anim/visor-ejercicios.html','/anim/visor.html'].includes(path))return;
+  const clientPage=own&&['/cliente/','/cliente/index.html'].includes(path);
+  const quiz=own&&path==='/cliente/preguntas-v179.js';
+  const fresh=clientPage||quiz;
   const common=own&&['/cliente/','/atlas/index.html'].includes(path);
   // Los documentos estáticos leen los parámetros desde location.search.
-  const key=common?url.origin+path:req;
+  const key=clientPage?url.origin+'/cliente/':common?url.origin+path:req;
   const id=bucket+' '+(common?path:req.url)+' '+req.mode;
   let finish;
   e.waitUntil(new Promise(resolve=>{finish=resolve}));
@@ -53,16 +56,23 @@ self.addEventListener('fetch',e=>{
     const c=await caches.open(bucket).catch(()=>null);
     const hit=await c?.match(key).catch(()=>null);
     const refresh=bucket===CACHE&&(common||req.mode==='navigate'||!url.search);
-    if(hit&&!refresh){finish();return hit}
+    if(hit&&!refresh&&!fresh){finish();return hit}
     let work=inflight.get(id);
     if(!work){
-      const response=fetch(req);
+      const response=fresh?fetch(req,{cache:'no-cache'}):fetch(req);
       const stored=response.then(r=>{
         if(c&&(r.ok||r.type==='opaque')&&!r.redirected)return c.put(key,r.clone())
       }).catch(()=>{}).finally(()=>inflight.delete(id));
       work={response,stored};inflight.set(id,work)
     }
     work.stored.then(finish);
+    if(fresh&&hit){
+      const live=await Promise.race([
+        work.response.catch(()=>null),
+        new Promise(resolve=>setTimeout(()=>resolve(null),3000))
+      ]);
+      return live?.ok?live.clone():hit
+    }
     if(hit)return hit;
     const r=await work.response;return r.clone()
   })().catch(err=>{finish();throw err}))

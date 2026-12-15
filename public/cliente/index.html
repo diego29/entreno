@@ -854,7 +854,11 @@ body{background:var(--kg-app-bg);background-repeat:no-repeat;min-height:100dvh}
 .qsent .qo.qphoto .qpt{padding:10px 12px;flex:1}
 </style>
 <link rel="stylesheet" href="../shared/kinetic-glass.css?v=187">
-</head><body>
+<style>
+.qz .qt.q-life .qt-i.qphoto .qpx{height:auto;aspect-ratio:4/3;flex:none;background-position:center}
+.qz .qt.q-life .qt-i.qphoto:last-child .qpx{width:108px;height:81px}
+.qz .qt.q-life .qt-i.qphoto[aria-pressed=true] .qpx{transform:none}
+</style></head><body>
 <div class="wrap" id="app"><div class="welcome" role="status"><div class="wl-top"><h1>Reps</h1><p class="wl-tag">Preparando tu entrenamiento…</p></div></div></div>
 <nav hidden class="tabs" aria-label="Secciones"><div>
   <button class="tab on" data-tab="hoy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Hoy</button>
@@ -2308,7 +2312,7 @@ async function qzOpen(...args){
   openingQuiz=true;
   try{
     await Promise.all([feature('../shared/armar.js?v=173'),feature('../shared/cuerpo.js?v=161')]);
-    await feature('preguntas-v179.js?v=185fotos');
+    await feature('preguntas-v179.js?v=190fotos');
     openQuizNow(...args)
   }catch(err){console.warn(err);toast('No se pudo abrir el cuestionario. Revisa tu conexión y vuelve a intentar.')}
   finally{openingQuiz=false}

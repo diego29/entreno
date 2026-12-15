@@ -90,7 +90,7 @@ const QUI={
     return `<div class="wheel"><div class="wh-sel" aria-hidden="true"></div><div class="wh" id="qz-wheel" tabindex="0" aria-label="Edad">${it}</div></div><p class="wh-cap">Edad seleccionada: <b id="qz-age">${a.edadN}</b></p>`},
   pers:(q,a)=>`<div class="qz-opts qpers">${qOpts(q,a).map((x,k)=>`<button class="qo qp-card" aria-pressed="${qOn(q,a,x[0])}" data-qv="${x[0]}" style="--k:${k}"><img src="../img/qz/${x[0]}-perfil.jpg" alt="${x[1]}">${QCK2}<span class="qp-lbl"><b>${x[1]}</b><small>${x[0]==="hombre"?"Fotos y cuerpo masculino":"Fotos y cuerpo femenino"}</small></span></button>`).join("")}</div>`,
   exp:(q,a)=>`<div class="qz-opts">${qOpts(q,a).map((x,k)=>`<button class="qo qlv" aria-pressed="${qOn(q,a,x[0])}" data-qv="${x[0]}" style="--k:${k}"><span class="lv">${[0,1,2,3].map(i=>`<i class="${i<=k?"f":""}"></i>`).join("")}</span><b>${x[1]}</b></button>`).join("")}</div>`,
-  act:(q,a)=>qPhotoTiles(q,a,(v,s)=>`${s}-dia-${({sentado:1,pie:2,fisico:3})[v]}.jpg`,{cls:"odd"}),
+  act:(q,a)=>qPhotoTiles(q,a,(v,s)=>`${s}-dia-${({sentado:1,pie:2,fisico:3})[v]}.jpg`,{cls:"odd q-life"}),
   lugar:(q,a)=>{const o=qOpts(q,a),s=qSex(a);const card=x=>`<button class="qo ql" aria-pressed="${qOn(q,a,x[0])}" data-qv="${x[0]}" style="--k:${x[0]==="gym"?0:1}"><span class="ql-img" style="background-image:url(../img/qz/lugar-${x[0]}.jpg)"></span><span class="ql-t"><b>${x[1]}</b><small>${x[0]==="gym"?"Máquinas, poleas y pesos libres":"Con lo que tengas a la mano"}</small></span>${QCK2}</button>`;
     return `<div class="qz-opts qlug">${o.filter(x=>x[0]!=="ambos").map(card).join("")}
       <button class="qo ql2" aria-pressed="${qOn(q,a,"ambos")}" data-qv="ambos" style="--k:2"><span class="ql2-th"><i style="background-image:url(../img/qz/lugar-gym.jpg)"></i><i style="background-image:url(../img/qz/${s}-musculo.jpg)"></i></span><span><b>Las dos</b><small>Unos días gym y otros en casa</small></span>${QCK2}</button></div>`},
@@ -105,7 +105,7 @@ const QUI={
       <div class="qweek">${DLET.map(([k,l])=>`<button class="${on.has(k)?"on":""}" data-wd="${k}" aria-pressed="${on.has(k)}" aria-label="${{lun:"Lunes",mar:"Martes",mie:"Miércoles",jue:"Jueves",vie:"Viernes",sab:"Sábado",dom:"Domingo"}[k]}">${l}</button>`).join("")}</div><p class="qz-help" style="text-align:center">${n?`Toca los días para cambiarlos · ${n} días`:"Elige cuántos días, o toca los días de la semana"}</p>`},
   dur:(q,a)=>{const fr={20:.35,45:.72,60:1};return `<div class="qz-opts">${qOpts(q,a).map((x,k)=>`<button class="qo qdur" aria-pressed="${qOn(q,a,x[0])}" data-qv="${x[0]}" style="--k:${k}"><svg class="ring" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18"/><circle class="v" cx="22" cy="22" r="18" stroke-dasharray="${(fr[x[0]]*113).toFixed(0)} 113" transform="rotate(-90 22 22)"/><text x="22" y="26.5">${x[0]}${x[0]==="60"?"+":""}</text></svg><span><b>${x[1].split(" · ")[0]}</b><small>${x[2]||""}</small></span></button>`).join("")}</div>`},
   prio:()=>qzBody("musculos"),
-  abs:(q,a)=>qPhotoTiles(q,a,(v,s)=>`${s}-abs-${({si:1,alg:2,no:3})[v]}.jpg`,{cls:"odd",nosub:1}),
+  abs:(q,a)=>qPhotoTiles(q,a,(v,s)=>`${s}-abs-${({si:1,alg:2,no:3})[v]}.jpg`,{cls:"odd q-life",nosub:1}),
   cardio:(q,a)=>qzTiles(q,a,{cols:3,art:x=>{const n={no:0,poco:1,medio:2}[x[0]];return `<span class="qbars">${[0,1,2].map(i=>`<i class="${i<n?"f":""}" style="height:${8+i*7}px"></i>`).join("")}</span>`}}),
   cmaq:(q,a)=>qPhotoTiles(q,a,QCMAQ,{cls:"odd",nosub:1}),
   zonas:()=>qzBody("zonas")};
