@@ -59,6 +59,7 @@ function viewMas(){const it=(attr,ic,t,s)=>`<button class="mrow" ${attr}><span c
     ${it('data-tab="semana"','<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',"Semana","Tu rutina de la semana")}
     ${it('data-tab="progreso"','<path d="M3 20h18M5 16l4-5 4 3 6-8"/>',"Mi progreso","Tus pesos y récords")}</div>
     <div class="eyebrow" style="margin:18px 0 8px">Coach</div><div class="card mlist">
+    ${it('id="coach-method"','<path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>',"Mi metodología","Define cómo programas y evalúas el progreso")}
     ${it('data-cgo="plantillas"','<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',"Rutinas","Plantillas para armar semanas")}
     ${it('data-cgo="biblioteca"','<path d="M2 12h3M19 12h3M5 8v8M19 8v8M8 6v12M16 6v12M8 12h8"/>',"Biblioteca","Ejercicios, fotos y 3D")}
     ${it('data-cgo="progreso"','<path d="M3 20h18M5 16l4-5 4 3 6-8"/>',"Progreso de clientes","Gráficas por cliente y ejercicio")}
@@ -66,3 +67,43 @@ function viewMas(){const it=(attr,ic,t,s)=>`<button class="mrow" ${attr}><span c
     ${it('data-cgo="settings"','<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',"Ajustes del panel","Tu nombre, teléfono y avisos")}</div>
     ${WAIT.length?`<div class="eyebrow" style="margin:18px 0 8px">Coaches en espera · ${WAIT.length}</div><div class="card mlist">${WAIT.map(w=>`<a class="mrow" style="text-decoration:none;color:inherit" ${w.phone?`href="https://wa.me/${esc(String(w.phone).replace(/\D/g,""))}" target="_blank"`:w.email?`href="mailto:${esc(w.email)}"`:""}><span class="grow"><b>${esc(w.name||"Coach")}</b><small>${esc([w.clients?w.clients+" clientes":"",w.phone||w.email||""].filter(Boolean).join(" · "))}</small></span>${w.phone||w.email?'<span class="mch">›</span>':""}</a>`).join("")}</div>`:""}
     <div class="card mlist" style="margin-top:18px">${it('id="profile"','<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/>',"Perfil y avisos","Tema, letra grande y cerrar sesión")}</div>`}
+// El cuestionario se abre únicamente desde Más y se conserva por cuenta en este dispositivo.
+document.addEventListener('click',event=>{
+  if(!event.target.closest('#coach-method')||!COACH||S.tab!=='mas'||document.getElementById('methodDialog'))return;
+  const owner=FB.auth.user?.uid;
+  if(!owner)return;
+  const dialog=document.createElement('dialog');
+  dialog.id='methodDialog';
+  dialog.style.cssText='position:fixed;inset:0;margin:0;padding:0;border:0;width:100%;height:100%;max-width:none;max-height:none;background:#101012;color:white;overflow:hidden';
+  dialog.innerHTML='<button class="btn" style="margin:50px 18px" type="button">Volver a Más</button><iframe title="Mi metodología" hidden style="border:0;width:100%;height:100%"></iframe>';
+  const frame=dialog.querySelector('iframe');
+  function close(){dialog.close()}
+  dialog.querySelector('button').onclick=close;
+  frame.methodOwner=owner;
+  frame.exitMethod=close;
+  frame.onload=()=>{
+    if(!COACH||FB.auth.user?.uid!==owner||!frame.contentWindow.methodReady){
+      close();toast('No se pudo abrir tu metodología. Revisa la conexión e inténtalo de nuevo.');return
+    }
+    dialog.querySelector('button').hidden=true;
+    frame.hidden=false;frame.focus()
+  };
+  const back=e=>{e.preventDefault();frame.contentWindow?.methodBack?frame.contentWindow.methodBack():close()};
+  const pop=e=>{e.stopImmediatePropagation();armBack();back(e)};
+  dialog.oncancel=back;
+  window.addEventListener('popstate',pop,true);
+  const oldBack=window.__appBack;
+  window.__appBack=()=>back({preventDefault(){}});
+  const oldOverflow=document.body.style.overflow;
+  document.body.style.overflow='hidden';
+  dialog.onclose=()=>{
+    window.removeEventListener('popstate',pop,true);
+    window.__appBack=oldBack;
+    document.body.style.overflow=oldOverflow;
+    dialog.remove();
+    document.getElementById('coach-method')?.focus({preventScroll:true})
+  };
+  frame.src='./metodologia-v1.html';
+  document.body.append(dialog);
+  dialog.showModal()
+});
