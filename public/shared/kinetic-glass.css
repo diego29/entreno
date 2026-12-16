@@ -17,7 +17,12 @@
  --kg-panel:#151b26;--kg-panel-shade:radial-gradient(ellipse at 95% 0%,#462620,transparent 56%),radial-gradient(ellipse at 0% 100%,#1c3553,transparent 60%),#151b26;
  --kg-edge:rgba(255,255,255,.13);--kg-glow:0 12px 28px -18px rgba(0,0,0,.7);--kg-button:linear-gradient(135deg,#ff4d3d,#ff7a59);
 }}
-body,.player{background:var(--kg-backdrop);background-repeat:no-repeat;background-size:100% max(100%,100dvh);min-height:100dvh}
+/* El documento puede superar el alto de pantalla. Mantener la luz detrás
+   del contenido y fuera del flujo, incluso en el grid del panel de PC. */
+body{background:var(--bg);min-height:100dvh;isolation:isolate}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--kg-backdrop) no-repeat}
+/* El reproductor ya tiene su propio contenedor fijo con scroll interno. */
+.player{background:var(--kg-backdrop) no-repeat;min-height:100dvh}
 .card,.mcard,.tiles,.excard,.ctile,.drow,.qz-card,.qbody,.qweek,.qz-tip,.qz-med,.wheel,.stepper{
  -webkit-backdrop-filter:none;backdrop-filter:none;
 }

@@ -1,7 +1,7 @@
 // Cambiar la URL o la versión del grupo al sustituir un modelo.
-const CACHE='entreno-v192',BODY='reps-body-v1',GEAR='reps-gear-v1',LIB='reps-static-v1';
+const CACHE='entreno-v193',BODY='reps-body-v1',GEAR='reps-gear-v1',LIB='reps-static-v1';
 const SHELL=['./cliente/','./cliente/preguntas-v179.js?v=190fotos','./shared/perfil.js?v=184','./shared/fb.js?v=191',
- './shared/kinetic-glass.css?v=187','./shared/firebase-config.js','./shared/liquid.js','./shared/liquid.css?v=93',
+ './shared/kinetic-glass.css?v=193','./shared/firebase-config.js','./shared/liquid.js','./shared/liquid.css?v=93',
  './cliente/manifest.webmanifest','./icons/cliente-192.png'];
 self.addEventListener('install',e=>e.waitUntil((async()=>{
   const cache=await caches.open(CACHE);
