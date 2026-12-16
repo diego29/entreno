@@ -74,6 +74,32 @@ nav button.link{color:#ff7966}
  .options .choice{padding:12px;gap:10px}
  .dock .link{padding:0 4px}
 }
+ 
+/* Controles del cuestionario */
+article{overflow-wrap:anywhere}
+.tag.step{color:#ff9989;letter-spacing:.08em}
+.meter{gap:0;background:#ffffff20;border-radius:8px;overflow:hidden}
+.meter i.on{flex:none;height:5px}
+.shelf{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:9px}
+.shelf .pill,.options .choice{display:flex;align-items:center;text-align:left;gap:10px;min-height:56px;padding:13px;font-size:15px;line-height:1.35;font-weight:650}
+.shelf .pill:before,.options .choice:not(.instant):before{content:"";order:0;margin:0;display:grid;place-items:center;flex:none;width:21px;height:21px;box-sizing:border-box;border:1.5px solid #8491a6;border-radius:7px;color:#180c09;font-weight:800}
+.options .choice:not(.instant):after{display:none}
+.options.single .choice:before{border-radius:50%}
+.shelf .pill.selected:before,.options .choice.selected:not(.instant):before{content:attr(data-mark);background:#ff806d;border-color:#ff806d}
+.shelf .pill.selected,.options .choice.selected{background:linear-gradient(115deg,#512d2b,#2d2228);box-shadow:inset 0 0 0 1px #ff806d}
+.shelf h3{grid-column:1/-1;font-size:14px;color:#ccd4e2;margin:12px 0 0}
+.shelf small{font-size:13px;color:#c0c9d6}
+.guide{border:0;margin:-8px 0 14px;color:#d5dce8}
+.guide summary{color:#ff9989;padding:11px 0}
+.guide[open]{padding-bottom:12px}
+.banner:not(:empty){padding:10px;background:#1d212c;border-radius:14px;margin-bottom:6px}
+.dock .row{border-radius:27px}
+.dock .primary{font-size:15px}
+.dock .link{min-height:48px}
+.insight .tag{color:#ff9989}
+h1:focus{outline:none}.insight{overflow-wrap:anywhere}.insight strong{color:#ffb9aa;font-weight:600}.insight br{display:block;content:"";margin:7px 0}article.enter{animation:rise .19s ease-out}
+@media(max-width:350px){.shelf{grid-template-columns:1fr}.dock .primary{font-size:14px}.dock .link{font-size:13px}}
+@media(prefers-reduced-motion:reduce){article.enter{animation:none}}
 </style>
 <button id="exit" data-act="exit">Volver a Más</button><main><aside><img id="hero" alt=""><header><img src="../icons/cliente-192.png" width="40" height="40" alt=""><b>Reps</b><span>Coach</span></header><div class="caption"></div></aside><section><article aria-live="polite"></article></section></main>
 <script>
@@ -143,14 +169,69 @@ const Q=[null,...`¿Cómo entrenas a tus clientes?|Presencial|En línea|Ambas mo
 ¿Qué avisos quieres recibir?|+Molestias|Inasistencias|Sesiones incompletas|Récords|Estancamientos|Caída de rendimiento|Objetivos pendientes|Cambios de ejercicio|Problemas de sincronización|Ninguno
 ¿Dónde revisas las propuestas?|+Tarjetas deslizables|Panel del cliente|Resumen diario|Resumen semanal
 ¿Cuánta autonomía das a Reps?|Solo registrar|Analizar y avisarme|Proponer cambios para mi aprobación|Aplicar solo reglas autorizadas`.split('\n').map(s=>{let [t,...o]=s.split('|'),k=o[0][0];o[0]=o[0].replace(/^[+*]/,'');return {t,o,k}})]
+// Mantener índices de respuestas guardadas. Las nuevas opciones se agregan al final.
+const append=(n,...labels)=>Q[n].o.push(...labels)
+append(3,'Preparación general','Otra especialidad')
+append(6,'Resistencia y capacidad de trabajo','Combino varios enfoques')
+append(10,'Velocidad de ejecución','Ritmo o tiempo','Observación del movimiento')
+append(11,'No uso el fallo como referencia')
+append(12,'Al terminar el tiempo o la distancia')
+append(16,'Tiempo, distancia o rondas','No organizo el trabajo por músculo')
+append(17,'No uso una cuota semanal por músculo')
+append(22,'No fijo repeticiones')
+append(23,'Por tiempo o distancia')
+append(24,'Trabajo por tiempo o distancia')
+append(27,'Sin pausa programada')
+append(35,'Otra combinación')
+append(38,'Al mejorar el tiempo o las rondas','Al dominar el movimiento')
+append(39,'Distancia o duración','Rondas o densidad','Calidad del movimiento')
+append(43,'El ritmo o los tiempos dejan de mejorar')
+append(44,'Ajustar el ritmo o la duración')
+append(46,'Una o dos semanas','Más de doce semanas')
+Q[7].t='¿Cómo repartes el esfuerzo a lo largo de la sesión?'
+Q[14].t='En un mismo ejercicio, ¿cómo cambia el esfuerzo entre series?'
+Q[9].t='¿Cómo adaptas tu método a cada persona?'
+Q[11].t='¿Qué lugar tiene el fallo muscular en tu programación?'
+Q[16].t='¿Cómo mides cuánto trabajo programas?'
+Q[17].t='¿Cuántas series de trabajo sueles programar por músculo a la semana?'
+Q[19].t='¿Cómo cuentas el trabajo indirecto de un músculo?'
+Q[22].t='¿En qué rangos de repeticiones trabajas?'
+Q[29].t='¿Qué ajustes de descanso puede hacer el cliente por su cuenta?'
+Q[32].t='¿Qué recursos o criterios guían tu selección de ejercicios?'
+Q[36].t='¿Cuándo incluyes técnicas de intensificación?'
+Q[37].t='¿Cómo registras las partes de una serie intensificada?'
+Q[40].t='¿Cuántas sesiones cumpliendo la meta esperas antes de avanzar?'
+Q[49].t='¿Qué puede modificar el cliente sin consultarte?'
+Q[51].t='¿Dónde te gustaría revisar las propuestas?'
+Q[52].t='¿Qué decisiones te gustaría delegar a REPS?'
+const guides={
+ 6:'Piensa en una semana habitual. Si cambias de enfoque según la persona o la etapa, también puedes indicarlo.',
+ 8:'Por ejemplo, si tienes solo 30 minutos, ¿qué conservarías primero al adaptar la sesión?',
+ 10:'Puedes combinar referencias. Por ejemplo, prescribir un porcentaje de carga y después preguntar cuánto esfuerzo sintió el cliente.',
+ 11:'Aquí usamos fallo muscular para describir el punto en que ya no se completa otra repetición con la técnica acordada. Puedes terminar la serie antes por otros criterios.',
+ 13:'RIR 2 significa que la persona estima que podría completar dos repeticiones más. RIR 0 indica que estima que no le quedaría otra.',
+ 17:'Cuenta las series de trabajo según tu criterio. Las aproximaciones se tratan por separado.',
+ 19:'En un press de banca, por ejemplo, ¿cómo registrarías el trabajo del tríceps si el objetivo principal es el pecho?',
+ 24:'Los ejemplos muestran kilos × repeticiones. Un top set es la serie principal y las series back-off usan menos carga.',
+ 25:'La fase excéntrica es, por ejemplo, la bajada en una sentadilla.',
+ 26:'Las aproximaciones son las series de preparación antes de empezar las series de trabajo.',
+ 28:'Escribe solo las pausas que sueles indicar. Un minuto y medio equivale a 90 segundos.',
+ 30:'Full body trabaja el cuerpo completo. Push / Pull / Legs separa empuje, tirón y piernas. WOD se refiere al entrenamiento del día.',
+ 35:'Puedes combinar formatos. Por ejemplo, empezar con series tradicionales y cerrar con un circuito por tiempo.',
+ 37:'Si haces una serie y bajas el peso dos veces sin una pausa larga, ¿registras un conjunto o tres esfuerzos?',
+ 45:'Piensa en cómo cambia el programa de una semana a otra, incluso si decides los ajustes sobre la marcha.',
+ 47:'Una descarga es una reducción temporal de la exigencia del entrenamiento.',
+ 52:'Estas preferencias describen cómo quieres trabajar. Guardarlas aquí no activa cambios automáticos.'
+}
 let db={a:{},v:{},p:1},local=true,key='reps-method-v1:'+frameElement.methodOwner
 try{db=JSON.parse(localStorage.getItem(key))||db}catch{local=false}
-let {a,v}=db,edit='',source='',G=['mujer-dia-1','hombre-dia-1','hombre-musculo','mujer-musculo','eq-manc','lugar-gym','hombre-dia-1','mujer-musculo','hombre-musculo','lugar-gym','mujer-dia-1']
+let {a,v}=db,edit=db.edit==='summary'?'summary':'',G=['mujer-dia-1','hombre-dia-1','hombre-musculo','mujer-musculo','eq-manc','lugar-gym','hombre-dia-1','mujer-musculo','hombre-musculo','lugar-gym','mujer-dia-1']
 const save=()=>{try{localStorage.setItem(key,JSON.stringify(db))}catch{local=false}}
 const has=(n,i)=>a[n]?.includes(i),multi=n=>'+*'.includes(Q[n].k),name=n=>(a[n]||[]).map(i=>Q[n].o[i]).join(Q[n].k==='*'?' → ':' · '),all=()=>Q.map((_,n)=>n).slice(1)
 function route(){
 let base=[1,2,3,4,5],r=!a[5]||has(5,0)?base:has(5,1)?base.concat([10,11,17,30,38,50,52]):all()
-return r.filter(n=>n===13?has(10,1):[36,37].includes(n)?a[35]?.some(i=>i>=4&&i<10):n===46?!has(45,0):n===48?!has(47,0):true)
+const byMuscle=!has(16,7), quota=byMuscle&&!has(17,8)
+return r.filter(n=>[17,20].includes(n)?byMuscle:[18,19].includes(n)?quota:[28,29].includes(n)?!has(27,6):n===13?has(10,1):[36,37].includes(n)?a[35]?.some(i=>i>=4&&i<10):n===46?!has(45,0):n===48?!has(47,0):true)
 }
 const muscles=['Pectoral','Espalda','Deltoides','Bíceps','Tríceps','Abdomen','Glúteos','Cuádriceps','Femoral','Pantorrillas','Aductores','Abductores'],rests=['Compuestos','Aislamiento','Aproximaciones','Entre ejercicios agrupados','Entre rondas']
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'),b=(s,x,c='link')=>'<button data-act="'+x+'" class="'+c+'">'+s+'</button>',cta=(s,x)=>b(s,x,'cta primary'),tag=s=>'<span class="tag">'+s+'</span>',card=s=>'<div class="card">'+s+'</div>',head=(t,d='')=>'<h1>'+t+'</h1><p>'+d+'</p>'
@@ -166,10 +247,12 @@ return ''
 }
 const filled=x=>x!==undefined&&x!==null&&x!==''
 function answer(n){
-if(n===2)return filled(v.clients)?v.clients+' clientes':''
+if([17,22].includes(n)&&name(n).includes('propio')&&[0,1].some(i=>!filled(v['x'+n+'-'+i])))return ''
+if(n===18&&has(n,1)&&!muscles.some((_,i)=>[0,1,2].some(j=>filled(v['g'+i+'-'+j]))))return ''
+if(n===2)return filled(v.clients)?v.clients+(Number(v.clients)===1?' cliente':' clientes'):''
 if(n===28)return rests.flatMap((t,i)=>filled(v['r'+i])?[t+' '+v['r'+i]+' s']:[]).join(' · ')
 let s=name(n)
-if(n===18&&has(n,1))s+=' '+muscles.map((m,i)=>{let val=[0,1,2].map(j=>v['g'+i+'-'+j]);return val.some(filled)?m+' '+val.map(z=>filled(z)?z:'–').join('/') : ''}).filter(Boolean).join(' · ')
+if(n===18&&has(n,1))s+=' (mínimo / objetivo / máximo) · '+muscles.map((m,i)=>{let val=[0,1,2].map(j=>v['g'+i+'-'+j]);return val.some(filled)?m+' '+val.map(z=>filled(z)?z:'–').join('/') : ''}).filter(Boolean).join(' · ')
 if([17,22].includes(n)&&s.includes('propio'))s+=' '+[0,1].map(j=>v['x'+n+'-'+j]??'–').join(' a ')
 return s
 }
@@ -182,24 +265,37 @@ return answer(n)||warn('Selecciona una respuesta o usa «Después».')
 }
 function warn(t){$('.banner').innerText=t;return false}
 const desc={1:['Entreno junto a mis clientes','Reviso sus sesiones a distancia','Combino gimnasio y seguimiento remoto'],5:['Tu perfil y tus objetivos','Esfuerzo, volumen y progreso','5–10 minutos · Puedes pausar y volver'],10:['Fácil, adecuada o difícil','Cuántas repeticiones le quedan','Qué tan exigente fue la serie','Carga relativa al máximo de una repetición'],19:['Por ejemplo, el tríceps en press de banca'],24:['60 × 10 · 60 × 10 · 60 × 10','50 × 12 · 60 × 10 · 70 × 8','70 × 8 · 60 × 10 · 50 × 12','80 × 6 · 65 × 10 · 65 × 10','60 × 12 · 60 × 10 · 60 × 9']}
+Object.assign(desc,{
+ 5:['Modalidad, clientes y objetivos','Añade esfuerzo, volumen, rutina y progresión','5–10 minutos · Incluye ejemplos y resumen editable'],
+ 10:[...desc[10],'Lo que levantó y las repeticiones que completó','Si puede completar otra repetición','Cómo cambia la velocidad de cada repetición','Duración de un intervalo o ritmo de trabajo','Lo que observas en la técnica'],
+ 45:['Ajusto sin un calendario fijo','Cambio la exigencia en una dirección durante una etapa','Alterno días o semanas con estímulos distintos','Doy prioridad a un objetivo por etapa','Ajusto según la respuesta del día','Combino formas de planificación','Sigo una estructura propia']
+})
+delete desc[19]
+const methodHints=['Misma carga y objetivo','Cambios escalonados','Serie principal','Series con menos carga','Hasta no completar otra repetición','Reducciones de carga seguidas','Pausas breves para continuar','Serie inicial y miniseries','Pausas dentro de la serie','Recorrido limitado','Mismo grupo muscular','Grupos opuestos','Tres ejercicios seguidos','Cuatro o más seguidos','Estaciones por rondas','Máximas rondas o reps en un tiempo','Tarea al inicio de cada minuto','Completar el trabajo en el menor tiempo','Intervalos de 20 s y 10 s de pausa','Descríbela al final']
+const families={0:'Estructura de las series',4:'Esfuerzo y técnicas de serie',10:'Ejercicios agrupados',14:'Circuitos e intervalos',19:'Tu propio formato'}
 function question(n,r){
 let {t,o,k}=Q[n],rank=k==='*',tiles=multi(n)&&!rank&&!desc[n],quick=n===1||n===5,pos=r.indexOf(n)
-let d=n===1?'Elige tu modalidad. Después podrás decidir cuánto personalizar.':n===5?'Puedes cambiar de recorrido en cualquier momento.':n===19?'Piensa en el trabajo del tríceps durante el press de banca.':rank?'Toca en orden de prioridad. Vuelve a tocar para quitar.':multi(n)?'Elige todas las que apliquen.':k==='#'?'Completa los campos que uses.':'Selecciona una opción.'
-let progress=n<5?'Perfil · '+n+' de 5':n===5?'Perfil · 5 de 5':'Bloque '+(group(n)+1)
-let h='<nav>'+tag(progress)+b('Ver bloques','index')+'</nav><div class="meter"><i class="on" style="flex:'+(pos+1)+'"></i><i style="flex:'+(r.length-pos-1)+'"></i></div>'+(n>5?tag(groups[group(n)]):'')+head(t,d)
+let d=n===1?'Elige tu modalidad. Después podrás decidir cuánto personalizar.':n===5?'Puedes cambiar de recorrido en cualquier momento.':n===28?'En segundos. Deja en blanco las pausas que no uses.':rank?'Toca en orden de prioridad. Vuelve a tocar para quitar.':multi(n)?'Elige todas las que apliquen.':k==='#'?'Completa los campos que uses.':'Selecciona una opción.'
+let section=r.filter(j=>group(j)===group(n))
+let progress=groups[group(n)]+' · '+(section.indexOf(n)+1)+' de '+section.length
+let h='<nav>'+tag(progress)+b('Ver bloques','index')+'</nav><div class="meter"><i class="on" style="width:'+((section.indexOf(n)+1)*100/section.length)+'%"></i></div>'+head(t,d)
+if(guides[n])h+='<details class="guide"><summary>Ver ejemplo o aclaración</summary>'+guides[n]+'</details>'
 let opts=o.map((s,i)=>{
-let detail=desc[n]?.[i]||''
-if(n===14&&has(10,0))detail=['🟡 🟡 🟡','🟢 🟡 🔴','🔴 🟡 🟢','🟡 🔴 🟡',''][i]
-return b((quick?'<span class="ico">'+svg((n===1?['gym','pc','mix']:['log','chart','adjust'])[i])+'</span>':'')+(rank&&has(n,i)?'<span class="count">'+(a[n].indexOf(i)+1)+'</span>':'')+'<span>'+s+(detail?'<small>'+detail+'</small>':'')+'</span>','opt'+i,(tiles?'pill':'choice')+(has(n,i)?' selected':''))
+let detail=n===35?methodHints[i]:desc[n]?.[i]||''
+if(n===14&&has(10,0))detail=['Adecuada → adecuada → adecuada','Fácil → adecuada → difícil','Difícil → adecuada → fácil','Adecuada → difícil → adecuada',''][i]
+const on=!!has(n,i), instant=quick&&!edit
+let label=(quick?'<span class="ico">'+svg((n===1?['gym','pc','mix']:['log','chart','adjust'])[i])+'</span>':'')+'<span>'+s+(detail?'<small>'+detail+'</small>':'')+'</span>'
+let mark=rank&&on?a[n].indexOf(i)+1:'✓'
+return (n===35&&families[i]?'<h3>'+families[i]+'</h3>':'')+b(label,'opt'+i,(tiles?'pill':'choice')+(instant?' instant':'')+(on?' selected':'')).replace('<button','<button data-mark="'+mark+'" aria-pressed="'+on+'"'+(rank&&on?' aria-label="Prioridad '+mark+', '+s+'"':''))
 }).join('')
-h+='<div class="'+(tiles?'shelf':quick?'options hero':'options')+'">'+(k==='#'?'':opts)+'</div>'+extra(n)
+h+='<div class="'+(tiles?'shelf':quick&&!edit?'options hero':multi(n)?'options':'options single')+'">'+(k==='#'?'':opts)+'</div>'+extra(n)
 h+='<div class="dock"><div class="banner" role="alert"></div><div class="row">'+(n>1?b('Atrás','prev'):'')+(!quick||edit?cta(edit?'Guardar':pos===r.length-1?'Ver resumen':'Continuar','next'):'')+(n!==5?b('Después','skip'):'')+'</div></div>'
 if(n===1&&local)h+='<div class="hint">'+svg('time')+' Tus respuestas se guardan en este dispositivo</div>'
 return h
 }
 function intro(){
  return tag('Mi metodología')+head('Tu forma de entrenar','Queremos entender cómo trabajas para crear un perfil de tu metodología.')+
- card('<div class="row">'+svg('time')+'<b style="flex:1;font-size:24px">5–10 minutos</b></div><p>Te preguntaremos cómo eliges los ejercicios, ajustas el esfuerzo y decides cuándo progresar.</p><p>Responde como lo haces en el gimnasio. Si algo depende del cliente, podrás aclararlo al final.</p>')+
+ card('<div class="row">'+svg('time')+'<b style="flex:1;font-size:24px">5–10 minutos</b></div><p>Te preguntaremos cómo eliges los ejercicios, ajustas el esfuerzo y decides cuándo progresar.</p><p>Piensa en un cliente habitual. Puedes combinar métodos, dejar preguntas para después y explicar tus excepciones al final. No hay respuestas correctas o incorrectas.</p>')+
  '<p>Al terminar verás tu resumen y podrás ajustarlo. '+(local?'Puedes pausar y continuar en este dispositivo.':'')+'</p>'+cta('Empezar','start')+b('Elegir otro recorrido','go5','cta')+b('Continuar más tarde','exit','cta')
 }
 function listSpanish(parts){return parts.length<2?parts.join(''):parts.slice(0,-1).join(', ')+' y '+parts.at(-1)}
@@ -210,22 +306,31 @@ function portrait(r,end){
  let specialties=(a[3]||[]).map(i=>Q[3].o[i].toLowerCase())
  let focus=specialties.length?'Tu trabajo incluye '+listSpanish(specialties)+'.':''
  add('Tu enfoque',[mode,focus].filter(Boolean).join(' '))
- if(chosen(8))add('Tu prioridad','Al diseñar una sesión, tu primer criterio es '+Q[8].o[a[8][0]].toLowerCase()+'.')
- if(chosen(10)){
- let detail=has(10,0)?'Con el semáforo, la sensación de cada serie se convierte en una señal fácil de compartir.':has(10,1)?'Usas las repeticiones en reserva para saber cuánto margen queda en cada serie.':has(10,2)?'La percepción del esfuerzo te ayuda a interpretar cómo se vivió cada serie.':'Tu referencia para evaluar el trabajo es '+name(10).toLowerCase()+'.'
- if(chosen(11))detail+=' '+['Prefieres trabajar sin llegar al fallo.','Reservas el fallo para ocasiones concretas.','Reservas el fallo para la última serie.','Reservas el fallo para ejercicios de aislamiento.','En ciertos ejercicios, programas el fallo en todas las series.','Usas el fallo como referencia en cada serie efectiva.','Ajustas el uso del fallo a cada persona y ejercicio.'][a[11][0]]
- add('Cómo interpretas el esfuerzo',detail)
+
+ const line=(n,label)=>chosen(n)?'<strong>'+label+'</strong> · '+esc(answer(n)):''
+ const section=(label,rows)=>add(label,rows.filter(Boolean).join('<br>'))
+ section('Cómo diseñas el programa',[line(6,'Enfoque'),line(8,'Prioridades en orden'),line(9,'Adaptación')])
+ section('Cómo organizas la sesión',[line(30,'Distribución'),line(35,'Métodos'),line(24,'Carga y repeticiones'),line(22,'Repeticiones'),line(28,'Pausas')])
+ if(chosen(10)||chosen(11)||chosen(12)){
+ const signals=['el semáforo de dificultad','las repeticiones en reserva (RIR)','el esfuerzo percibido (RPE)','el porcentaje del máximo para una repetición','el peso y las repeticiones','el fallo muscular','la velocidad de ejecución','el ritmo o el tiempo','la observación del movimiento']
+ let detail=chosen(10)?'Para valorar el esfuerzo usas '+listSpanish(a[10].map(i=>signals[i]))+'.':''
+ if(chosen(11))detail+=' '+['Prefieres terminar las series antes del fallo.','Incluyes el fallo en ocasiones concretas.','Reservas el fallo para la última serie.','Reservas el fallo para ejercicios de aislamiento.','En ciertos ejercicios programas el fallo en todas las series.','Incluyes el fallo en cada serie efectiva.','Ajustas el uso del fallo a cada persona y ejercicio.','Usas otros criterios para terminar las series.'][a[11][0]]
+ section('Cómo interpretas el esfuerzo',[detail,line(13,'Margen'),line(12,'Fin de la serie')])
  }
- if(chosen(17)){
- const vol=has(18,1)?'Defines objetivos de volumen propios para cada músculo.':has(17,6)?'Ajustas las series semanales según el músculo que trabajas.':'Tomas como referencia '+(has(17,7)?esc(v['x17-0'])+'–'+esc(v['x17-1']):name(17))+' series efectivas por músculo a la semana.'
- add('Tu planificación',vol)
+ section('Cómo distribuyes el trabajo',[line(16,'Referencias'),line(17,'Series semanales por músculo'),line(18,'Ajustes por músculo'),line(20,'Frecuencia semanal'),line(45,'Planificación'),line(47,'Descargas')])
+ if(chosen(38)||chosen(39)||chosen(44)){
+ const cues=['completar las repeticiones','alcanzar el máximo del rango','sentir que la carga se vuelve fácil','llegar al RIR previsto','seguir lo programado','tu valoración como coach','mejorar el tiempo o las rondas','dominar el movimiento']
+ section('Cómo decides avanzar',[chosen(38)?'Para proponer un cambio tienes en cuenta '+listSpanish(a[38].map(i=>cues[i]))+'.':'',line(39,'Primer ajuste'),line(41,'Si supera la meta'),line(44,'Ante un estancamiento')])
  }
- if(chosen(38)){
- const cues=['completar las repeticiones','alcanzar el máximo del rango','sentir que la carga se vuelve fácil','llegar al RIR previsto','seguir lo programado','tu valoración como coach']
- add('Cómo decides avanzar','Para proponer un cambio tienes en cuenta '+listSpanish(a[38].map(i=>cues[i]))+'.'+(chosen(41)&&has(41,3)?' Antes de subir la exigencia, revisas el rendimiento de toda la sesión.':''))
- }
+ section('Cómo acompañas al cliente',[line(4,'Objetivos en REPS'),line(15,'Evaluación del esfuerzo'),line(49,'Cambios sin consulta'),line(50,'Avisos que te interesan')])
  if(chosen(52))add('Tu forma de decidir',['Quieres llevar el registro y tomar personalmente cada decisión.','Prefieres recibir avisos para decidir cuándo intervenir.','Quieres revisar cada propuesta antes de aplicarla.','Quieres delegar únicamente las reglas que apruebes.'][a[52][0]])
- return '<div class="award">'+svg('gym')+'</div>'+head(end?(local?'Tu metodología quedó guardada':'Tu metodología'):'Así entrenas',sentences.length?'Estas son las decisiones que dan forma a tu manera de acompañar a tus clientes.':'Puedes construir tu perfil a tu ritmo y volver a él cuando quieras.')+sentences.join('')+(db.extra?card('<b>En tus palabras</b><p>'+esc(db.extra)+'</p>'):'')
+ return '<div class="award">'+svg('gym')+'</div>'+head(end?(local?'Tu metodología quedó guardada':'Tu metodología'):'Así entrenas',sentences.length?'Estas son las decisiones que dan forma a tu manera de acompañar a tus clientes.':'Puedes construir tu perfil a tu ritmo y volver a él cuando quieras.')+sentences.join('')+(r.some(n=>!answer(n))?b('Retomar preguntas pendientes','pending','cta'):'')+(db.extra?card('<b>En tus palabras</b><p>'+esc(db.extra)+'</p>'):'')
+}
+function review(r){
+ const note=(t,n)=>card('<b>¿Cómo lo aplicas en la práctica?</b><p>'+t+'</p>'+b('Revisar mi respuesta','edit'+n,'cta')+b('Explicar una excepción','other','cta'))
+ if(!db.extra&&r.includes(35)&&has(11,0)&&has(35,4))return note('Marcaste que evitas el fallo y también lo incluiste entre tus métodos. Si lo reservas para un caso específico, puedes contarnos cuándo.',11)
+ if(!db.extra&&r.includes(29)&&((has(49,2)&&(has(29,0)||has(29,4)))||(has(49,8)&&[1,2,3].some(i=>has(29,i)))))return note('Tus respuestas sobre el descanso y los cambios sin consulta pueden corresponder a situaciones distintas. Puedes precisar cuándo aplica cada una.',29)
+ return ''
 }
 function report(r,p){
  let idx=p==='index',end=p==='done'
@@ -237,21 +342,23 @@ function report(r,p){
   return '<details><summary>'+g+'</summary>'+ns.map(n=>b('<b>'+Q[n].t+'</b><small>'+esc(answer(n)||'Para definir después')+'</small>','edit'+n,'pick')).join('')+'</details>'
  }).join('')
  if(idx)return tag('Mi metodología')+head('Mis bloques',name(5)||'Configura tu perfil')+b('Volver','resume')+cta('Continuar donde faltan respuestas','pending')+b('Cambiar recorrido','go5','cta')+blocks+'<div class="foot">'+b('Reiniciar cuestionario','reset')+'</div>'
- return portrait(r,end)+(end?cta('Volver a Más','exit')+b('Revisar metodología','summary','cta'):card('<h2>¿Te representa?</h2>'+cta('Sí, así trabajo','done')+b('Ajustar mis respuestas','index','cta')+b('Hay algo que no encaja','other','cta')))+'<div class="group">'+tag('Tus respuestas')+'<p>Abre un bloque para revisar o cambiar tus criterios.</p>'+blocks+'</div><small>Este perfil se guarda en este dispositivo. Las rutinas de tus clientes se mantienen como están.</small>'
+ return portrait(r,end)+(end?'':review(r))+(end?cta('Volver a Más','exit')+b('Revisar metodología','summary','cta'):card('<h2>¿Te representa?</h2>'+cta('Sí, así trabajo','done')+b('Ajustar mis respuestas','index','cta')+b('Hay algo que no encaja','other','cta')))+'<div class="group">'+tag('Tus respuestas')+'<p>Abre un bloque para revisar o cambiar tus criterios.</p>'+blocks+'</div><small>Este perfil se guarda en este dispositivo. Las rutinas de tus clientes se mantienen como están.</small>'
 }
 function show(p,stay=false){
 let r=route(),isQ=typeof p==='number'
-if(isQ&&!r.includes(p))return show(5)
+if(isQ&&!r.includes(p)){edit='';return show(r.find(j=>j>p)||'summary')}
 if(has(5,2)&&!db.started&&((isQ&&p>5)||['summary','done'].includes(p)))return show('intro')
 let g=isQ?group(p):10
-db.p=p;save()
+db.p=p;db.edit=edit;save()
 $('main').className=p===1||p===5?'':'compact'
 let img='../img/qz/'+G[g]+'.jpg'
 if($('#hero').getAttribute('src')!==img){let e=new Image();e.id='hero';e.loading='lazy';e.alt='';e.src=img;$('#hero').replaceWith(e)}
 $('.caption').innerHTML=p===1?'Tu método.<br><em>Tu espacio.</em>':isQ?'Mi metodología<br><em>'+groups[g]+'</em>':'Tu forma de<br><em>entrenar.</em>'
 let h=p==='intro'?intro():isQ?question(p,r):p==='reset'?head('¿Reiniciar el cuestionario?','Se borrarán las respuestas de este cuestionario en este dispositivo.')+cta('Cancelar','resume')+b('Borrar y reiniciar','erase','cta'):p==='other'?tag('Último ajuste')+head('¿Qué nos faltó?','Describe solo la excepción o el criterio que no quedó reflejado.')+'<textarea maxlength="3000" placeholder="Por ejemplo, si aún faltan ejercicios del mismo músculo…">'+esc(db.draft??db.extra)+'</textarea><small>Tu explicación se incluye en el resumen como nota personal.</small><div class="banner"></div>'+cta('Revisar con mi nota','attach')+b('Volver al resumen','summary'):report(r,p)
 $('article').innerHTML=(!local?'<p>Almacenamiento bloqueado. Tu avance durará esta visita.</p>':'')+h
-if(!stay)scrollTo(0,0)
+const article=$('article')
+article.classList.toggle('enter',!stay)
+if(!stay){scrollTo(0,0);const title=$('h1');if(title){title.tabIndex=-1;title.focus({preventScroll:true})}}
 }
 function advance(n){
 if(edit){let t=edit;edit='';return show(t)}
@@ -272,17 +379,24 @@ if(!multi(n))a[n]=[i]
 else{
 let z=a[n]||[],last=Q[n].o.length-1
 if(z.includes(i))z=z.filter(j=>j!==i)
-else {if([49,50].includes(n))z=i===last?[]:z.filter(j=>j!==last);z.push(i)}
+else {if([16,22,27,49,50].includes(n))z=i===last?[]:z.filter(j=>j!==last);z.push(i)}
 a[n]=z}
-if(n===5){db.started=false;edit='';show(i===2?'intro':i===1?10:'summary')}else if(n===1&&!edit)advance(n);else show(n,true)
+
+
+if(n===5){db.started=false;edit='';show(i===2?'intro':i===1?10:'summary')}else if(n===1&&!edit)advance(n);else {
+ const opened=$('.guide')?.open
+ show(n,true)
+ if(opened)$('.guide').open=true
+ $('[data-act="'+x+'"]').focus({preventScroll:true})
+}
 }else if(x==='next'){if(valid(n))advance(n)}
-else if(x==='skip'){advance(n)}
+else if(x==='skip'){if(document.querySelector('input')&&answer(n)&&!valid(n))return;advance(n)}
 else if(x==='prev'){let dest=edit||r[r.indexOf(n)-1]||1;edit='';show(dest)}
 else if(x==='index'||x==='reset'){if(x==='reset')db.resetFrom=n;else db.ret=n;edit='';show(x)}
 else if(x==='resume'){show((n==='reset'?db.resetFrom:db.ret)||1)}
 else if(x==='pending')show(r.find(j=>!answer(j))||'summary')
 else if(x.startsWith('go')){edit='';show(i)}
-else if(x.startsWith('edit')){edit='summary';show(i)}
+else if(x.startsWith('edit')){edit=i===5?'':'summary';show(i)}
 else if(x==='minus'||x==='plus'||x.startsWith('num')){v.clients=Math.min(9999,Math.max(0,x.startsWith('num')?i:Number(v.clients||0)+(x==='plus'?1:-1)));show(2,true)}
 else if(x==='erase'){a={};v={};db={a,v};edit='';show(1)}
 else if(x==='attach'){db.extra=$('textarea').value.trim();show('summary')}
