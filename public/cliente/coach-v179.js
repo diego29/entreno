@@ -103,7 +103,7 @@ document.addEventListener('click',event=>{
     dialog.remove();
     document.getElementById('coach-method')?.focus({preventScroll:true})
   };
-  frame.src='./metodologia-v1.html';
+  frame.src='./metodologia-v1?v=194';
   document.body.append(dialog);
   dialog.showModal()
 });
