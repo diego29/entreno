@@ -44,7 +44,7 @@ self.addEventListener('fetch',e=>{
   // Rig, atlas, scripts and GLB assets still use persistent caches.
   if(own&&['/anim/visor-ejercicios.html','/anim/visor.html'].includes(path))return;
   const clientPage=own&&['/cliente/','/cliente/index.html'].includes(path);
-  const quiz=own&&path==='/cliente/preguntas-v179.js';
+  const quiz=own&&['/cliente/preguntas-v179.js','/cliente/metodologia-v1.html'].includes(path);
   const fresh=clientPage||quiz||own&&path==='/cliente/coach-v179.js'||own&&['/entrenador/','/entrenador/index.html'].includes(path);
   const common=own&&['/cliente/','/atlas/index.html'].includes(path);
   // Los documentos estáticos leen los parámetros desde location.search.
