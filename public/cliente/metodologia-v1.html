@@ -102,6 +102,16 @@ h1:focus{outline:none}.insight{overflow-wrap:anywhere}.insight strong{color:#ffb
 @media(prefers-reduced-motion:reduce){article.enter{animation:none}}
 </style>
 <button id="exit" data-act="exit">Volver a Más</button><main><aside><img id="hero" alt=""><header><img src="../icons/cliente-192.png" width="40" height="40" alt=""><b>Reps</b><span>Coach</span></header><div class="caption"></div></aside><section><article aria-live="polite"></article></section></main>
+<style>
+fieldset.tier{min-width:0;margin:18px 0 0;padding:10px 15px 4px;border:1px solid #ffffff24;background:linear-gradient(115deg,var(--tint,#ff574428),transparent 85%),#1b1e29}
+.tier+.tier{--tint:#ff57441a}
+.tier+.tier+.tier{--tint:#ff57440c}
+.tier legend{font-size:18px;font-weight:750;padding:0 6px;color:#ffab98}
+.tier small{font-size:14px;color:#d6d5df}
+.tier .entry{gap:8px}
+.tier label{font-size:14px;min-width:0}
+.tier input{padding:10px 8px;font-size:19px}
+</style>
 <script>
 if(frameElement?.methodOwner){
 const $=s=>document.querySelector(s),icons={
@@ -134,7 +144,7 @@ const Q=[null,...`¿Cómo entrenas a tus clientes?|Presencial|En línea|Ambas mo
 ¿Quién valora la dificultad?|El cliente|El coach|Ambos por separado|Depende de la modalidad
 ¿Cómo defines el volumen?|+Series semanales por músculo|Series por sesión|Ejercicios por músculo|Rendimiento y recuperación|Respuesta individual|Sin cantidad fija
 ¿Cuántas series efectivas por músculo a la semana?|1–5|6–9|10–14|15–19|20–24|25 o más|Varía por músculo|Intervalo propio
-¿Ajustas el volumen por músculo?|Usar el criterio general|Configurar por músculo
+¿Cómo distribuyes las series semanales?|Usar el criterio general|Personalizar por músculo|Por prioridad muscular|Mismo volumen para todos
 ¿Cómo cuentas las series indirectas?|No las cuento|0.25 series|Media serie|Una serie completa|Según participación muscular|Las registro por separado
 ¿Cuántas veces por semana entrenas cada músculo?|Una|Dos|Tres|Cuatro o más|Varía por músculo|Depende de la recuperación
 ¿Cómo cambia el volumen en un bloque?|Se mantiene|Aumenta progresivamente|Baja al subir la intensidad|Según rendimiento|Según recuperación|Lo ajusto manualmente
@@ -240,26 +250,49 @@ const interval=(k,labels=['Mínimo','Máximo'])=>'<div class="entry">'+labels.ma
 function extra(n){
 if(n===2)return card('<div class="counter">'+b('−','minus','pill')+'<input aria-label="Número de clientes" type="number" inputmode="numeric" min="0" max="9999" data-key="clients" value="'+(Number.isFinite(Number(v.clients))?v.clients:'')+'" placeholder="0">'+b('+','plus','pill')+'</div><div class="tools">'+[0,5,10,20,30,50].map(x=>b(x,'num'+x,'pill')).join('')+'</div><small>Elige 0 si estás comenzando.</small>')
 if(n===28)return card('<b>Duración en segundos</b>'+rests.map((t,i)=>num('r'+i,t,3600)).join(''))
-if(n===18&&has(n,1))return card('Series semanales · ajusta solo los músculos que quieras.'+muscles.map((m,i)=>'<details '+(i===0||v['g'+i+'-0']!=null?'open':'')+'><summary>'+m+'</summary>'+interval('g'+i,['Mínimo','Objetivo','Máximo'])+'</details>').join(''))
+if(n===18&&a[n]?.length){
+ if(has(n,0))return ''
+ if(has(n,3))return card('Series semanales para cada músculo.'+interval('uniform',volumeLabels))
+ if(has(n,1))return card('Ajusta solo los músculos que quieras.'+volumeRows().map(([title,k])=>'<details '+(volumeValues(k).some(filled)?'open':'')+'><summary>'+title+'</summary>'+interval(k,volumeLabels)+'</details>').join(''))
+ return tiers.map(([title,hint],i)=>'<fieldset class="card tier"><legend>'+title+'</legend><small>'+hint+'</small>'+interval('tier'+i,volumeLabels)+'</fieldset>').join('')
+}
 if([17,22].includes(n)&&name(n).includes('propio'))return card(interval('x'+n))
 if(n===14&&has(10,0))return '<div class="tools">'+['Fácil','Adecuada','Difícil'].map((s,i)=>'<small><i class="dots" style="--dot:'+['#52e298','#ffcd4d','#ff5345'][i]+'"></i>'+s+'</small>').join('')+'</div>'
 return ''
 }
+const tiers=[
+ ['Prioritarios','Tu mayor énfasis en este bloque.'],
+ ['Secundarios','Desarrollo complementario.'],
+ ['Terciarios','Menor énfasis o mantenimiento.']
+]
+const volumeLabels=['Mínimo','Objetivo','Máximo']
+const volumeValues=k=>volumeLabels.map((_,j)=>v[k+'-'+j])
+function volumeRows(){
+ if(has(18,2))return tiers.map(([title],i)=>[title,'tier'+i])
+ if(has(18,1))return muscles.map((m,i)=>[m,'g'+i])
+ return [['Todos','uniform']]
+}
+function volumeAnswer(){
+ const rows=volumeRows().map(([title,k])=>{
+  const values=volumeValues(k)
+  return values.some(filled)?title+' '+values.map(x=>filled(x)?x:'–').join('/'):''
+ }).filter(Boolean)
+ return rows.length?name(18)+' (mínimo / objetivo / máximo) · '+rows.join(' · '):''
+}
 const filled=x=>x!==undefined&&x!==null&&x!==''
 function answer(n){
 if([17,22].includes(n)&&name(n).includes('propio')&&[0,1].some(i=>!filled(v['x'+n+'-'+i])))return ''
-if(n===18&&has(n,1)&&!muscles.some((_,i)=>[0,1,2].some(j=>filled(v['g'+i+'-'+j]))))return ''
+if(n===18)return has(n,0)?name(n):volumeAnswer()
 if(n===2)return filled(v.clients)?v.clients+(Number(v.clients)===1?' cliente':' clientes'):''
 if(n===28)return rests.flatMap((t,i)=>filled(v['r'+i])?[t+' '+v['r'+i]+' s']:[]).join(' · ')
 let s=name(n)
-if(n===18&&has(n,1))s+=' (mínimo / objetivo / máximo) · '+muscles.map((m,i)=>{let val=[0,1,2].map(j=>v['g'+i+'-'+j]);return val.some(filled)?m+' '+val.map(z=>filled(z)?z:'–').join('/') : ''}).filter(Boolean).join(' · ')
 if([17,22].includes(n)&&s.includes('propio'))s+=' '+[0,1].map(j=>v['x'+n+'-'+j]??'–').join(' a ')
 return s
 }
 function valid(n){
 for(const el of document.querySelectorAll('input'))if(!el.reportValidity())return false
 for(const row of document.querySelectorAll('.entry')){let nums=[...row.querySelectorAll('input')].map(x=>x.value).filter(filled).map(Number);if(nums.some((x,i)=>i&&x<nums[i-1]))return warn('Revisa el orden del intervalo.')}
-if(n===18&&has(n,1)&&!answer(n).includes('/'))return warn('Indica al menos un valor por músculo o deja este paso para después.')
+if(n===18&&a[n]?.length&&!answer(n))return warn('Indica al menos un valor o elige «Después».')
 if([17,22].includes(n)&&name(n).includes('propio')&&[0,1].some(i=>!filled(v['x'+n+'-'+i])))return warn('Completa ambos extremos del intervalo.')
 return answer(n)||warn('Selecciona una respuesta o usa «Después».')
 }
@@ -275,12 +308,13 @@ const methodHints=['Misma carga y objetivo','Cambios escalonados','Serie princip
 const families={0:'Estructura de las series',4:'Esfuerzo y técnicas de serie',10:'Ejercicios agrupados',14:'Circuitos e intervalos',19:'Tu propio formato'}
 function question(n,r){
 let {t,o,k}=Q[n],rank=k==='*',tiles=multi(n)&&!rank&&!desc[n],quick=n===1||n===5,pos=r.indexOf(n)
-let d=n===1?'Elige tu modalidad. Después podrás decidir cuánto personalizar.':n===5?'Puedes cambiar de recorrido en cualquier momento.':n===28?'En segundos. Deja en blanco las pausas que no uses.':rank?'Toca en orden de prioridad. Vuelve a tocar para quitar.':multi(n)?'Elige todas las que apliquen.':k==='#'?'Completa los campos que uses.':'Selecciona una opción.'
+let d=n===18?'Define las series por músculo. Las prioridades pueden cambiar con cada cliente.':n===1?'Elige tu modalidad. Después podrás decidir cuánto personalizar.':n===5?'Puedes cambiar de recorrido en cualquier momento.':n===28?'En segundos. Deja en blanco las pausas que no uses.':rank?'Toca en orden de prioridad. Vuelve a tocar para quitar.':multi(n)?'Elige todas las que apliquen.':k==='#'?'Completa los campos que uses.':'Selecciona una opción.'
 let section=r.filter(j=>group(j)===group(n))
 let progress=groups[group(n)]+' · '+(section.indexOf(n)+1)+' de '+section.length
 let h='<nav>'+tag(progress)+b('Ver bloques','index')+'</nav><div class="meter"><i class="on" style="width:'+((section.indexOf(n)+1)*100/section.length)+'%"></i></div>'+head(t,d)
 if(guides[n])h+='<details class="guide"><summary>Ver ejemplo o aclaración</summary>'+guides[n]+'</details>'
-let opts=o.map((s,i)=>{
+let opts=(n===18?[2,3,1,0]:o.map((_,i)=>i)).map(i=>{
+let s=o[i]
 let detail=n===35?methodHints[i]:desc[n]?.[i]||''
 if(n===14&&has(10,0))detail=['Adecuada → adecuada → adecuada','Fácil → adecuada → difícil','Difícil → adecuada → fácil','Adecuada → difícil → adecuada',''][i]
 const on=!!has(n,i), instant=quick&&!edit
@@ -317,7 +351,7 @@ function portrait(r,end){
  if(chosen(11))detail+=' '+['Prefieres terminar las series antes del fallo.','Incluyes el fallo en ocasiones concretas.','Reservas el fallo para la última serie.','Reservas el fallo para ejercicios de aislamiento.','En ciertos ejercicios programas el fallo en todas las series.','Incluyes el fallo en cada serie efectiva.','Ajustas el uso del fallo a cada persona y ejercicio.','Usas otros criterios para terminar las series.'][a[11][0]]
  section('Cómo interpretas el esfuerzo',[detail,line(13,'Margen'),line(12,'Fin de la serie')])
  }
- section('Cómo distribuyes el trabajo',[line(16,'Referencias'),line(17,'Series semanales por músculo'),line(18,'Ajustes por músculo'),line(20,'Frecuencia semanal'),line(45,'Planificación'),line(47,'Descargas')])
+ section('Cómo distribuyes el trabajo',[line(16,'Referencias'),line(17,'Series semanales por músculo'),line(18,'Distribución del volumen'),line(20,'Frecuencia semanal'),line(45,'Planificación'),line(47,'Descargas')])
  if(chosen(38)||chosen(39)||chosen(44)){
  const cues=['completar las repeticiones','alcanzar el máximo del rango','sentir que la carga se vuelve fácil','llegar al RIR previsto','seguir lo programado','tu valoración como coach','mejorar el tiempo o las rondas','dominar el movimiento']
  section('Cómo decides avanzar',[chosen(38)?'Para proponer un cambio tienes en cuenta '+listSpanish(a[38].map(i=>cues[i]))+'.':'',line(39,'Primer ajuste'),line(41,'Si supera la meta'),line(44,'Ante un estancamiento')])
@@ -365,7 +399,10 @@ if(edit){let t=edit;edit='';return show(t)}
 let r=route();show(r.find(x=>x>n)||'summary')
 }
 document.addEventListener('input',e=>{
-if(e.target.dataset.key)v[e.target.dataset.key]=e.target.value
+if(e.target.dataset.key){
+ v[e.target.dataset.key]=e.target.value
+ if(db.p===18)$('.banner').textContent=''
+}
 if(e.target.tagName==='TEXTAREA')db.draft=e.target.value
 save()
 })
