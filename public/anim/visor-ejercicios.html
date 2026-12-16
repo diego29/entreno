@@ -55,7 +55,7 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outlin
   <h1 class="full" id="title">Técnica 3D</h1>
   <div class="stage" id="stage">
     <div class="status" id="status">Cargando…</div>
-    <div class="perf-tag" id="perf-tag">v184 · iniciando</div>
+    <div class="perf-tag" id="perf-tag">v184.1 · iniciando</div>
     <div class="over"><button type="button" class="icon" id="play" aria-label="Pausar"></button></div>
   </div>
   <div class="controls full">
@@ -2130,6 +2130,12 @@ function setDiscos(list){DISCOS=list;barDiscos();smDiscos();if(!LPQ.sled)return;
   [-1,1].forEach(sd=>{let off=xr+.098;list.slice().sort((a,b)=>b-a).forEach(w=>{const t=PLT[w][1];if(off+t>end)return;
     const m=plateMesh(w);m.position.set(sd*(off+t/2),Hy,Hz);g.add(m);off+=t+.003})})}
 /* v128: la biblioteca cambia de variante (máquina, mancuerna, agarre…) sin recargar el personaje */
+// Al reutilizar el visor, los huesos sin animación propia deben partir del reposo local.
+function resetExercisePose(){
+  torsoPost();
+  for(const name of Object.keys(C.restL))C.bones[name].quaternion.copy(C.restL[name]);
+  // placeBody actualiza las matrices del personaje antes de colocar el equipo.
+}
 function switchExercise(id,options){
   if(!Object.hasOwn(EX,id))return false;
   if(!C){exId=id;ex=EX[id];equipmentLeaks.clear();refreshEquipmentIsolation();pendingExerciseOptions=options||null;document.documentElement.style.setProperty('--poster','url("posters/'+id+'.svg")');document.getElementById('title').textContent=ex.nombre;document.title=ex.nombre+' · Reps';prepareEquipment(ex);return true}
@@ -2141,7 +2147,7 @@ function switchExercise(id,options){
       document.documentElement.style.setProperty('--poster','url("posters/'+id+'.svg")');
       document.getElementById('title').textContent=ex.nombre;document.title=ex.nombre+' · Reps';
       t=0;last=null;CSAt=0;csPlane.visible=false;exerciseStarted=performance.now();firstFrameMs=0;perfStart=0;perfFrames=0;
-      stopDrag();placeBody();placeEquipStatic();setMuscles(ex.musc||{pec:1});setCam();
+      stopDrag();resetExercisePose();placeBody();placeEquipStatic();setMuscles(ex.musc||{pec:1});setCam();
     }
     if(options){
       LIGAQ=options.liga||'';ligaColor();
@@ -4992,7 +4998,7 @@ function perfFrame(ts){
   perfFrames++;
   if(ts-perfStart>=1000){
     const fps=Math.round(perfFrames*1000/(ts-perfStart));
-    perfTag.textContent='v184 · '+fps+' FPS · '+Math.round(firstFrameMs)+' ms';
+    perfTag.textContent='v184.1 · '+fps+' FPS · '+Math.round(firstFrameMs)+' ms';
     perfFrames=0;perfStart=ts
   }
 }
@@ -5013,7 +5019,7 @@ function tuneFrame(dt){
 if(rigLab)new ResizeObserver(()=>{rigDirty=true}).observe(stage);
 function loop(ts){requestAnimationFrame(loop);if(last===null)last=ts;if(document.hidden||!visible||!sceneReady||auditBusy){last=ts;perfStart=0;perfFrames=0;return}if(rigLab&&C&&!rigDirty&&!CSD)return;if(MOBILE&&ts-last<frameBudget)return;const dt=ts-last;last=ts;if(C)tuneFrame(dt);   /* v91: en cel ~30 cuadros por segundo (la mitad de trabajo, se ve igual de fluido) */
   rigDirty=false;
-  if(run)t=(t+dt*speed)%T;if(C){try{pose(progress(t))}catch(e){console.error(e)}try{rigFx()}catch(e){}if(C.bones.Hips){const h=C.bones.Hips.getWorldPosition(V());blob.position.x=h.x;blob.position.z=h.z}}if(CSD&&C&&shown){if(!CSAt)CSAt=ts+(fastMobile?650:250);else if(ts>CSAt){CSD=0;CSAt=0;contactBake()}}enforceEquipmentIsolation();placeCam();if(fastMobile&&(!firstFrameMs||(++shadowFrame%2===0)))renderer.shadowMap.needsUpdate=true;renderVisible(cam);if(!firstFrameMs){firstFrameMs=performance.now()-exerciseStarted;perfTag.textContent='v184 · '+Math.round(firstFrameMs)+' ms'}perfFrame(ts);if(C&&!shown){shown=true;performance.mark('reps:first-frame');requestAnimationFrame(()=>document.documentElement.classList.add('ready'))}}
+  if(run)t=(t+dt*speed)%T;if(C){try{pose(progress(t))}catch(e){console.error(e)}try{rigFx()}catch(e){}if(C.bones.Hips){const h=C.bones.Hips.getWorldPosition(V());blob.position.x=h.x;blob.position.z=h.z}}if(CSD&&C&&shown){if(!CSAt)CSAt=ts+(fastMobile?650:250);else if(ts>CSAt){CSD=0;CSAt=0;contactBake()}}enforceEquipmentIsolation();placeCam();if(fastMobile&&(!firstFrameMs||(++shadowFrame%2===0)))renderer.shadowMap.needsUpdate=true;renderVisible(cam);if(!firstFrameMs){firstFrameMs=performance.now()-exerciseStarted;perfTag.textContent='v184.1 · '+Math.round(firstFrameMs)+' ms'}perfFrame(ts);if(C&&!shown){shown=true;performance.mark('reps:first-frame');requestAnimationFrame(()=>document.documentElement.classList.add('ready'))}}
 applyMuscEJ();
 function unpackRig(buffer,THREE){
   const n=new DataView(buffer).getUint32(0,true);
@@ -5122,6 +5128,7 @@ Promise.all([getBody(),atlasReady]).then(([[buffer,replacement,packed],atlasFiel
         if(exercise!==exId&&choices.has(exercise)&&Object.hasOwn(EX,exercise)){
           exId=exercise;
           ex=EX[exercise];
+          resetExercisePose();
           placeBody();
           placeEquipStatic();
           setCam();

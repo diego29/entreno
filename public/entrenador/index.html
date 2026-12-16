@@ -745,7 +745,7 @@ body.dragmode{user-select:none;-webkit-user-select:none}
   <button class="tab" data-tab="progreso" id="tab-progreso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 20h18M5 16l4-5 4 3 6-8"/></svg>Progreso</button>
 </div></nav>
 <script src="../shared/liquid.js" defer></script>
-<script src="../shared/perfil.js?v=160"></script>
+<script src="../shared/perfil.js?v=192avatar"></script>
 <script src="../shared/armar.js?v=173"></script>
 <script src="../shared/calentamiento.js?v=175"></script>
 <div id="player" class="player" hidden></div>
@@ -917,9 +917,9 @@ let started=false;
 function startData(){setTimeout(()=>FB?.push?.refresh?.("trainer"),4000);
   if(started)return;started=true;document.querySelector(".tabs").hidden=false;
   const db=FB.db;S.db=db;ASSETS=FB.assets||null;render();
-  const sub=(name,key)=>db.collection(name).onSnapshot(snap=>{S[key]={};snap.docs.forEach(d=>{const v=d.data()||{};if(name==="clients"&&v.solo)return;S[key][d.id]={id:d.id,...structuredClone(v)}});if(name==="clients"){S.ready=true;migrateKg();syncActiveSessions();syncCodes()}S.loaded[name]=true;render();if(name==="library")setTimeout(autoLib147,0);if(name==="clients")setTimeout(autoResume,300);if(name==="sessions"||name==="clients")setTimeout(autoClose,1500);if(name==="sessions")setTimeout(dropFinished,0)},err=>toast("Error al leer "+name+": "+err.code));
+  const sub=(name,key)=>db.collection(name).onSnapshot(snap=>{S[key]={};snap.docs.forEach(d=>{const v=d.data()||{};if(name==="clients"&&v.solo)return;S[key][d.id]={id:d.id,...structuredClone(v)}});if(name==="clients"){S.ready=true;migrateKg();syncActiveSessions();syncCodes();syncModeloCoach()}S.loaded[name]=true;render();if(name==="library")setTimeout(autoLib147,0);if(name==="clients")setTimeout(autoResume,300);if(name==="sessions"||name==="clients")setTimeout(autoClose,1500);if(name==="sessions")setTimeout(dropFinished,0)},err=>toast("Error al leer "+name+": "+err.code));
   /* v156: perfiles del cuestionario inicial (sin aviso si las reglas todavía no lo permiten) */
-  db.collection("perfiles").onSnapshot(snap=>{S.perfiles={};snap.docs.forEach(d=>S.perfiles[d.id]=d.data()||{});render()},()=>{});
+  db.collection("perfiles").onSnapshot(snap=>{S.perfiles={};snap.docs.forEach(d=>S.perfiles[d.id]=d.data()||{});render();syncModeloCoach()},()=>{});
   sub("media","media");sub("clients","clients");sub("library","library");sub("templates","templates");sub("sessions","sessions");sub("logs","logs");sub("privnotes","priv");
   db.doc("meta/profile").onSnapshot(p=>{S.profile=p||{};render()});
   setTimeout(()=>FB.push?.refresh("trainer"),3000);
@@ -1453,8 +1453,10 @@ function resolveImg(src){if(!src)return"";if(String(src).startsWith("media:"))re
 /* v113: Tempo también muestra la animación 3D (antes solo la imagen). Mismo visor que Reps, con el personaje del cliente,
    los discos de la serie y el visor conservado entre redibujos (paint) para no volver a cargar el motor 3D. */
 function animOfE(e){const m=/anim\/fotos\/([a-z0-9-]+)\.jpg$/.exec(imgFor(e)||"");return m?m[1]:""}
-const animSrc=id=>(id==="elevacion-frontal-polea"?"../anim/visor.html":"../anim/visor-ejercicios.html")+"?v=184&ej="+encodeURIComponent(id);
-function animFrame(id,name,cid,disc){const mo=S.clients?.[cid]?.anim==="mujer"?"mujer":"hombre";
+const animSrc=id=>(id==="elevacion-frontal-polea"?"../anim/visor.html":"../anim/visor-ejercicios.html")+"?v=184.1&ej="+encodeURIComponent(id);
+function modeloCliente(cid){return PERFIL.modelo3D(S.clients?.[cid],S.perfiles?.[cid])}
+function syncModeloCoach(){if(OPEN&&W[CUR])PERFIL.syncModelo3D(modeloCliente(W[CUR].clientId))}
+function animFrame(id,name,cid,disc){const mo=modeloCliente(cid);
   return `<iframe class="anim3d" style="background:#15181E url(../anim/fotos/${id}.jpg) center/contain no-repeat" src="${animSrc(id)}&modelo=${mo}&compact=1"${disc!=null?` data-discos="${esc(disc)}" onload="sendDiscos(this)"`:""} title="Técnica 3D: ${esc(name||"")}"></iframe>`}
 function sendDiscos(f){try{if(f&&f.contentWindow&&f.dataset.discos!=null)f.contentWindow.postMessage({t:"discos",d:f.dataset.discos},"*")}catch(e){}}
 function playerMedia(e,cid,disc){const id=animOfE(e);if(id)return animFrame(id,e.name,cid,disc);const u=imgFor(e);return `<img src="${esc(u)}" alt="${esc(e.name)}" decoding="async">`}
@@ -1819,12 +1821,13 @@ function settingsSheet(){const p=S.profile||{};
 }
 function clientSheet(c){
   const isNew=!c;c=c||{};
+  const initialModel=modeloCliente(c.id);
   openSheet(`<h2 style="margin-bottom:14px">${isNew?"Nuevo cliente":"Editar cliente"}</h2><div class="stack">
     <label class="f">Nombre<input class="inp" id="c-name" value="${esc(c.name||"")}" placeholder="Ej. Mariana López"></label>
     <label class="f">Objetivo<input class="inp" id="c-goal" value="${esc(c.goal||"")}" placeholder="Ej. Hipertrofia, bajar grasa"></label>
     <label class="f">Edad<input class="inp" id="c-age" inputmode="numeric" maxlength="3" value="${esc(c.age||"")}" placeholder="Ej. 54"><small class="muted" style="font-weight:500">Ajusta la progresión: si llega al tope en Difícil, menores de 40 suben con 6-8, de 40 a 49 con 8-10, y de 50 en adelante repiten el peso.</small></label>
     <label class="f">Subidas de peso<select class="inp" id="c-prog"><option value="auto" ${c.progMode!=="aprobar"?"selected":""}>Automáticas (Reps sube solo y te avisa)</option><option value="aprobar" ${c.progMode==="aprobar"?"selected":""}>Con mi aprobación</option></select><small class="muted" style="font-weight:500">Con tu aprobación, cuando le toque subir, Reps le deja el mismo peso hasta que apruebes, cambies o rechaces la subida.</small></label>
-    <label class="f">Personaje en sus animaciones 3D<select class="inp" id="c-anim"><option value="hombre" ${c.anim!=="mujer"?"selected":""}>Hombre</option><option value="mujer" ${c.anim==="mujer"?"selected":""}>Mujer</option></select></label>
+    <label class="f">Personaje en sus animaciones 3D<select class="inp" id="c-anim"><option value="hombre" ${initialModel!=="mujer"?"selected":""}>Hombre</option><option value="mujer" ${initialModel==="mujer"?"selected":""}>Mujer</option></select></label>
     <label class="f">Nota para el cliente (la ve en su app)<textarea class="inp" id="c-note" placeholder="Ej. Esta semana subimos 5 lb en sentadilla">${esc(c.note||"")}</textarea></label>
     <label class="f">Notas privadas (solo tú: lesiones, horarios)<textarea class="inp" id="c-notes" placeholder="Ej. Molestia en rodilla izquierda">${esc(S.priv[c.id]?.notes||c.notes||"")}</textarea></label>
     ${isNew?"":`<div class="accbox" id="c-acc">${accessHTML(c)}</div>`}
@@ -1837,6 +1840,7 @@ function clientSheet(c){
         b.disabled=true;await regenCode(c);const box=$("#c-acc");if(box)box.innerHTML=accessHTML(S.clients[c.id]||c)}});
     $("#c-save").onclick=async()=>{const name=$("#c-name").value.trim();if(!name){flagIn($("#c-name"));toast("Escribe el nombre");return}
       const data={name,goal:$("#c-goal").value.trim(),note:$("#c-note").value.trim(),anim:$("#c-anim").value==="mujer"?"mujer":"hombre",age:parseInt($("#c-age").value,10)||"",progMode:$("#c-prog").value==="aprobar"?"aprobar":"auto"};const priv={notes:$("#c-notes").value.trim()};
+      if(!isNew){if(data.anim!==initialModel)data.animRef=S.perfiles?.[c.id]?.avatar3D?.rev||"coach";else delete data.anim}
       if(isNew){const id="c"+uid();if(await save("clients/"+id,{...data,code:newCode(),routine:{},createdAt:Date.now()})){await save("privnotes/"+id,priv);closeSheet();S.clientId=id;S.day=todayKey();render();toast("Cliente creado")}}
       else if(await save("clients/"+c.id,{...data,notes:""},true)){await save("privnotes/"+c.id,priv);closeSheet();toast("Guardado")}};
     if(!isNew)armDelete($("#c-del"),async()=>{await remove("clients/"+c.id);closeSheet();S.clientId=null;render();toast("Cliente borrado")});
@@ -2954,8 +2958,8 @@ function mobPaintC(p){const M=p.mob;if(!M||!$("#mob-clk"))return;const i=mobIdxC
   const cf=document.querySelector("#mob-q button.cur .fill");if(cf)cf.style.transform="scaleX("+(into/m.s).toFixed(3)+")";$("#mob-cue").textContent=m.c;$("#mob-clk").textContent=mmssC(Math.ceil(left));
   $("#mob-bar").style.width=(100*M.el/M.tot).toFixed(1)+"%";
   const q=$("#mob-q");if(q&&+q.dataset.i!==i){const go=()=>{if(!$("#mob-q"))return;q.dataset.i=i;q.innerHTML=mobQC(M,i)};if(+q.dataset.i<i){const f=q.querySelector("button.cur .fill");if(f)f.style.transform="scaleX(1)";mobOutC(go)}else go()}}
-function drawMobC(el,p){const M=p.mob;mobSync(M);const i=mobIdxC(M),m=M.L[i],on=M.run||M.el>0,mo=S.clients[p.clientId]?.anim==="mujer"?"mujer":"hombre";
-  const src="../anim/visor-ejercicios.html?v=184&ej="+M.L[0].id+"&modelo="+mo+"&compact=1&vars="+M.L.slice(1).map(x=>x.id).join(",");
+function drawMobC(el,p){const M=p.mob;mobSync(M);const i=mobIdxC(M),m=M.L[i],on=M.run||M.el>0,mo=modeloCliente(p.clientId);
+  const src="../anim/visor-ejercicios.html?v=184.1&ej="+M.L[0].id+"&modelo="+mo+"&compact=1&vars="+M.L.slice(1).map(x=>x.id).join(",");
   paint(el,`<div class="in">${headHTML(p,"Calentamiento")}<div style="margin-top:6px"><div class="p-set">Movilidad · ${MOB.DAY[M.day]} · ${mmssC(M.tot)}</div><div class="p-name">Prepara las articulaciones</div></div>
     ${M.why?`<div class="mobwhy">${esc(M.why)}</div>`:""}
     <div class="mobv"><iframe class="anim3d" id="mob-f" data-cur="${M.L[0].id}" src="${src}" title="Calentamiento en 3D"></iframe>

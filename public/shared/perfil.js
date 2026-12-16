@@ -60,7 +60,7 @@
     ["esguince","Esguinces de tobillo repetidos","tobillo",[],/salto|pantorrilla de pie|talones en step|trote/i,"Sin impacto. Pantorrilla sentado y trabajo de equilibrio."]
   ];
   var Q=[
-    {id:"pers",sec:"Personalización",t:"¿Con qué perfil entrenas?",h:"Adapta las fotos, el mapa muscular y las guías 3D.",g:1,solo:1,o:[["hombre","Hombre"],["mujer","Mujer"]]},
+    {id:"pers",sec:"Personalización",t:"¿Con qué perfil entrenas?",h:"Adapta las fotos, el mapa muscular y las guías 3D.",g:1,o:[["hombre","Hombre"],["mujer","Mujer"]]},
     {id:"obj",sec:"Tu meta",t:"¿Qué quieres lograr?",o:[["grasa","Bajar grasa","Perder peso sin perder músculo"],["musculo","Ganar músculo","Verte más grande y marcado"],["fuerza","Ganar fuerza","Levantar más peso"],["salud","Salud y condición","Sentirte mejor, moverte sin dolor"],["volver","Volver a entrenar","Retomar después de un tiempo parado"]]},
     {id:"edad",sec:"Sobre ti",t:"¿Cuántos años tienes?",h:"Ajusta los rangos de repeticiones y qué tan rápido sube el peso.",g:1,o:[["18","18–29"],["30","30–39"],["40","40–49"],["50","50–59"],["60","60 o más"]]},
     {id:"exp",sec:"Sobre ti",t:"¿Cuánto tiempo llevas entrenando con pesas?",o:[["0","Nunca o casi nunca"],["1","Menos de 6 meses"],["2","De 6 meses a 2 años"],["3","Más de 2 años"]]},
@@ -202,6 +202,24 @@
       return{zona:zona,nivel:(LVL.filter(function(l){return l[0]===n})[0]||LVL[0])[1],txt:txt}});
     conds(a).forEach(function(c){out.push({zona:c[1],nivel:"Diagnóstico",txt:c[5]})});
     return out}
-  window.PERFIL={Q:Q,LVL:LVL,ZN:ZN,MOV:MOV,COND:COND,ADAPT:ADAPT,DIAG:DIAG,INJX:INJX,INJP:INJP,PRIO:PRIO,lab:lab,zonas:zonas,riesgo:riesgo,conds:conds,reglas:reglas,
+  // Los cuestionarios antiguos de clientes copiaban anim sin preguntar.
+  function modelo3D(c,p){
+    const valid=x=>x==="mujer"||x==="hombre"?x:null;
+    const choice=p?.avatar3D;
+    if(valid(choice?.value)&&(!choice.rev||choice.rev!==c?.animRef))return choice.value;
+    if(c?.animRef&&valid(c.anim))return c.anim;
+    return (p?.mode!=="cliente"&&valid(p?.a?.pers))||valid(c?.perfil?.a?.pers)||valid(c?.quiz?.pers)||valid(c?.anim)||valid(p?.a?.pers)||"hombre";
+  }
+  function syncModelo3D(model){
+    document.querySelectorAll("#player iframe.anim3d").forEach(f=>{
+      const url=new URL(f.dataset.currentSrc||f.src,document.baseURI);
+      if(!url.searchParams.has("modelo")||url.searchParams.get("modelo")===model)return;
+      url.searchParams.set("modelo",model);
+      if(f.id==="mob-f"&&f.dataset.cur)url.searchParams.set("ej",f.dataset.cur);
+      delete f.dataset.currentSrc;
+      f.src=url.href;
+    });
+  }
+  window.PERFIL={modelo3D,syncModelo3D,Q:Q,LVL:LVL,ZN:ZN,MOV:MOV,COND:COND,ADAPT:ADAPT,DIAG:DIAG,INJX:INJX,INJP:INJP,PRIO:PRIO,lab:lab,zonas:zonas,riesgo:riesgo,conds:conds,reglas:reglas,
     reps:reps,edadNum:edadNum,cardioPlan:cardioPlan,desc:desc,cuidados:cuidados,riesgoAlto:riesgoAlto,diasOk:diasOk,formato:formato,EMB:EMB,V:3};
 })();

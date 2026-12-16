@@ -13,7 +13,7 @@
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js">
-<link rel="preload" as="script" href="../shared/perfil.js?v=184">
+<link rel="preload" as="script" href="../shared/perfil.js?v=192avatar">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="../icons/cliente-192.png">
 <link rel="apple-touch-icon" href="../icons/cliente-192.png">
@@ -868,7 +868,7 @@ body{background:var(--kg-app-bg);background-repeat:no-repeat;min-height:100dvh}
 <script src="../shared/liquid.js" defer></script>
 <div id="player" class="player" hidden></div>
 <div id="layer"></div>
-<script src="../shared/perfil.js?v=184"></script>
+<script src="../shared/perfil.js?v=192avatar"></script>
 
 
 <script>
@@ -1168,14 +1168,32 @@ function daySheet(k){const d=WEEK[k];
 let BIG=false;try{BIG=localStorage.getItem("entreno-big")==="1"}catch(e){}
 document.documentElement.classList.toggle("bigtext",BIG);
 document.addEventListener("change",e=>{if(e.target.id==="pf-big"){BIG=e.target.checked;try{localStorage.setItem("entreno-big",BIG?"1":"0")}catch(x){}document.documentElement.classList.toggle("bigtext",BIG)}});
+function miModelo3D(){return PERFIL.modelo3D(CLIENT,PERF.doc)}
+function refrescarModelo3D(){
+  if(CLIENT&&pOpen())PERFIL.syncModelo3D(miModelo3D());
+  const sel=$("#pf-modelo");
+  if(sel&&!sel.disabled)sel.value=miModelo3D();
+}
 function profileSheet(){
   openSheet(`<div class="row" style="margin-bottom:14px"><div class="avatar" style="width:56px;height:56px;font-size:28px">${esc(ME.name[0])}</div><div><h2>${esc(ME.full)}</h2><div class="sub">Objetivo: ${esc(ME.goal)}</div></div></div>
     ${CLIENT?.solo?"":`<div class="card stack"><div class="eyebrow">Tu entrenador</div><div class="row"><div class="avatar" style="background:var(--hero);color:var(--hero-ink)">${esc(ME.trainer[0])}</div><div class="grow"><b>${esc(ME.trainer)}</b><div class="sub" style="user-select:all">WhatsApp ${esc(ME.trainerPhone)}</div></div>
     <button class="btn" id="copy-phone">Copiar</button></div></div>`}
+    <label class="stack" style="margin-top:14px">Personaje 3D<select class="inp" id="pf-modelo">${["hombre","mujer"].map(m=>`<option value="${m}" ${miModelo3D()===m?"selected":""}>${m==="mujer"?"Mujer":"Hombre"}</option>`).join("")}</select></label>
     <label class="check bigtoggle" style="margin-top:12px"><input type="checkbox" id="pf-big" ${BIG?"checked":""}> <span><b>Letra grande</b><br><small class="muted">Más grande y con más contraste, ideal si usas lentes</small></span></label>
     <label class="check bigtoggle" style="margin-top:4px"><input type="checkbox" id="pf-awake" ${WAKE_ON?"checked":""}> <span><b>Pantalla siempre encendida</b><br><small class="muted">No se apaga mientras la app esté abierta, aunque no la toques. Gasta un poco más de batería.</small></span></label>${notifRow()}
     <button class="btn block" id="pf-out" style="margin-top:14px;color:var(--accent)">Cerrar sesión</button>
     <div class="muted" style="font-size:12.5px;text-align:center;margin-top:6px">Para entrar con otro link o como entrenador. Tus series ya guardadas no se pierden.</div>`,()=>{
+    $("#pf-modelo").onchange=async ev=>{
+      const sel=ev.target,id=CID,avatar3D={value:sel.value,rev:Date.now().toString(36)};
+      sel.disabled=true;
+      try{
+        await FB.db.doc("perfiles/"+id).update({avatar3D},{confirm:true});
+        if(id!==CID)return;
+        PERF.doc={...PERF.doc,avatar3D};
+        refrescarModelo3D();toast("Personaje guardado");
+      }catch(err){toast("No se pudo guardar el personaje. Revisa tu conexión.")}
+      finally{sel.disabled=false;sel.value=miModelo3D()}
+    };
     $("#pf-out").onclick=()=>{const b=$("#pf-out");if(!b.dataset.armed){b.dataset.armed="1";b.textContent="¿Seguro? Toca otra vez";return}signOutReps()};
     $("#copy-phone").onclick=async()=>{try{await navigator.clipboard.writeText(ME.trainerPhone.replace(/\s/g,""));toast("Número copiado")}catch(e){toast("Mantén presionado el número para copiarlo")}}})}
 
@@ -1410,8 +1428,8 @@ function mobPaint(){const M=P.mob;if(!M||!$("#mob-clk"))return;const i=mobIdx(M)
 function mobTick(){const M=P.mob,now=performance.now();if(!M||!M.run||P.phase!=="mob"){clearInterval(mobT);mobT=null;return}
   M.el+=Math.min(.5,(now-mobLast)/1000);mobLast=now;if(M.el>=M.tot){M.el=M.tot;M.run=false;M.done=true;clearInterval(mobT);mobT=null;mobOut(()=>{if(P.phase==="mob")draw()});return}mobPaint()}
 function mobRun(on){const M=P.mob;M.run=on;if(on){if(M.el>=M.tot){M.el=0;M.done=false}mobLast=performance.now();clearInterval(mobT);mobT=setInterval(mobTick,250)}else{clearInterval(mobT);mobT=null}draw()}
-function drawMob(el){const M=P.mob||(P.mob=mobPlan()),i=mobIdx(M),m=M.L[i],on=M.run||M.el>0,mo=CLIENT&&CLIENT.anim==="mujer"?"mujer":"hombre";
-  const src="../anim/visor-ejercicios.html?v=184&ej="+M.L[0].id+"&modelo="+mo+"&compact=1&vars="+M.L.slice(1).map(x=>x.id).join(",");
+function drawMob(el){const M=P.mob||(P.mob=mobPlan()),i=mobIdx(M),m=M.L[i],on=M.run||M.el>0,mo=miModelo3D();
+  const src="../anim/visor-ejercicios.html?v=184.1&ej="+M.L[0].id+"&modelo="+mo+"&compact=1&vars="+M.L.slice(1).map(x=>x.id).join(",");
   const run=M.done?`<button class="btn primary block" id="mob-go">Iniciar rutina</button>`:"";
   paint(el,`<div class="in">${head("Calentamiento")}<div style="margin-top:6px"><div class="p-set">Movilidad · ${MOB_DAY[M.day]} · ${mmssM(M.tot)}</div><div class="p-name">Prepara las articulaciones</div></div>
     <div class="mobv"><iframe class="anim3d" id="mob-f" data-cur="${M.L[0].id}" src="${src}" title="Calentamiento en 3D"></iframe>
@@ -2216,9 +2234,9 @@ let MEDIA={};const ANIMS={"elevacion-frontal-polea": "Elevación frontal en pole
 function resolveImg(src){if(!src)return"";if(String(src).startsWith("media:"))return MEDIA[src.slice(6)]||"";if(String(src).startsWith("anim:"))return ANIMS[src.slice(5)]?"../anim/posters/"+src.slice(5)+".svg":"";return String(src).replace(/(^|\/)gifs\/([a-z0-9-]+)\.gif$/,"$1gifs/$2.webp")}   // GIFs servidos como WebP animado (≈85% menos peso)
 function animOf(src){const m=/anim\/posters\/([a-z0-9-]+)\.svg$/.exec(src||"");return m?m[1]:""}
 /* visor 3D: abre directo la página correcta (sin redirección) y muestra el póster mientras carga */
-const animSrc=id=>(id==="elevacion-frontal-polea"?"../anim/visor.html":"../anim/visor-ejercicios.html")+"?v=184&ej="+encodeURIComponent(id);
+const animSrc=id=>(id==="elevacion-frontal-polea"?"../anim/visor.html":"../anim/visor-ejercicios.html")+"?v=184.1&ej="+encodeURIComponent(id);
 const animBg=id=>/^[a-z0-9-]+$/.test(id)?`background:#15181E url(../anim/posters/${id}.svg) center/cover no-repeat`:"background:#15181E";
-function animFrame(id,name,eager,disc,liga){const mo=CLIENT&&CLIENT.anim==="mujer"?"mujer":"hombre";return `<iframe class="anim3d" style="${animBg(id)}" src="${animSrc(id)}&modelo=${mo}&compact=1${liga?"&liga="+liga:""}"${disc!=null?` data-discos="${esc(disc)}" onload="sendDiscos(this)"`:""} title="Técnica 3D: ${esc(name||"")}"></iframe>`}
+function animFrame(id,name,eager,disc,liga){const mo=miModelo3D();return `<iframe class="anim3d" style="${animBg(id)}" src="${animSrc(id)}&modelo=${mo}&compact=1${liga?"&liga="+liga:""}"${disc!=null?` data-discos="${esc(disc)}" onload="sendDiscos(this)"`:""} title="Técnica 3D: ${esc(name||"")}"></iframe>`}
 /* v106: el visor carga en la máquina los discos por lado de la serie actual (tamaño y color de la app) */
 function sendDiscos(f){try{if(f&&f.contentWindow&&f.dataset.discos!=null)f.contentWindow.postMessage({t:"discos",d:f.dataset.discos},"*")}catch(e){}}
 const discOf=(e,ei)=>e&&e.load&&P&&P.plates?(P.plates[ei]||[]).join(","):null;
@@ -2312,7 +2330,7 @@ async function qzOpen(...args){
   openingQuiz=true;
   try{
     await Promise.all([feature('../shared/armar.js?v=173'),feature('../shared/cuerpo.js?v=161')]);
-    await feature('preguntas-v179.js?v=190fotos');
+    await feature('preguntas-v179.js?v=192avatar');
     openQuizNow(...args)
   }catch(err){console.warn(err);toast('No se pudo abrir el cuestionario. Revisa tu conexión y vuelve a intentar.')}
   finally{openingQuiz=false}
@@ -2374,7 +2392,7 @@ function warm3D(){
   if(!CLIENT||!canWarm()||pOpen())return;
   const today=WEEK?.[P?.k||dayKeyOf(TODAY)];
   const first=(P?.ex||today?.ex||[]).map(e=>animOf(e.img)).find(Boolean);
-  const mo=CLIENT.anim==='mujer'?'mujer':'hombre';
+  const mo=miModelo3D();
   if(!first||first==='elevacion-frontal-polea'||warmed===mo+first)return;
   queueWarm('initial:'+mo+first,async signal=>{
     if(pOpen())return;
@@ -2686,7 +2704,7 @@ function startData(){if(started)return;started=true;roleReady=false;
   clearTimeout(window.__waitT);window.__waitT=setTimeout(()=>{if(window.__waitClient)noClient()},12000);
   const lost=e=>{if(e?.code==="permission_denied"){try{localStorage.removeItem("mi-entreno")}catch(x){}started=false;window.__waitClient=false;clearTimeout(window.__waitT);
     const u=FB?.auth?.user;if(u&&!u.isAnonymous)return noClient();askCode("Tu acceso cambió. Pide el código nuevo a tu entrenador.")}};
-  FB.db.doc("clients/"+CID).watchExisting(c=>{if(!c)return lost({code:"permission_denied"});CLIENT=c;apply()},e=>{if(e?.code==="permission_denied")return lost(e);if(!CLIENT)noClient()});
+  FB.db.doc("clients/"+CID).watchExisting(c=>{if(!c)return lost({code:"permission_denied"});CLIENT=c;apply();refrescarModelo3D()},e=>{if(e?.code==="permission_denied")return lost(e);if(!CLIENT)noClient()});
   FB.db.collection("media").onSnapshot(snap=>{MEDIA={};snap.docs.forEach(d=>MEDIA[d.id]=d.data().data);apply();if(P&&!P.paused&&pOpen())drawUI()},()=>{});
   FB.db.collection("library").onSnapshot(snap=>{LIB={};snap.docs.forEach(d=>LIB[d.id]=d.data());apply()},()=>{});
   FB.db.query("logs","clientId",CID).onSnapshot(snap=>{LOGS=snap.docs.map(d=>{const x=d.data();return{date:x.date,day:x.day,exName:x.exName,createdAt:x.createdAt||0,base:x.base||null,dl:!!x.dl,en:x.en||"",sets:(x.sets||[]).map(z=>{const w0=z.w??num(String(z.weight||"").match(/\d+(?:[.,]\d+)?/)?.[0]||0);const kg=z.unit==="kg"||(!z.unit&&!/lb/i.test(z.weight||""));return{reps:z.reps,w:kg?Math.round(w0/LB*10)/10:w0,unit:"lb",feel:z.feel,plates:z.plates,tgt:z.tgt||""}})}});rebuildUnits();if(!pOpen())render()},lost);
@@ -2695,7 +2713,7 @@ function startData(){if(started)return;started=true;roleReady=false;
   FB.db.doc("meta/profile").onSnapshot(p=>{ME.trainer=p?.name||"Tu entrenador";ME.trainerPhone=p?.phone||"";if(!pOpen())render()},()=>{});
   /* v156: perfil del cuestionario inicial; si quedó guardado en el cel sin subir, se vuelve a intentar */
   try{const pend=localStorage.getItem("reps-perfil-"+CID);if(pend)setTimeout(()=>savePerfil(CID,JSON.parse(pend)),5000)}catch(e){}
-  FB.db.doc("perfiles/"+CID).onSnapshot(p=>{PERF.loaded=true;PERF.doc=p||null;maybeQuiz()},()=>{PERF.loaded=true;maybeQuiz()});
+  FB.db.doc("perfiles/"+CID).onSnapshot(p=>{PERF.loaded=true;PERF.doc=p||null;refrescarModelo3D();maybeQuiz()},()=>{PERF.loaded=true;maybeQuiz()});
 }
 document.addEventListener("pointerdown",e=>{const b=e.target.closest(".go,.btn.primary");if(!b||b.disabled)return;
   const r=b.getBoundingClientRect(),w=document.createElement("span"),sz=Math.max(r.width,r.height);

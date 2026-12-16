@@ -133,9 +133,9 @@ function wheelInit(){const w=$("#qz-wheel");if(!w)return;const items=[...w.query
   items.forEach((el,i)=>el.onclick=()=>w.scrollTo({top:i*EH,behavior:"smooth"}))}
 function openQuizNow(mode,o={}){
   qzNavUntil=0;
-  const old=o.blank?{}:CLIENT?.perfil?.a||PERF.doc?.a||{};
+  const old=o.blank?{}:(mode==="cliente"?PERF.doc?.a:CLIENT?.perfil?.a)||PERF.doc?.a||CLIENT?.quiz||{};
   const ageOld=o.blank?0:+(CLIENT?.age||0),edad=ageOld?(ageOld<30?"18":ageOld<40?"30":ageOld<50?"40":ageOld<60?"50":"60"):"";
-  QF={open:true,demo:!!o.demo,a:{...(edad?{edad}:{}),...(CLIENT?.anim&&!o.blank?{pers:CLIENT.anim==="mujer"?"mujer":"hombre"}:{}),...structuredClone(old)},i:0,dir:1,stage:mode==="solo"&&!o.existing?"name":"q",mode,u:o.u||null,existing:!!o.existing,
+  QF={open:true,demo:!!o.demo,a:{...(edad?{edad}:{}),...structuredClone(old),...(CLIENT&&!o.blank&&o.existing?{pers:miModelo3D()}:{})},i:0,dir:1,stage:mode==="solo"&&!o.existing?"name":"q",mode,u:o.u||null,existing:!!o.existing,
     name:o.name||CLIENT?.name||"",fromEdit:false};
   document.querySelector(".tabs").hidden=true;qzDraw();scrollTo(0,0)}
 function qzClose(){qzStopAtlas();anatomyCache=null;QF.open=false;document.querySelector(".tabs").hidden=false;render()}
@@ -294,7 +294,7 @@ function qzEdit(){
     `<button class="go" id="qz-sum">Ver resumen otra vez</button>`,{count:"Cambiar"})}
 function qzThanks(t,sub){QF.stage="done";
   qzShell(`<div class="qz-done"><div class="ring"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h1>${t}</h1><p class="qz-help">${sub}</p></div>`,"",{count:"Listo"})}
-function perfilData(){const a=QF.a;return{v:PERFIL.V,a:structuredClone(a),desc:PERFIL.desc(a),name:QF.name||CLIENT?.name||"",mode:QF.mode,at:Date.now()}}
+function perfilData(){const a=QF.a;return{avatar3D:{value:a.pers,rev:Date.now().toString(36)},v:PERFIL.V,a:structuredClone(a),desc:PERFIL.desc(a),name:QF.name||CLIENT?.name||"",mode:QF.mode,at:Date.now()}}
 async function qzAccept(){
   const b=$("#qz-yes");if(b){b.disabled=true;b.textContent="Guardando…"}
   if(QF.mode==="cliente"){const data=perfilData();PERF.doc=data;await savePerfil(CID,data);
