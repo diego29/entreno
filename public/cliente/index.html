@@ -7,7 +7,7 @@
 <style>/* v93: sin el recuadro de Android al tocar (aquí mismo para que llegue aunque el CSS compartido esté guardado en caché) */*,*::before,*::after{-webkit-tap-highlight-color:rgba(0,0,0,0)!important}button:focus:not(:focus-visible),[role=button]:focus:not(:focus-visible),a:focus:not(:focus-visible){outline:none!important}</style>
 <script>["gesturestart","gesturechange"].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault()},{passive:false})});</script>
 <meta name="theme-color" content="#111318">
-<script type="module" src="../shared/fb.js?v=179" onerror="window.__fbApi={configured:false,error:true};window.__fbResolve?.(window.__fbApi)"></script>
+<script type="module" src="../shared/fb.js?v=191" onerror="window.__fbApi={configured:false,error:true};window.__fbResolve?.(window.__fbApi)"></script>
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="modulepreload" href="../shared/firebase-config.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js">
@@ -2440,9 +2440,9 @@ async function signOutReps(){
 function newCodeC(){const A="ABCDEFGHJKMNPQRSTUVWXYZ23456789";let s="";crypto.getRandomValues(new Uint32Array(6)).forEach(n=>s+=A[n%A.length]);return s}
 async function coachEnter(){const u=FB.auth.user;
   gate(`<div class="eyebrow">Reps · Entrenador</div><h1>Un momento…</h1><p class="muted" style="margin:0">Preparando tu entreno.</p>`);
-  try{const t=await FB.db.doc("meta/trainer").get();
+  try{const t=await FB.db.doc("meta/trainer").getServer();
     if(!t||t.uid!==u.uid)return notTrainer(u);
-    const link=await FB.db.doc("links/"+u.uid).get().catch(()=>null);let id=link?.clientId||"",c=id?await FB.db.doc("clients/"+id).get().catch(()=>null):null;
+    const link=await FB.db.doc("links/"+u.uid).getServer();let id=link?.clientId||"",c=id?await FB.db.doc("clients/"+id).getServer():null;
     if(!c){const p=await FB.db.doc("meta/profile").get().catch(()=>null);id="c"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
       c={name:p?.name||u.displayName||"Yo",goal:"",note:"",anim:"hombre",age:"",code:newCodeC(),routine:{},createdAt:Date.now(),self:u.uid};
       await FB.db.doc("clients/"+id).set(c,{confirm:true})}
@@ -2469,7 +2469,7 @@ async function resolveCoach(){const u=FB?.auth?.user;if(!u||u.isAnonymous||COACH
     const revoke=()=>{if(FB.auth.user?.uid===u.uid)location.reload()};
     ref.watchServer(t=>{if(t?.uid!==u.uid)revoke()},e=>{if(e.code==="permission_denied")revoke()});
   }else{
-    let t;try{t=await ref.get()}catch(e){if(e?.code==="permission_denied")return;throw e}
+    let t;try{t=await ref.getServer()}catch(e){if(e?.code==="permission_denied")return;throw e}
     if(!t||t.uid!==u.uid)return;
     await feature('coach-v179.js');
   }
@@ -2489,7 +2489,7 @@ function coachData(){if(coachSubs)return;coachSubs=true;const db=FB.db;
 function coachRedraw(){if((S.tab==="clientes"||(S.tab==="hoy"&&coachDash()))&&!CF&&!pOpen())render()}
 /* el panel: se carga una vez y se queda vivo */
 function coachFrame(){let f=$("#coachf");if(f)return f;f=document.createElement("iframe");f.id="coachf";f.hidden=true;f.title="Panel del entrenador";
-  f.src="../entrenador/?embed=1";document.body.appendChild(f);return f}
+  f.src="../entrenador/?embed=1&v=191";document.body.appendChild(f);return f}
 function coachGo(o){const f=coachFrame();CF=o.cf||o.tab;render();
   const go=()=>{const w=f.contentWindow;if(w&&w.__embedGo){try{w.__embedGo(o)}catch(e){}return}setTimeout(go,120)};go()}
 window.__coachResume=()=>{if(!pOpen())coachGo({tab:"vivo",resume:true,cf:"vivo"})};   // v149: el panel tenía una rutina abierta al cerrar la app
@@ -2506,6 +2506,19 @@ document.addEventListener("click",e=>{
   if(e.target.closest("#coach-go"))return coachLogin();
   if(e.target.closest("#coach-google"))return coachGoogle();
   if(e.target.closest("#coach-back"))return CID?askCode():welcome()});
+// Solo reanudar lecturas de arranque. Nunca repetir altas o escrituras.
+function retryWhenOnline(error, retry){
+  if(!["timeout","unavailable","deadline-exceeded","aborted"].includes(error?.code))return;
+  const uid=FB.auth.user?.uid,id=CID;
+  function resume(){
+    if(document.hidden||navigator.onLine===false)return;
+    window.removeEventListener("online",resume);
+    document.removeEventListener("visibilitychange",resume);
+    if(uid&&FB.auth.user?.uid===uid&&CID===id)retry()
+  }
+  window.addEventListener("online",resume);
+  document.addEventListener("visibilitychange",resume)
+}
 async function boot(){
   performance.mark('reps:boot');
   FB=window.__fbApi||await (window.FBready||(window.FBready=new Promise(r=>window.__fbResolve=r)));
@@ -2532,7 +2545,7 @@ async function boot(){
       performance.mark('reps:local-link');return startData()
     }
   }
-  let link=null;try{link=await ref.get()}catch(e){if(e?.code==="timeout"){gate(`<h1>Sin conexión</h1><p class="muted" style="margin:0">No logré conectar con el servidor. Revisa tu internet.</p><button class="go" onclick="location.reload()">Reintentar</button>`);return}}
+  let link=null;try{link=await ref.getServer()}catch(e){if(e?.code!=="permission_denied"){retryWhenOnline(e,()=>{if(!started)boot()});gate(`<h1>Sin conexión</h1><p class="muted" style="margin:0">No logré conectar con el servidor. Revisa tu internet.</p><button class="go" onclick="location.reload()">Reintentar</button>`);return}}
   if(link&&link.clientId===CID)return startData();
   askCode();
 }
@@ -2559,11 +2572,11 @@ function signupGoogle(intent){setIntent(intent);const solo=intent==="solo";
     <button class="go" id="coach-google" data-intent="1">Continuar con Google</button>`)}
 /* Después de Google, si la cuenta no es la del entrenador */
 async function notTrainer(u){const intent=getIntent();
-  try{const ln=await FB.db.doc("links/"+u.uid).get().catch(()=>null);
+  try{const ln=await FB.db.doc("links/"+u.uid).getServer();
     if(ln?.clientId){setIntent("");try{localStorage.setItem("mi-entreno",JSON.stringify({clientId:ln.clientId}))}catch(e){}return location.replace(location.pathname+"?id="+encodeURIComponent(ln.clientId))}
     if(intent==="solo")return quiz(u);
-    if(intent==="coach"){const w=await FB.db.doc("waitlist/"+u.uid).get().catch(()=>null);return w?waitDone():waitForm(u)}
-  }catch(e){}
+    if(intent==="coach"){const w=await FB.db.doc("waitlist/"+u.uid).getServer();return w?waitDone():waitForm(u)}
+  }catch(e){return coachLogin("No pude verificar tu cuenta. Revisa tu conexión y reintenta.")}
   try{await FB.auth.out()}catch(e){}
   gate(`${WBACK}<div class="eyebrow">Reps</div><h1>No encontré tu cuenta</h1><p class="muted" style="margin:0">Esa cuenta de Google todavía no está en Reps.</p>
     <button class="go" id="w-new">Soy nuevo</button><button class="btn ghost" id="w-code" style="align-self:center">Tengo un código</button>`)}
@@ -2656,21 +2669,24 @@ document.addEventListener("click",e=>{if(e.target.closest("#code-go"))tryCode()}
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="code-in")tryCode()});
 let started=false;
 /* v101: si tus datos no llegan, en lugar de una pantalla vacía: reintentar o salir */
-function noClient(){if(CLIENT)return;gate(`<div class="eyebrow">Reps</div><h1>No cargó tu plan</h1><p class="muted" style="margin:0">Revisa tu internet e intenta otra vez.</p>
+function noClient(){if(CLIENT&&roleReady&&sessSeen)return;gate(`<div class="eyebrow">Reps</div><h1>${!CLIENT?"No cargó tu plan":!roleReady?"Verificando tu acceso":"Esperando tu historial"}</h1><p class="muted" style="margin:0">Revisa tu internet e intenta otra vez.</p>
     <button class="go" onclick="location.reload()">Reintentar</button><button class="btn ghost" id="nc-out" style="align-self:center">Cerrar sesión</button>`)}
 document.addEventListener("click",e=>{if(e.target.closest("#nc-out"))signOutReps()});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-whyx]");if(!b)return;const o=b.classList.toggle("open");b.setAttribute("aria-expanded",o?"true":"false")});
+function loadRole(){
+  setupCoach().then(()=>{roleReady=true;apply()}).catch(e=>{console.warn("coach role:",e);coachCheck=null;retryWhenOnline(e,()=>{if(started&&!roleReady)loadRole()});clearTimeout(window.__waitT);gate(`<h1>No cargó tu acceso</h1><p class="muted">Revisa tu conexión y vuelve a intentar.</p><button class="go" onclick="location.reload()">Reintentar</button>`) });
+}
 function startData(){if(started)return;started=true;roleReady=false;
-  setupCoach().then(()=>{roleReady=true;apply()}).catch(e=>{console.warn("coach role:",e);coachCheck=null;gate(`<h1>No cargó tu acceso</h1><p class="muted">Revisa tu conexión y vuelve a intentar.</p><button class="go" onclick="location.reload()">Reintentar</button>`) });
+  loadRole();
   try{localStorage.setItem("mi-entreno",JSON.stringify({clientId:CID}))}catch(e){}
   try{const want=location.pathname+"?id="+encodeURIComponent(CID);if(location.pathname+location.search!==want)history.replaceState(history.state,"",want)}catch(e){}
   restoreP();
   setTimeout(()=>FB.push?.refresh(CID),3000);
   window.__waitClient=true;document.querySelector(".tabs").hidden=true;$("#app").innerHTML=`<div class="preview" style="margin-top:30vh">Cargando tu plan…</div>`;
-  clearTimeout(window.__waitT);window.__waitT=setTimeout(()=>{if(!CLIENT)noClient()},12000);
+  clearTimeout(window.__waitT);window.__waitT=setTimeout(()=>{if(window.__waitClient)noClient()},12000);
   const lost=e=>{if(e?.code==="permission_denied"){try{localStorage.removeItem("mi-entreno")}catch(x){}started=false;window.__waitClient=false;clearTimeout(window.__waitT);
     const u=FB?.auth?.user;if(u&&!u.isAnonymous)return noClient();askCode("Tu acceso cambió. Pide el código nuevo a tu entrenador.")}};
-  FB.db.doc("clients/"+CID).onSnapshot(c=>{if(!c)return lost({code:"permission_denied"});CLIENT=c;apply()},e=>{if(e?.code==="permission_denied")return lost(e);if(!CLIENT)noClient()});
+  FB.db.doc("clients/"+CID).watchExisting(c=>{if(!c)return lost({code:"permission_denied"});CLIENT=c;apply()},e=>{if(e?.code==="permission_denied")return lost(e);if(!CLIENT)noClient()});
   FB.db.collection("media").onSnapshot(snap=>{MEDIA={};snap.docs.forEach(d=>MEDIA[d.id]=d.data().data);apply();if(P&&!P.paused&&pOpen())drawUI()},()=>{});
   FB.db.collection("library").onSnapshot(snap=>{LIB={};snap.docs.forEach(d=>LIB[d.id]=d.data());apply()},()=>{});
   FB.db.query("logs","clientId",CID).onSnapshot(snap=>{LOGS=snap.docs.map(d=>{const x=d.data();return{date:x.date,day:x.day,exName:x.exName,createdAt:x.createdAt||0,base:x.base||null,dl:!!x.dl,en:x.en||"",sets:(x.sets||[]).map(z=>{const w0=z.w??num(String(z.weight||"").match(/\d+(?:[.,]\d+)?/)?.[0]||0);const kg=z.unit==="kg"||(!z.unit&&!/lb/i.test(z.weight||""));return{reps:z.reps,w:kg?Math.round(w0/LB*10)/10:w0,unit:"lb",feel:z.feel,plates:z.plates,tgt:z.tgt||""}})}});rebuildUnits();if(!pOpen())render()},lost);

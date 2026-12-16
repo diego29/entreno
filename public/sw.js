@@ -1,6 +1,6 @@
 // Cambiar la URL o la versión del grupo al sustituir un modelo.
-const CACHE='entreno-v190',BODY='reps-body-v1',GEAR='reps-gear-v1',LIB='reps-static-v1';
-const SHELL=['./cliente/','./cliente/preguntas-v179.js?v=190fotos','./shared/perfil.js?v=184','./shared/fb.js?v=179',
+const CACHE='entreno-v191',BODY='reps-body-v1',GEAR='reps-gear-v1',LIB='reps-static-v1';
+const SHELL=['./cliente/','./cliente/preguntas-v179.js?v=190fotos','./shared/perfil.js?v=184','./shared/fb.js?v=191',
  './shared/kinetic-glass.css?v=187','./shared/firebase-config.js','./shared/liquid.js','./shared/liquid.css?v=93',
  './cliente/manifest.webmanifest','./icons/cliente-192.png'];
 self.addEventListener('install',e=>e.waitUntil((async()=>{
@@ -45,7 +45,7 @@ self.addEventListener('fetch',e=>{
   if(own&&['/anim/visor-ejercicios.html','/anim/visor.html'].includes(path))return;
   const clientPage=own&&['/cliente/','/cliente/index.html'].includes(path);
   const quiz=own&&path==='/cliente/preguntas-v179.js';
-  const fresh=clientPage||quiz;
+  const fresh=clientPage||quiz||own&&['/entrenador/','/entrenador/index.html'].includes(path);
   const common=own&&['/cliente/','/atlas/index.html'].includes(path);
   // Los documentos estáticos leen los parámetros desde location.search.
   const key=clientPage?url.origin+'/cliente/':common?url.origin+path:req;

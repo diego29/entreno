@@ -18,6 +18,16 @@ const done = api => {
 };
 
 async function start() {
+  // El panel integrado comparte la sesión y el transporte de la app principal.
+  if (window.parent !== window && new URLSearchParams(location.search).get("embed") === "1") {
+    try {
+      const host = window.parent.__fbApi;
+      if (host?.configured && host.db?.doc("meta/trainer").getServer) {
+        done(host);
+        return;
+      }
+    } catch {} // Un iframe de otro origen debe iniciar su propia sesión.
+  }
   if (!firebaseConfig.apiKey || firebaseConfig.apiKey === "PEGA_AQUI") {
     done({ configured: false });
     return;
@@ -48,12 +58,55 @@ async function start() {
   const clean = d => JSON.parse(JSON.stringify(d, (k, v) => v === undefined ? null : v));
   const wrapSnap = snap => ({ docs: snap.docs.map(d => ({ id: d.id, data: () => d.data() })) });
   const errCode = e => ({ code: e?.code === "permission-denied" ? "permission_denied" : (e?.code || "unavailable"), message: e?.message || "" });
+  // Acceso: esperar confirmación real, incluso si primero llega un documento
+  // vacío desde caché. El SDK reconecta el listener al recuperar la red.
+  function readServer(r, slow) {
+    return new Promise((resolve, reject) => {
+      let stop, retry, closed = false, attempts = 0;
+      const warning = setTimeout(() => slow?.(), 6000);
+      const limit = setTimeout(() => finish({code:"timeout", message:"Sin respuesta del servidor en 30 s"}), 30000);
+      function finish(error, data) {
+        if (closed) return;
+        closed = true;
+        clearTimeout(warning);
+        clearTimeout(limit);
+        clearTimeout(retry);
+        stop?.();
+        if (error) reject(errCode(error));
+        else resolve(data);
+      }
+      function listen() {
+        if (closed) return;
+        try {
+          stop = F.onSnapshot(r, {includeMetadataChanges:true}, snap => {
+            if (snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
+            finish(null, snap.exists() ? {id:snap.id, ...snap.data()} : null);
+          }, error => {
+            if (closed) return;
+            // Solo los errores terminales de la suscripción requieren otra alta.
+            if (["unavailable","deadline-exceeded","aborted"].includes(error.code) && attempts < 3) {
+              retry = setTimeout(listen, 750 * 2 ** attempts++);
+            } else finish(error);
+          });
+        } catch (error) { finish(error); }
+      }
+      listen();
+    });
+  }
   const wrapRef = r => ({
+    getServer: slow => readServer(r, slow),
     cached: async () => {
       try {
         const s=await F.getDocFromCache(r);
         return s.exists()&&!s.metadata.hasPendingWrites?{id:s.id,...s.data()}:null;
       } catch {return null}
+    },
+    // Un fallo de caché no indica que se haya eliminado el plan del cliente.
+    watchExisting: (cb,err) => {
+      return F.onSnapshot(r, {includeMetadataChanges:true}, s => {
+        if (!s.exists() && (s.metadata.fromCache || s.metadata.hasPendingWrites)) return;
+        cb(s.exists() ? {id:s.id, ...s.data()} : null);
+      }, e => err(errCode(e)));
     },
     watchServer: (cb,err) => F.onSnapshot(r,{includeMetadataChanges:true},s=>{
       if(!s.metadata.fromCache&&!s.metadata.hasPendingWrites)cb(s.exists()?s.data():null)
@@ -212,7 +265,7 @@ async function start() {
     configured: true, db, assets, push,
     auth: {
       get user() { return current || auth.currentUser || null; },
-      onUser: f => { subs.add(f); f(current); return () => subs.delete(f); },
+      onUser: f => { subs.add(f); f(current || auth.currentUser || null); return () => subs.delete(f); },
       google: async () => {
         const p = new A.GoogleAuthProvider();
         try { await A.signInWithPopup(auth, p); }
