@@ -43,8 +43,27 @@ self.addEventListener('fetch',e=>{
   // a response fetched for another iframe URL or change its navigation mode.
   // Rig, atlas, scripts and GLB assets still use persistent caches.
   if(own&&['/anim/visor-ejercicios.html','/anim/visor.html'].includes(path))return;
+  // Cloudflare redirige .html a la ruta limpia. También actualiza sesiones con el enlace anterior.
+  if(own&&['/cliente/metodologia-v1','/cliente/metodologia-v1.html'].includes(path)){
+    const target=new URL('/cliente/metodologia-v1?v=194',url.origin);
+    e.respondWith((async()=>{
+      const cache=await caches.open(CACHE).catch(()=>null);
+      const controller=new AbortController();
+      const timer=setTimeout(()=>controller.abort(),8000);
+      let live;
+      try{
+        live=await fetch(target.href,{cache:'no-store',signal:controller.signal});
+        if(live.ok){
+          if(cache)await cache.put(target.href,live.clone()).catch(()=>{});
+          return live
+        }
+      }catch{}finally{clearTimeout(timer)}
+      return (await cache?.match(target.href))||live||Response.error()
+    })());
+    return
+  }
   const clientPage=own&&['/cliente/','/cliente/index.html'].includes(path);
-  const quiz=own&&['/cliente/preguntas-v179.js','/cliente/metodologia-v1.html'].includes(path);
+  const quiz=own&&path==='/cliente/preguntas-v179.js';
   const fresh=clientPage||quiz||own&&path==='/cliente/coach-v179.js'||own&&['/entrenador/','/entrenador/index.html'].includes(path);
   const common=own&&['/cliente/','/atlas/index.html'].includes(path);
   // Los documentos estáticos leen los parámetros desde location.search.
