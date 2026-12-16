@@ -112,6 +112,26 @@ fieldset.tier{min-width:0;margin:18px 0 0;padding:10px 15px 4px;border:1px solid
 .tier label{font-size:14px;min-width:0}
 .tier input{padding:10px 8px;font-size:19px}
 </style>
+<style>
+*{-webkit-tap-highlight-color:transparent}
+button,summary{-webkit-user-select:none;user-select:none;touch-action:manipulation}
+button:focus:not(:focus-visible),summary:focus:not(:focus-visible){outline:none}
+summary:focus-visible,button:focus-visible{outline:2px solid #ff9a83}
+article.enter,article,.choice,.card{animation:none}
+article:has(.dock){padding-bottom:calc(130px + env(safe-area-inset-bottom))}
+.dock{position:fixed;left:calc(73.5% - min(23%,275px));width:min(46%,550px);bottom:0;z-index:10;margin:0;padding-top:15px;background:linear-gradient(transparent,#10141e 80%);pointer-events:none}
+.dock .row,.dock .banner{pointer-events:auto}
+input{scroll-margin-bottom:155px}
+@media(max-width:760px){.dock{left:50%;width:min(calc(100% - 24px),550px);transform:translateX(-50%)}}
+@media(prefers-reduced-motion:no-preference){
+ article.enter>:not(.dock){animation:questionIn .3s cubic-bezier(.2,.75,.25,1) backwards}
+ button,summary{transition:transform .17s ease,box-shadow .22s ease,background-color .2s ease}
+ .options .choice:active,button:active{transform:scale(.981)}
+ .picked:before{animation:markIn .24s ease-out}
+ @keyframes questionIn{from{opacity:0;transform:translateY(8px)}}
+ @keyframes markIn{from{transform:scale(.78)}}
+}
+</style>
 <script>
 if(frameElement?.methodOwner){
 const $=s=>document.querySelector(s),icons={
@@ -323,7 +343,7 @@ let mark=rank&&on?a[n].indexOf(i)+1:'✓'
 return (n===35&&families[i]?'<h3>'+families[i]+'</h3>':'')+b(label,'opt'+i,(tiles?'pill':'choice')+(instant?' instant':'')+(on?' selected':'')).replace('<button','<button data-mark="'+mark+'" aria-pressed="'+on+'"'+(rank&&on?' aria-label="Prioridad '+mark+', '+s+'"':''))
 }).join('')
 h+='<div class="'+(tiles?'shelf':quick&&!edit?'options hero':multi(n)?'options':'options single')+'">'+(k==='#'?'':opts)+'</div>'+extra(n)
-h+='<div class="dock"><div class="banner" role="alert"></div><div class="row">'+(n>1?b('Atrás','prev'):'')+(!quick||edit?cta(edit?'Guardar':pos===r.length-1?'Ver resumen':'Continuar','next'):'')+(n!==5?b('Después','skip'):'')+'</div></div>'
+h+='<div class="dock"><div class="banner" role="alert"></div><div class="row">'+(n>1?b('Atrás','prev'):'')+(!quick||edit?cta(edit?'Guardar':pos===r.length-1?'Ver resumen':'Siguiente','next'):'')+(n!==5?b('Después','skip'):'')+'</div></div>'
 if(n===1&&local)h+='<div class="hint">'+svg('time')+' Tus respuestas se guardan en este dispositivo</div>'
 return h
 }
@@ -424,7 +444,9 @@ if(n===5){db.started=false;edit='';show(i===2?'intro':i===1?10:'summary')}else i
  const opened=$('.guide')?.open
  show(n,true)
  if(opened)$('.guide').open=true
- $('[data-act="'+x+'"]').focus({preventScroll:true})
+ const picked=$('[data-act="'+x+'"]')
+ if(picked.getAttribute('aria-pressed')==='true')picked.classList.add('picked')
+ if(!e.detail)picked.focus({preventScroll:true})
 }
 }else if(x==='next'){if(valid(n))advance(n)}
 else if(x==='skip'){if(document.querySelector('input')&&answer(n)&&!valid(n))return;advance(n)}

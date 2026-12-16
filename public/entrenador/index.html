@@ -735,7 +735,19 @@ body.dragmode{user-select:none;-webkit-user-select:none}
 <link rel="stylesheet" href="../shared/liquid.css?v=93">
 
 <link rel="stylesheet" href="../shared/kinetic-glass.css?v=193">
-</head><body>
+<style>
+.vol-card,.vol-plan,.vol-plan *{-webkit-tap-highlight-color:transparent}
+.vol-card .btn,.vol-actions button{width:100%;min-height:48px;border-radius:24px}
+.vol-line{display:grid;grid-template-columns:minmax(0,1fr) 86px;align-items:center;gap:14px;padding:16px 0;border-top:1px solid var(--line)}
+.vol-line small,.vol-line label,.vol-actions small{display:block;font-size:13px;color:var(--muted);margin-top:5px}
+.vol-line .vol-mark,.vol-actions small{color:#ff9987}
+.vol-line select,.vol-line input{display:block;box-sizing:border-box;color:inherit;background:var(--surface2);border:1px solid var(--line);border-radius:13px;font-size:16px;padding:9px;min-height:44px;max-width:100%;margin-top:7px;color-scheme:dark}
+.vol-line input{width:100%;font-size:20px;color:var(--ink);text-align:center}
+.vol-actions{position:sticky;bottom:0;background:var(--surface);padding:8px 0 max(10px,env(safe-area-inset-bottom))}
+.vol-actions small:not(:empty){margin-bottom:8px}
+.vol-plan{padding:0 2px}
+.vol-plan :focus-visible{outline:2px solid #ff997c}
+</style></head><body>
 <div class="wrap" id="app"></div>
 <nav hidden class="tabs" aria-label="Secciones"><div>
   <button class="tab on" data-tab="clientes" id="tab-clientes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.5 3.3-5.5 6.5-5.5s5.9 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.5 3.5 5.2"/></svg>Clientes</button>
@@ -1131,6 +1143,7 @@ function viewClient(c){
     <button class="icon-btn" data-ping="${esc(c.id)}" aria-label="Mandar nota en vivo">${CHAT_SVG}</button><button class="icon-btn" id="edit-client" aria-label="Editar cliente">${ICON.edit}</button></div>`;
   h+=progCardHTML(c.id);
   h+=perfilCardHTML(c.id);
+  h+=volumeCard(c);
   if(!S.week){const ds=dlOf(c);
     if(ds.on)h+=`<div class="dlbar"><span class="grow">↻ <b>Semana de recuperación</b> · ${ds.src==="auto"?esc(ds.why):"programada por ti"}. Mismas series con 20% menos peso.</span><button class="btn" data-dl="${ds.src==="auto"?"skip":"off"}" data-cid="${esc(c.id)}">Cancelar</button></div>`;
     else{const dc=declining(c.id);
@@ -1838,7 +1851,7 @@ function clientSheet(c){
     $("#c-save").onclick=async()=>{const name=$("#c-name").value.trim();if(!name){flagIn($("#c-name"));toast("Escribe el nombre");return}
       const data={name,goal:$("#c-goal").value.trim(),note:$("#c-note").value.trim(),anim:$("#c-anim").value==="mujer"?"mujer":"hombre",age:parseInt($("#c-age").value,10)||"",progMode:$("#c-prog").value==="aprobar"?"aprobar":"auto"};const priv={notes:$("#c-notes").value.trim()};
       if(isNew){const id="c"+uid();if(await save("clients/"+id,{...data,code:newCode(),routine:{},createdAt:Date.now()})){await save("privnotes/"+id,priv);closeSheet();S.clientId=id;S.day=todayKey();render();toast("Cliente creado")}}
-      else if(await save("clients/"+c.id,{...data,notes:""},true)){await save("privnotes/"+c.id,priv);closeSheet();toast("Guardado")}};
+      else if(await save("clients/"+c.id,{...data,notes:""},true)){await save("privnotes/"+c.id,priv,true);closeSheet();toast("Guardado")}};
     if(!isNew)armDelete($("#c-del"),async()=>{await remove("clients/"+c.id);closeSheet();S.clientId=null;render();toast("Cliente borrado")});
   });
 }
@@ -2270,6 +2283,105 @@ function progItems(cid){const out=[],lim=isoD(new Date(Date.now()-21*864e5));
 /* v158: molestias que marcó el cliente con "Me molesta" durante la rutina */
 function hurtTxt(h){return (h||[]).map(x=>(window.PERFIL?.ZN[x.zona]||x.zona)+" en "+x.ex).join(" · ")}
 /* v156: perfil que contestó el cliente en Reps (cuestionario inicial) */
+// Índices compartidos con la pregunta 18 de Mi metodología.
+const volumeMuscles=['Pectoral','Espalda','Deltoides','Bíceps','Tríceps','Abdomen','Glúteos','Cuádriceps','Femoral','Pantorrillas','Aductores','Abductores'];
+const volumeGroups={pecho:[0],espalda:[1],hombro:[2],brazos:[3,4],abdomen:[5],gluteo:[6,8,11],cuadriceps:[7,10],pantorrilla:[9],pierna:[6,7,8,10,11],ning:[]};
+const volumeLevels=['Prioritario','Secundario','Terciario'];
+function weeklyProposal(c){
+  const owner=FB?.auth?.user?.uid;
+  const profile=S.perfiles?.[c.id]||c.perfil;
+  const priorities=profile?.a?.prio;
+  if(!owner||!Array.isArray(priorities)||!priorities.length||!priorities.every(k=>Object.hasOwn(volumeGroups,k)))return null;
+  let method;
+  try{method=JSON.parse(localStorage.getItem('reps-method-v1:'+owner))}catch{return null}
+  const {a={},v={}}=method||{},mode=a[18]?.[0];
+  if(!a[5]?.includes(2)||a[16]?.includes(7)||a[17]?.includes(8)||![1,2,3].includes(mode))return null;
+  const read=k=>[0,1,2].map(i=>{
+    const x=v[k+'-'+i];
+    return /^\d{1,4}$/.test(String(x))?Number(x):null
+  });
+  const ranges=mode===2?[0,1,2].map(i=>read('tier'+i)):mode===3?[read('uniform')]:volumeMuscles.map((_,i)=>read('g'+i));
+  if(!ranges.some(r=>r.some(x=>x!==null)))return null;
+  const selected=new Set(priorities.flatMap(k=>volumeGroups[k]));
+  const levels=volumeMuscles.map((_,i)=>selected.has(i)?0:1);
+  const signature=JSON.stringify([owner,c.id,mode,ranges,levels]);
+  const saved=S.priv?.[c.id]?.weeklyVolume;
+  return {mode,ranges,levels,signature,saved,current:saved?.signature===signature};
+}
+function volumeCard(c){
+  const p=weeklyProposal(c);
+  if(!p){
+    const rows=S.priv?.[c.id]?.weeklyVolume?.rows;
+    if(!Array.isArray(rows))return '';
+    return `<details class="card vol-card"><summary>Último volumen aprobado</summary><p class="muted">Para generar otra propuesta, revisa las prioridades y tu metodología en este dispositivo.</p>${rows.map((r,i)=>r?.goal==null?'':'<p>'+volumeMuscles[i]+' · '+Number(r.goal)+' series</p>').join('')}</details>`
+  }
+  const chosen=volumeMuscles.filter((_,i)=>!p.levels[i]);
+  return `<div class="card stack vol-card"><div class="eyebrow">Series semanales · ${p.current?'Aprobadas':p.saved?'Cambios por revisar':'Propuesta'}</div>
+    <strong>${chosen.length?'Prioridad · '+chosen.join(', '):'Todo parejo'}</strong>
+    <button class="btn ${p.current?'':'primary'}" id="review-volume">${p.current?'Ver volumen aprobado':'Revisar volumen semanal'}</button></div>`
+}
+function reviewVolume(c){
+  const p=weeklyProposal(c);if(!p)return;
+  const {mode,ranges,levels,signature,current,saved}=p;
+  const range=(i,l)=>ranges[mode===2?l:mode===1?i:0];
+  const rows=volumeMuscles.map((name,i)=>{
+    const old=saved?.rows?.[i],level=current?old.level:levels[i];
+    const goal=current?old.goal:range(i,level)[1];
+    return {name,i,level,goal,old}
+  }).sort((a,b)=>levels[a.i]-levels[b.i]);
+  openSheet(`<div class="vol-plan"><div class="eyebrow">${esc(c.name)} · ${current?'Aprobado':'Para revisar'}</div><h2>Series semanales</h2>
+    <p class="muted">${mode===2?'La selección del cliente aparece marcada. El resto empieza como secundario. Puedes cambiar cada nivel.':mode===3?'Tu criterio es uniforme. Puedes ajustar cada objetivo.':'Se usan tus ajustes por músculo.'} Los campos vacíos quedan sin asignar. Aprobar guarda objetivos sin cambiar la rutina.</p>
+    ${saved&&!current?'<p>Hay cambios desde la última aprobación. Se conserva el plan anterior hasta que apruebes este.</p>':''}
+    ${rows.map(({name,i,level,goal,old})=>`<div class="vol-line" data-muscle="${i}"><div><strong>${name}</strong>${levels[i]===0?'<small class="vol-mark">Elegido por el cliente</small>':''}
+    ${mode===2?`<select aria-label="Prioridad de ${name}">${volumeLevels.map((label,j)=>`<option value="${j}" ${level===j?'selected':''}>${label}</option>`).join('')}</select>`:''}
+    <small class="vol-range"></small>${!current&&old?.goal!=null?`<small>Anterior · ${Number(old.goal)} series</small>`:''}</div>
+    <label>Objetivo<input class="inp" aria-label="Series de ${name}" type="number" inputmode="numeric" min="0" max="9999" step="1" placeholder="–" value="${goal==null?'':Number(goal)}"></label></div>`).join('')}
+    <div class="vol-actions"><small role="alert"></small><button class="btn primary" id="approve-volume">${current?'Guardar ajustes':'Aprobar volumen'}</button></div></div>`,()=>{
+    const root=$('.vol-plan'),button=$('#approve-volume'),msg=root.querySelector('[role=alert]');
+    const entries=rows.map(row=>{
+      const el=root.querySelector('[data-muscle="'+row.i+'"]'),select=el.querySelector('select'),input=el.querySelector('input');
+      function sync(reset){
+        if(select)row.level=Number(select.value);
+        const [min,goal,max]=range(row.i,row.level);
+        if(reset)input.value=goal??'';
+        input.min=min??0;input.max=max??9999;
+        el.querySelector('.vol-range').textContent=[min==null?'':'Mín. '+min,max==null?'':'Máx. '+max].filter(Boolean).join(' · ')||'Sin límites definidos';
+      }
+      sync(false);if(select)select.onchange=()=>sync(true);
+      return {row,input}
+    });
+    button.onclick=async()=>{
+      if(button.disabled)return;
+      const latest=weeklyProposal(c);
+      if(S.clientId!==c.id||latest?.signature!==signature||latest.saved?.at!==saved?.at){
+        msg.textContent='Los datos cambiaron. Cierra y vuelve a revisar la propuesta.';return
+      }
+      const approved=[];
+      for(const {row,input} of entries){
+        if(!input.reportValidity())return;
+        const [min,,max]=range(row.i,row.level);
+        if(min!=null&&max!=null&&min>max){msg.textContent='Revisa el intervalo de '+row.name+' en tu metodología.';return}
+        approved[row.i]={name:row.name,level:row.level,min,max,goal:input.value===''?null:input.valueAsNumber}
+      }
+      if(!approved.some(x=>x.goal!=null)){msg.textContent='Define al menos un objetivo semanal.';return}
+      root.querySelectorAll('input,select').forEach(el=>el.disabled=true);button.disabled=true;button.textContent='Guardando…';msg.textContent='';
+      try{
+        await S.db.doc('privnotes/'+c.id).update({weeklyVolume:{signature,rows:approved,at:Date.now()}},{confirm:true});
+        if(root.isConnected)closeSheet();toast('Volumen aprobado')
+      }catch{
+        msg.textContent='No se pudo confirmar el guardado. Revisa la conexión y el estado del plan.';
+        root.querySelectorAll('input,select').forEach(el=>el.disabled=false);button.disabled=false;button.textContent='Reintentar'
+      }
+    }
+  })
+}
+document.addEventListener('click',e=>{
+  if(e.target.closest('#review-volume')&&S.clients[S.clientId])reviewVolume(S.clients[S.clientId])
+});
+window.addEventListener('storage',e=>{
+  if(e.key==='reps-method-v1:'+FB?.auth?.user?.uid&&S.clientId&&S.tab==='clientes')render()
+});
+
 function perfilCardHTML(cid){const pf=S.perfiles?.[cid];if(!pf?.a||!window.PERFIL)return"";const a=pf.a,cu=PERFIL.cuidados(a),risk=PERFIL.riesgo(a),open=S.pfOpen===cid;
   return `<div class="card pfcard"><button class="pfhead" data-pf="${esc(cid)}" aria-expanded="${open}"><span class="grow"><span class="eyebrow">Perfil del cuestionario${risk.length?' · <b style="color:var(--warn)">revisar salud</b>':""}${cu.length?` · ${cu.length} lesión${cu.length===1?"":"es"}`:""}</span><b>${esc(PERFIL.lab("obj",a.obj))} · ${esc(a.dias)} días · ${esc(PERFIL.lab("dur",a.dur).split(" · ")[0])}</b></span><span class="pfch">${open?"−":"+"}</span></button>
     ${open?`<p class="pfdesc">${esc(PERFIL.desc(a))}</p>${risk.length?`<div class="pfrisk"><b>Marcó en seguridad:</b> ${esc(risk.map(r=>PERFIL.lab("parq",r).toLowerCase()).join(", "))}. Pídele valoración médica antes de subir la intensidad.</div>`:""}
