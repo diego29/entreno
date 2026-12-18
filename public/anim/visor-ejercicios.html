@@ -132,7 +132,7 @@ const SIDES=[['Right',-1],['Left',1]];
 const FINGERS=['Index','Middle','Ring','Pinky'];
 const equipmentJobs=new Map(),equipmentStarted=new Set(),equipmentPending=new Map(),equipmentFailures=new Map();
 let equipmentRoots=new Set(),activeEquipmentRoots=new Set(),equipmentLeaks=new Set();
-function allowedEquipment(id,x){return new Set([...(x.show||[]),...(id==='jalon-toalla-boca-abajo'?['toallaT']:[])])}
+function allowedEquipment(id,x){return new Set([...(x.show||[]),...(x.rowStation?['frow']:[]),...(id==='jalon-toalla-boca-abajo'?['toallaT']:[])])}
 function refreshEquipmentIsolation(){
   const permitted=allowedEquipment(exId,ex);
   equipmentRoots=new Set(Object.values(EQ));
@@ -158,7 +158,7 @@ function requiredEquipment(x){
   };
   for(const [name,keys] of Object.entries(groups))if(keys.split(' ').some(k=>show.has(k)))files.add(name+'.glb');
   if(show.has('machine')&&x.mq!=='nvc')files.add('lf_pila.glb');
-  if(show.has('lat')||show.has('latbar')||show.has('cross')&&show.has('ag')){
+  if(x.rowStation||show.has('lat')||show.has('latbar')||show.has('cross')&&show.has('ag')){
     files.add('cross.glb');files.add('lat.glb');files.add('multi.glb');files.add('lf_pila.glb')
   }
   return [...files]
@@ -2812,13 +2812,14 @@ Object.assign(EX,{
 EQ.frow=new THREE.Group();scene.add(EQ.frow);
 const frw={pad:mk(B(.32,.08,1.05),MP,EQ.frow),plate:mk(B(.46,.36,.04),MFR,EQ.frow),bars:[...Array(7)].map(()=>mk(B(1,1,1),MFR,EQ.frow))};
 let FRW=null;
-function placeFRow(){const R=C.rest,hp=R.Hips.p,hw=G.localToWorld(hp.clone()),st=ex.body.seat,z0=hw.z-.3,z1=hw.z+.62,fz=hw.z+.74;
+function placeFRow(){placeRowSupports();placeCrossFP()}
+function placeRowSupports(plateZ){const R=C.rest,hp=R.Hips.p,hw=G.localToWorld(hp.clone()),st=ex.body.seat,z0=hw.z-.3,z1=hw.z+.62,fz=plateZ==null?hw.z+.74:plateZ-.07;
   frw.pad.position.set(0,st-.04,(z0+z1)/2);const [b0,b1,b2,b3,b4,b5,b6]=frw.bars;
   bar3(b0,V(0,.04,z0+.08),V(0,st-.08,z0+.08),.07);bar3(b1,V(0,.04,z1-.08),V(0,st-.08,z1-.08),.07);bar3(b2,V(0,.03,z0-.05),V(0,.03,fz+.1),.08);
   bar3(b3,V(-.26,.03,z0+.08),V(.26,.03,z0+.08),.07);
   const pc=V(0,.27,fz+.07);frw.plate.position.copy(pc);frw.plate.rotation.set(.45,0,0);   // v73: plataforma inclinada hacia el frente; la planta del pie se apoya completa
   bar3(b4,V(0,.03,fz+.1),pc.clone().add(V(0,-.02,.05)),.06);bar3(b5,V(-.24,.03,fz),V(-.24,.415,fz+.184),.04);bar3(b6,V(.24,.03,fz),V(.24,.415,fz+.184),.04);
-  FRW={fz};placeCrossFP()}
+  if(plateZ==null)FRW={fz}}
 Object.assign(EX,{
   'face-pull-sentado':{...EX['face-pull-polea'],nombre:'Face pull sentado en polea',show:['cable','frow','cross'],
     body:{rx:-12,seat:.46},
@@ -3339,6 +3340,8 @@ function mtPlace(k){EQ.cross.position.set(0,0,0);placeCross();crossParts(true);
   else{// remo: rodillas apenas dobladas con los pies en las pisaderas (más lejos que antes: más recorrido)
     const D=legD(30),dz=Math.sqrt(Math.max(.1,D*D-Math.pow(hw.y-.26,2)));FRW={fz:hw.z+dz+.05,pz:hw.z+dz+.07};
     EQ.cross.rotation.set(0,0,0);EQ.cross.position.set(hw.x-MTB.XB,0,FRW.pz-MTB.FZ-zc);
+    // Apoyos provisionales mientras se carga la estación o si falla un GLB.
+    if(ex.rowStation){EQ.frow.visible=!MTG;if(!MTG)placeRowSupports(FRW.pz)}
     if(MTG&&ex.hand){const y=[0,1].map(p=>G.localToWorld(ex.hand('Right',-1,p).clone()).y);mtCarro((y[0]+y[1])/2-.04+.05)}}
   EQ.cross.updateMatrixWorld(true)}
 // en los demás ejercicios del crossover se ve solo el crossover (sin las estaciones)
@@ -3369,7 +3372,7 @@ function rowHand(W,close){return(s,sd,p)=>{const S=C.rest[s+'Arm'].p,sx=Math.abs
 const ROW0=EX['remo-abierto-polea-sentado'];
 /* v136: la planta queda sobre la pisadera de Blender (inclinada 28°, centro a .30 m de alto): antes quedaba en el aire con solo los dedos tocando */
 const PIS={n:V(0,Math.sin(28*D2R),-Math.cos(28*D2R)),u:V(0,Math.cos(28*D2R),Math.sin(28*D2R))};
-const ROWB={...ROW0,show:['cross','ag'],cable:undefined,body:{rx:-3,seat:.46},
+const ROWB={...ROW0,rowStation:true,show:['cross','ag'],cable:undefined,body:{rx:-3,seat:.46},
   leg:sd=>{if(!FRW||FRW.pz==null)return{ankle:V(sd*.15,.26,FRW?FRW.fz-.05:.9),floor:'abs',up:V(0,.42,-.9),fwd:V(sd*.1,.9,.42),pole:V(sd*.2,1,.2)};
     const a=V(sd*.14,.30,FRW.pz).addScaledVector(PIS.u,-.03).addScaledVector(PIS.n,.006+footY());
     return{ankle:a,floor:'abs',up:PIS.n.clone(),fwd:PIS.u.clone().add(V(sd*.08,0,0)),pole:V(sd*.2,1,.2)}},
@@ -3397,7 +3400,7 @@ TSP(Object.keys(EX).filter(k=>/^remo-polea-|^remo-abierto-polea/.test(k)),{torso
 /* v135: FACE PULL SENTADO en la estación de remo: mismo banco y pisaderas del remo, con el carro de la polea subido a la altura
    de la cara (antes: banco suelto hecho con cajas frente al crossover). La soga es la de Blender. */
 {const FPS=EX['face-pull-sentado'],FP=EX['face-pull-polea'];
- EX['face-pull-sentado']={...FPS,show:['cable','cross'],body:{rx:-12,seat:.46},leg:ROWB.leg,
+ EX['face-pull-sentado']={...FPS,rowStation:true,show:['cable','cross'],body:{rx:-12,seat:.46},leg:ROWB.leg,
   place:()=>{placeCable();[...cb.ups,cb.top,cb.base,cb.rail,cb.car,cb.wheel,...cb.stack].forEach(m=>m.visible=false);mtPlace('r');CB={P:mtExit()}},
   after:(p,gw,grips)=>{CB={P:mtExit()};FP.after(p,gw,grips);
     const keep=new Set([...cb.ropes,...cb.ends,cb.sleeve,cb.clip,cb.cab]);EQ.cable.children.forEach(c=>{if(!keep.has(c))c.visible=false});mtLift(.3*p)},
