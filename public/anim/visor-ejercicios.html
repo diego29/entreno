@@ -55,7 +55,7 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outlin
   <h1 class="full" id="title">Técnica 3D</h1>
   <div class="stage" id="stage">
     <div class="status" id="status">Cargando…</div>
-    <div class="perf-tag" id="perf-tag">v185 · iniciando</div>
+    <div class="perf-tag" id="perf-tag">v186 · iniciando</div>
     <div class="over"><button type="button" class="icon" id="play" aria-label="Pausar"></button></div>
   </div>
   <div class="controls full">
@@ -1066,7 +1066,7 @@ Object.assign(EX,{
       const t=V(sd*.17,S.y+.19,S.z+.07),q=p*p*(3-2*p),o=Math.pow(p,1.6);   // la soga se abre sobre todo en la segunda mitad
       return V(b0.x+(t.x-b0.x)*o,b0.y+(t.y-b0.y)*q,b0.z+(t.z-b0.z)*q)},
     after:(p,gw,grips)=>{cb.ropes.forEach(r=>r.visible=true);cb.ends.forEach(r=>r.visible=true);cb.sleeve.visible=true;const a=gw('Right'),b=gw('Left'),m=a.clone().add(b).multiplyScalar(.5),dir=CB.P.clone().sub(m).normalize(),att=m.clone().addScaledVector(dir,.3);
-      [a,b].forEach((g,i)=>{const ax=C.hands?toWorldVector(grips[SIDES[i][0]].ax):V(0,1,0);if(ax.y<0)ax.negate();const top=g.clone().addScaledVector(ax,.06),knob=g.clone().addScaledVector(ax,-.07);   // la soga entra por arriba del puño y sale abajo con su tope
+      [a,b].forEach((g,i)=>{const ax=C.hands?toWorldVector(grips[SIDES[i][0]].ax):V(0,1,0);if(ax.y<0)ax.negate();const top=g.clone().addScaledVector(ax,.085),knob=g.clone().addScaledVector(ax,-.07);   // la soga entra por arriba del puño y sale abajo con su tope
         bar3(cb.ropes[i*2],att,top,1);bar3(cb.ropes[i*2+1],top,knob,1);cb.ends[i].position.copy(knob).addScaledVector(ax,-.02);alignY(cb.ends[i],ax)});
       cb.sleeve.position.copy(att);alignY(cb.sleeve,dir);cb.clip.position.copy(att).addScaledVector(dir,.04);cb.clip.lookAt(CB.P);between(cb.cab,att.clone().addScaledVector(dir,.06),CB.P);
       if(CB.cx){const up=.16*p;cxq.stacks[1].forEach((pl,k)=>{if(k>=8)pl.position.y=CXY0+k*.038+up});cxCables()}},
@@ -1161,11 +1161,11 @@ Object.assign(EX,{
   'extension-triceps-polea-soga':{nombre:'Extensión de tríceps en polea con soga',grupo:'Brazo',equip:'cross',show:['cable','cross'],musc:{triceps:1},
     body:{stand:true,rx:10},leg:standLegs,cable:{dist:.48,y:Sw=>Math.min(1.9,Sw.y+.5)},
     arm:{pole:sd=>V(sd*.15,0,-1),ext:5,curl:[50,80,60],axis:sd=>V(0,-sd,0),palm:sd=>V(-sd,0,0),stableHumerus:true,pushdownClearance:true},place:()=>placeCrossFP(),
-    hand:(s,sd,p)=>pushdown(s,sd,p,.08,null),
+    hand:(s,sd,p)=>pushdown(s,sd,p,.112,null),
     after:(p,gw,grips)=>{const a=gw('Right'),b=gw('Left'),m=a.clone().add(b).multiplyScalar(.5),dir=CB.P.clone().sub(m).normalize(),att=m.clone().addScaledVector(dir,.28);
       cb.ropes.forEach(r=>r.visible=true);cb.ends.forEach(r=>r.visible=true);cb.sleeve.visible=true;
       [['Right',a],['Left',b]].forEach(([s,g],i)=>{let ax=grips[s].ax.clone().applyQuaternion(G.quaternion).normalize();if(ax.dot(att.clone().sub(g))<0)ax.negate();
-        const top=g.clone().addScaledVector(ax,.05),knob=g.clone().addScaledVector(ax,-.07);bar3(cb.ropes[i*2],att,top,1);bar3(cb.ropes[i*2+1],top,knob,1);cb.ends[i].position.copy(knob).addScaledVector(ax,-.02);alignY(cb.ends[i],ax)});
+        const top=g.clone().addScaledVector(ax,.085),knob=g.clone().addScaledVector(ax,-.07);bar3(cb.ropes[i*2],att,top,1);bar3(cb.ropes[i*2+1],top,knob,1);cb.ends[i].position.copy(knob).addScaledVector(ax,-.02);alignY(cb.ends[i],ax)});
       cb.sleeve.position.copy(att);alignY(cb.sleeve,dir);cb.clip.position.copy(att).addScaledVector(dir,.04);cb.clip.lookAt(CB.P);between(cb.cab,att.clone().addScaledVector(dir,.06),CB.P);cxUp(p)},
     cam:{t:V(0,1.2,.25),yaw:-1.25,pitch:.15,dist:4.3}},
   'extension-triceps-polea-barra':{nombre:'Extensión de tríceps en polea con barra',grupo:'Brazo',equip:'cross',show:['cable','tbar','cross'],musc:{triceps:1},
@@ -1679,7 +1679,7 @@ const csGrip=sd=>{const L=v=>G.localToWorld(v),m=C.met,Sy=C.rest.RightArm.p.y,S=
 function csAfter(p,gw){const L=v=>G.localToWorld(v),m=C.met,Sy=C.rest.RightArm.p.y,cz=(m.chestZ+m.backZ)/2-.03,M2=cs.mv,Z=CSB.Zf;M2.reset();
   const top=L(V(0,Sy+.14,cz)).y;
   SIDES.forEach(([s,sd],i)=>{const pc=L(V(sd*.12,Sy+.1,cz));cs.sh[i].position.copy(pc);const g=csGrip(sd);cs.hd[i].position.copy(g);cs.hd[i].rotation.set(0,0,0);
-    M2.BR(V(sd*.12,top+.02,pc.z-.12),V(sd*.12,top+.02,Z),.06);M2.BR(g.clone().add(V(0,-.06,0)),V(g.x,top+.02,g.z),.04)});
+    M2.BR(V(sd*.12,top+.02,pc.z-.12),V(sd*.12,top+.02,Z),.06);M2.BR(g.clone().add(V(0,-.06,0)),V(g.x,top+.02,g.z),.026)});
   M2.BR(V(-.24,top+.02,Z),V(.24,top+.02,Z),.08);M2.done();
   const lift=top-CS0;cs.stack.forEach((b,i)=>b.position.set(0,.2+i*.031+(i>=10?lift:0),Z));between(cs.cab,V(0,.2+14*.031+lift,Z),V(0,1.94,Z))}
 
@@ -1867,7 +1867,7 @@ Object.assign(EX,{
     place:placeSC,after:p=>scAfter(p),cam:{t:V(0,.75,.2),yaw:1.15,pitch:.2,dist:3.6}},
   'peso-muerto-mancuernas':{nombre:'Peso muerto rumano con mancuernas',grupo:'Pierna',equip:'dumbbell',show:['dbR','dbL'],musc:{isquios:1,gluteo:.8},
     body:{stand:true},hg:{az:0,sz:.08,k0:6,k1:24,r0:2,r1:78},bodyAt:p=>hingeAt(1-p,ex.hg),leg:sqLeg(0,.15),
-    arm:{pole:sd=>toLocalD(V(sd*.3,0,-1)),ext:0,curl:[55,75,55],axis:sd=>V(1,0,0),palm:sd=>toLocalD(V(0,0,-1))},clear:.02,hand:(s,sd)=>hangHand(s,sd,.03,.1),
+    arm:{pole:sd=>toLocalD(V(sd*.3,0,-1)),ext:0,curl:[55,75,55],axis:sd=>V(1,0,0),palm:sd=>toLocalD(V(0,0,-1))},clear:.02,hand:(s,sd)=>hangHand(s,sd,-.035,.1),
     cam:{t:V(0,.85,0),yaw:1.25,pitch:.12,dist:3.8}},
   'peso-muerto-barra':{nombre:'Peso muerto rumano con barra',grupo:'Pierna',equip:'barbell',show:['barbell'],musc:{isquios:1,gluteo:.8},
     body:{stand:true},hg:{az:0,sz:.06,k0:5,k1:20,r0:2,r1:66},bodyAt:p=>hingeAt(1-p,ex.hg),leg:sqLeg(0,.16),
@@ -1943,7 +1943,7 @@ function prAfter(p,gw){const a=gw('Right'),b=gw('Left'),m=a.clone().add(b).multi
 function ropeAfter(gw,grips){const a=gw('Right'),b=gw('Left'),m=a.clone().add(b).multiplyScalar(.5),dir=CB.P.clone().sub(m).normalize(),att=m.clone().addScaledVector(dir,.15);
   cb.ropes.forEach(r=>r.visible=true);cb.ends.forEach(r=>r.visible=true);cb.sleeve.visible=true;
   [['Right',a],['Left',b]].forEach(([s,g],i)=>{let ax=grips[s].ax.clone().applyQuaternion(G.quaternion).normalize();if(ax.dot(att.clone().sub(g))<0)ax.negate();
-    const top=g.clone().addScaledVector(ax,.05),knob=g.clone().addScaledVector(ax,-.07);bar3(cb.ropes[i*2],att,top,1);bar3(cb.ropes[i*2+1],top,knob,1);cb.ends[i].position.copy(knob).addScaledVector(ax,-.02);alignY(cb.ends[i],ax)});
+    const top=g.clone().addScaledVector(ax,.085),knob=g.clone().addScaledVector(ax,-.07);bar3(cb.ropes[i*2],att,top,1);bar3(cb.ropes[i*2+1],top,knob,1);cb.ends[i].position.copy(knob).addScaledVector(ax,-.02);alignY(cb.ends[i],ax)});
   cb.sleeve.position.copy(att);alignY(cb.sleeve,dir);cb.clip.position.copy(att).addScaledVector(dir,.04);cb.clip.lookAt(CB.P);between(cb.cab,att.clone().addScaledVector(dir,.06),CB.P)}
 const CURL_ARM=(grip,axis)=>({pole:sd=>V(0,-1,0),ext:0,curl:[55,80,60],axis:sd=>axis,palm:sd=>CURL.palm[sd]||V(0,0,1),stableHumerus:grip==='neutro'||grip==='z'});
 
@@ -2430,7 +2430,7 @@ function placeM45(){const g=EQ.m45;g.rotation.set(0,Math.PI,0);g.position.set(0,
   LPC.H=H;LPC.k=LPC.n.dot(Q.addScaledVector(LPC.r,-footY()).sub(H.clone().add(hipOff(LPC.rx))));
   const gq=g.quaternion.clone().invert(),Wl=g.worldToLocal(G.localToWorld(V(0,C.met.seatY,C.rest.Hips.p.z+.03))),up=V(0,1,0).applyQuaternion(G.quaternion).applyQuaternion(gq);
   LPQ.sp.quaternion.copy(gq).multiply(G.quaternion);LPQ.sp.position.copy(Wl).addScaledVector(up,-.047);between(LPQ.spost,V(0,.05,Wl.z+.05),Wl.clone().addScaledVector(up,-.09));   // asiento bajo el glúteo
-  [-1,1].forEach((sd,i)=>{const gl=g.worldToLocal(pressGrip(LPC,sd).add(V(0,0,MOD==='mujer'?-.085:0)));LPQ.hd[i].position.copy(gl);LPQ.hd[i].rotation.set(Math.PI/2,0,0);between(LPQ.hb[i],gl.clone().add(V(0,0,.06)),V(gl.x*.6,.42-M45DY,.86))})}
+  [-1,1].forEach((sd,i)=>{const gl=g.worldToLocal(pressGrip(LPC,sd).add(V(0,0,MOD==='mujer'?-.085:0)));LPQ.hd[i].position.copy(gl);LPQ.hd[i].rotation.set(Math.PI/2,0,0);between(LPQ.hb[i],gl.clone().add(V(0,0,.081)),V(gl.x*.6,.42-M45DY,.86))})}
 function m45After(p){const S=pressFoot(LPC,0,p).addScaledVector(LPC.r,footY()),Sl=EQ.m45.worldToLocal(S);LPQ.sled.position.copy(Sl).addScaledVector(LPQ.u,.0775).addScaledVector(LPQ.n,-.32)}
 
 /* ---- 4) Rear delt / pec fly Precor: se arma alrededor del usuario (columna detrás de la espalda o enfrente del pecho) ---- */
@@ -2471,7 +2471,7 @@ function buildPrecor(o){const g=EQ.mfly;while(g.children.length)g.remove(g.child
    cabezas de pivote con disco negro y perno naranja, brazos con puño, cojín, asiento, base en "Y" y torre con la pila nueva)
    y solo cambia dónde queda el agarre. Coordenadas de la máquina: columna en el origen, asiento hacia +z; si el usuario ve a
    la columna (apertura posterior) la máquina se gira 180°. */
-let PRG=null;const PRT={TX:.82,TZ:-.2};
+let PRG=null;const PRT={TX:1.13,TZ:-.2};
 loadGLB('precor.glb',P=>{PRG=P;if(C&&ex&&ex.show&&ex.show.includes('mfly'))placeEquipStatic()});
 function buildPrecor2(o){const g=EQ.mfly,P=PRG,f=o.face,cz=o.padC.z-f*.12,py=o.py,sx=o.sx,Sz=o.Sz,dz=(Sz-cz)*f,sz=(o.seatZ-cz)*f,pz=(o.padC.z-cz)*f;
   const root=new THREE.Group();root.position.set(0,0,cz);root.rotation.y=f>0?0:Math.PI;g.add(root);RFQ.v2=true;RFQ.root=root;
@@ -2598,7 +2598,7 @@ const cxq={pool:barPool(EQ.cross,24),
   stacks:[0,1].map(()=>[...Array(12)].map(()=>mk(B(.24,.034,.13),M.plate,EQ.cross))),
   rods:[0,1,2,3].map(()=>mk(CY(.007,1,8),M.bar,EQ.cross)),
   car:[0,1].map(()=>mk(B(.09,.14,.11),M.dark,EQ.cross)),wheel:[0,1].map(()=>mk(new THREE.TorusGeometry(.036,.011,12,28),M.dark,EQ.cross)),
-  cab:[0,1].map(()=>mk(CY(.004,1,8),M.bar,EQ.cross)),grip:[0,1].map(()=>mk(CY(.018,.12,16),MP,EQ.cross)),
+  cab:[0,1].map(()=>mk(CY(.004,1,8),M.bar,EQ.cross)),grip:[0,1].map(()=>mk(CY(.018,.196,16),MP,EQ.cross)),
   dh:[0,1,2,3].map(()=>mk(CY(.006,1,8),M.bar,EQ.cross)),clip:[0,1].map(()=>mk(new THREE.TorusGeometry(.016,.005,8,16),M.bar,EQ.cross))};
 let CXQ=null;
 const CX_IN=.27,CXY0=.175;   // v125: separación poste interior–pila y altura de la primera placa (cross.glb)
@@ -2619,14 +2619,14 @@ function placeCross(){EQ.cross.rotation.set(0,0,0);const Sw=G.localToWorld(C.res
 function crossAfter(p,gw,grips){
   SIDES.forEach(([s,sd],i)=>{const g=gw(s),Pp=CXQ.P[i];let ax=grips[s].ax.clone().applyQuaternion(G.quaternion).normalize();
     cxq.grip[i].position.copy(g);alignY(cxq.grip[i],ax);
-    const to=Pp.clone().sub(g);to.addScaledVector(ax,-to.dot(ax)).normalize();const apex=g.clone().addScaledVector(to,.1);   // asa en D: dos varillas al aro
-    [-1,1].forEach((o,j)=>between(cxq.dh[i*2+j],g.clone().addScaledVector(ax,o*.065),apex));
+    const to=Pp.clone().sub(g);to.addScaledVector(ax,-to.dot(ax)).normalize();const apex=g.clone().addScaledVector(to,.17);   // asa en D: dos varillas al aro
+    [-1,1].forEach((o,j)=>between(cxq.dh[i*2+j],g.clone().addScaledVector(ax,o*.098),apex));
     cxq.clip[i].position.copy(apex);cxq.clip[i].lookAt(Pp);between(cxq.cab[i],apex,Pp);
     const up=.16*p;cxq.stacks[i].forEach((pl,k)=>{if(k>=8)pl.position.y=CXY0+k*.038+up})});cxCables()}
 // trayectoria: brazo casi recto (codo suave) en arco desde abajo, a un lado de la cadera, hasta el frente a la altura de los hombros
 function crossHand(s,sd,p){const S=C.rest[s+'Arm'].p,r=.93*(C.L.arm+C.L.fore);
   const d0=V(sd*.42,-1,-.12).normalize();   // abajo: manos un poco por detrás de la cadera (estiramiento del pecho)
-  const dx=sd*.075-S.x,dy=.04,d1=V(dx,dy,Math.sqrt(Math.max(.01,r*r-dx*dx-dy*dy))).normalize();
+  const dx=sd*.116-S.x,dy=.04,d1=V(dx,dy,Math.sqrt(Math.max(.01,r*r-dx*dx-dy*dy))).normalize();
   const q=new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(d0,d1),p);
   return S.clone().addScaledVector(d0.applyQuaternion(q),r)}
 Object.assign(EX,{
@@ -2720,6 +2720,9 @@ function pcPlace(){if(!PCG||!MACH)return;const k=ex.mq||'lfc',B=PCB[k],g=PCG[k];
   MACH.R=Math.max(.15,Math.hypot(yb-MACH.Py,zb-MACH.Pz));
   // Keep both endpoints inside the actual pivot circle.
   MACH.zt=Math.max(MACH.Pz-MACH.R*.985,Math.min(MACH.Pz+MACH.R*.985,MACH.zt));
+  // Dejar las dos muñecas dentro del alcance al extender el brazo.
+  if(exId==='press-pecho-nautilus-cerrado')MACH.zt-=.026;
+  if(exId==='press-pecho-nautilus')MACH.zt-=MOD==='mujer'?.036:.014;
   levers.forEach((L,i)=>{const sd=i?1:-1;L.position.set(sd*B.XL,B.PY,B.PZ+hz);const o=g.lev[i];o.scale.set(i?-1:1,MACH.R/(B.R0+hd),1);o.rotation.x=MACH.dn?Math.PI:0});
   if(g.leva)g.leva.position.set(0,B.PY,B.PZ);pcLift(0)}
 function pcLift(p){if(!PCG||ex.equip!=='machine')return;const k=ex.mq||'lfc',B=PCB[k],g=PCG[k],u=B.lift*p,N={...PCB,...B};
@@ -2829,7 +2832,7 @@ Object.assign(EX,{
 });
 // v72: remo abierto sentado en polea baja con dos agarres D de correa larga (mismo banco y plataforma del face pull sentado)
 const DHM=new THREE.MeshStandardMaterial({color:0x111214,roughness:.9});
-const dh=[0,1].map(()=>({grip:mk(CY(.019,.13,18),MP,EQ.cable),capA:mk(CY(.026,.012,18),DHM,EQ.cable),capB:mk(CY(.026,.012,18),DHM,EQ.cable),
+const dh=[0,1].map(()=>({grip:mk(CY(.019,.164,18),MP,EQ.cable),capA:mk(CY(.026,.012,18),DHM,EQ.cable),capB:mk(CY(.026,.012,18),DHM,EQ.cable),
   sA:mk(B(.032,1,.012),DHM,EQ.cable),sB:mk(B(.032,1,.012),DHM,EQ.cable),ring:mk(new THREE.TorusGeometry(.016,.004,10,22),M.metal,EQ.cable)}));
 const dhClip=mk(new THREE.TorusGeometry(.022,.005,10,24),M.metal,EQ.cable);
 function strap(m,a,b,n){const d=b.clone().sub(a),L=d.length();m.position.copy(a).addScaledVector(d,.5);m.scale.set(1,L,1);
@@ -2850,7 +2853,7 @@ Object.assign(EX,{
       const a=gw('Right'),b=gw('Left'),m=a.clone().add(b).multiplyScalar(.5),dir=CB.P.clone().sub(m).normalize(),clip=m.clone().addScaledVector(dir,.4);
       dhClip.position.copy(clip);dhClip.lookAt(CB.P);between(cb.cab,clip.clone().addScaledVector(dir,.02),CB.P);
       [['Right',a],['Left',b]].forEach(([s,g],i)=>{const o=dh[i];const ax=grips[s].ax.clone().applyQuaternion(G.quaternion).normalize();   // el agarre sigue la orientación de la mano
-        o.grip.position.copy(g);alignY(o.grip,ax);const e1=g.clone().addScaledVector(ax,.07),e2=g.clone().addScaledVector(ax,-.07);
+        o.grip.position.copy(g);alignY(o.grip,ax);const e1=g.clone().addScaledVector(ax,.087),e2=g.clone().addScaledVector(ax,-.087);
         o.capA.position.copy(e1);alignY(o.capA,ax);o.capB.position.copy(e2);alignY(o.capB,ax);
         const ring=clip.clone().addScaledVector(clip.clone().sub(g).normalize(),-.03);o.ring.position.copy(ring);o.ring.lookAt(g);
         const n=e1.clone().sub(ring).cross(e2.clone().sub(ring)).normalize();strap(o.sA,ring,e1,n);strap(o.sB,ring,e2,n)});cxUp(p)},
@@ -3416,7 +3419,7 @@ function fpHand(s,sd,p){const S=C.rest[s+'Arm'].p,r=.93*(C.L.arm+C.L.fore),m=V(0
   let d=V(0,Math.sin(24*D2R),Math.cos(24*D2R));
   if(CB&&CB.P&&!CB.cx0){const pl=toLocalP(CB.P);d=V(0,pl.y-m.y,pl.z-m.z);if(d.z<.2)d=V(0,.4,1)}
   d.normalize();
-  const x0=sd*.055,dx=x0-S.x,L=Math.sqrt(Math.max(.01,r*r-dx*dx));                     // manos juntas en la soga, brazos estirados hacia la polea
+  const x0=sd*.105,dx=x0-S.x,L=Math.sqrt(Math.max(.01,r*r-dx*dx));                     // manos juntas en la soga, brazos estirados hacia la polea
   const b0=V(x0,S.y+d.y*L,S.z+d.z*L),t=V(sd*FPK.tx,S.y+FPK.ty,S.z+FPK.tz);           // final: puños a la altura de los ojos, al lado de la cara
   const q=p*p*(3-2*p),o=Math.pow(p,1.5);
   return V(b0.x+(t.x-b0.x)*o,b0.y+(t.y-b0.y)*q,b0.z+(t.z-b0.z)*q)}
@@ -3432,9 +3435,25 @@ Object.assign(EX['face-pull-polea'],{hand:fpHand,arm:FP_ARM,cable:{dist:1.1,y:Sw
    Misma estructura que ya estaba aprobada, ahora con tubos de verdad (cuadrados con esquinas redondeadas, tapas, soleras,
    zapatas). Los discos los sigue poniendo el visor. Más rango: abajo los brazos cuelgan completos y arriba las manos llegan
    al abdomen con los codos bien atrás. Dos variantes: agarre abierto (puños a los lados) y agarre cerrado neutro. */
-let TBG=null;loadGLB('tbr.glb',P=>{TBG=P;if(C&&ex&&ex.equip==='mtbr')placeEquipStatic()});
+let TBG=null;loadGLB('tbr.glb',P=>{TBG=P;
+  // El puente atravesaba la zona central de ambas empuñaduras. Desplazar
+  // la unión al extremo inferior del puño, conservando el pivote del brazo.
+  P.tbr_palanca.traverse(o=>{
+    if(!o.isMesh)return;
+    const geo=o.geometry.clone(),pos=geo.attributes.position;
+    for(let i=0;i<pos.count;i++){
+      const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+      if(Math.abs(x)>.08||Math.abs(z-1.22)>.085||y<.13||y>.2)continue;
+      if(o.material.name.includes('marco_plata')){
+        if(Math.abs(x)>.06)pos.setX(i,Math.sign(x)*.197);
+        pos.setZ(i,z-.062);
+      }else pos.setX(i,x+Math.sign(x)*.127);
+    }
+    geo.computeVertexNormals();geo.computeBoundingBox();geo.computeBoundingSphere();o.geometry=geo;
+  });
+  if(C&&ex&&ex.equip==='mtbr')placeEquipStatic()});
 const TBK={close:false};
-const tbH=(sd,a,x)=>TBK.close?V(sd*.05,TBM.yokeH*.55,TBM.yokeZ).applyAxisAngle(V(1,0,0),a).add(TBM.P):tbHandle(sd,a,x);
+const tbH=(sd,a,x)=>TBK.close?V(sd*(TBG?.177:.05),TBM.yokeH*.55,TBM.yokeZ).applyAxisAngle(V(1,0,0),a).add(TBM.P):tbHandle(sd,a,x);
 tbSolve=function(){const L=C.L.arm+C.L.fore,Sw=G.localToWorld(C.rest.RightArm.p.clone()),d=a=>tbH(-1,a).distanceTo(Sw)-(C.hands&&TBK.close?.038:.085);
   let a0=-.05;while(a0>-1.2&&d(a0)>.995*L)a0-=.005;                      // abajo: brazos colgando completos (escápulas abiertas)
   let a1=a0;while(a1>-1.5&&d(a1)>(TBK.close?.48:.52)*L)a1-=.005;         // arriba: manos al abdomen, codos bien atrás
@@ -3445,7 +3464,8 @@ tbSolve=function(){const L=C.L.arm+C.L.fore,Sw=G.localToWorld(C.rest.RightArm.p.
 function placeTB3(close){TBK.close=close;buildTB2();if(!TBG)return;const g=EQ.mtbr,L=TBQ.lev;
   g.children.forEach(c=>{if(c!==L)c.visible=false});
   L.children.forEach(c=>{const p=c.geometry&&c.geometry.parameters;c.visible=c.material===M.plate||(p&&p.radiusTop===.03&&p.height===.046)});   // solo los discos y sus bujes
-  const m=TBG.tbr_marco.clone(),l=TBG.tbr_palanca.clone();[m,l].forEach(o=>{o.position.set(0,0,0);o.quaternion.identity()});g.add(m);L.add(l)}
+  const m=TBG.tbr_marco.clone(),l=TBG.tbr_palanca.clone();
+  m.traverse(o=>{if(o.isMesh&&o.material.name.includes('vinil_negro'))o.scale.x=.72});[m,l].forEach(o=>{o.position.set(0,0,0);o.quaternion.identity()});g.add(m);L.add(l)}
 const RT=EX['remo-t'];
 EX['remo-t']={...RT,nombre:'Remo T con apoyo de pecho, agarre abierto',var:'Agarre abierto',place:()=>placeTB3(false),
   hand:(s,sd,p)=>{const a=TBA.a0+(TBA.a1-TBA.a0)*p,Hd=tbH(sd,a,.265+.075*p),Sw=G.localToWorld(C.rest[s+'Arm'].p.clone());
@@ -3766,7 +3786,7 @@ function placeTRX(){if(TRX.g){EQ.trx.remove(TRX.g);TRX.g=null}
     TRX.off.add(V(0,TRX.PV.y-mm.y,TRX.PV.z-mm.z));placeBody();TRX.ex={'-1':eR.x,'1':eL.x}}
   if(!TXG)return;const g=TRX.g=new THREE.Group();EQ.trx.add(g);const cl=n=>{const o=TXG[n].clone();o.position.set(0,0,0);o.quaternion.identity();o.scale.set(1,1,1);g.add(o);return o};
   cl('trx_marco');TRX.as=cl('trx_asiento');TRX.po=cl('trx_poste');TRX.pe=cl('trx_pecho');TRX.br=cl('trx_brazo');TRX.mg=cl('trx_mango');TRX.sy=null;
-  const R=C.rest,mt=C.met;TRX.pe.position.copy(G.localToWorld(V(0,R.Hips.p.y+(R.RightArm.p.y-R.Hips.p.y)*.66,mt.chestZ)));TRX.pe.quaternion.copy(G.quaternion);
+  const R=C.rest,mt=C.met;TRX.pe.scale.x=.87;TRX.pe.position.copy(G.localToWorld(V(0,R.Hips.p.y+(R.RightArm.p.y-R.Hips.p.y)*.66,mt.chestZ)));TRX.pe.quaternion.copy(G.quaternion);
   TRX.lu=cl('trx_lumbar');TRX.lu.rotation.x=-.25;   // respaldo curvo atrás del asiento (como la foto; al inclinarse la espalda no lo toca)
   TRX.br.position.copy(TRX.PV)}
 function trxSeat(){let gy=9;const v=V(),H=C.bones.Hips.getWorldPosition(V());C.root.updateMatrixWorld(true);C.root.traverse(s=>{if(!s.isSkinnedMesh)return;const P=s.geometry.attributes.position;
@@ -3869,7 +3889,7 @@ function triMq(K){EQ[K.k]=new THREE.Group();scene.add(EQ[K.k]);K.off=V();K.g=nul
   loadGLB(K.glb,P=>{K.P=P;if(K.tko)tkoGlass(P);if(C&&ex&&ex.place===K.place)placeEquipStatic()});
   const Ud=sd=>toLocalD(V(sd*.05,Math.sin(K.UA*D2R),Math.cos(K.UA*D2R)).normalize());
   K.hand=function(s,sd,p){const Sw=G.localToWorld(C.rest[s+'Arm'].p.clone()),Ew=V(K.ex?K.ex[sd]:sd*.2,K.PV.y,K.PV.z),
-    u=Ew.clone().sub(Sw).normalize(),n=V(0,u.z,-u.y).normalize(),R=(C.L.arm+C.L.fore)*.99;let ph=(125-108*p)*D2R,H;
+    u=Ew.clone().sub(Sw).normalize(),n=V(0,u.z,-u.y).normalize(),R=(C.L.arm+C.L.fore)*.99;let ph=(125-(MOD==='mujer'?(K.tko?105:106):108)*p-(MOD==='mujer'&&!K.tko?3*(1-p):0))*D2R,H;
     for(let k=0;k<40;k++){H=Ew.clone().addScaledVector(u,C.L.fore*.97*Math.cos(ph)).addScaledVector(n,C.L.fore*.97*Math.sin(ph));if(H.distanceTo(Sw)<=R)break;ph+=1.5*D2R}   // brazos cortos: no se traba estirado
     ex.arm.pole=()=>toLocalD(Ew.clone().sub(Sw));CURL.palm[sd]=toLocalD(V(-sd,0,0));return toLocalP(H)};
   const elbows=()=>{torsoPre(0);const r=SIDES.map(([s,sd])=>G.localToWorld(TORSO.dyn[s].p.clone().addScaledVector(Ud(sd),C.L.arm*.99)));torsoPost();return r};
@@ -3877,11 +3897,12 @@ function triMq(K){EQ[K.k]=new THREE.Group();scene.add(EQ[K.k]);K.off=V();K.g=nul
     K.off.set(0,0,0);placeBody();let [a,b]=elbows(),m=a.add(b).multiplyScalar(.5);K.off.set(0,K.PV.y-m.y,K.PV.z-m.z);placeBody();
     [a,b]=elbows();m=a.add(b).multiplyScalar(.5);K.off.add(V(0,K.PV.y-m.y,K.PV.z-m.z));placeBody();
     [a,b]=elbows();K.ex={'-1':a.x,'1':b.x};
-    for(let k=0;k<3;k++){pose(0);const eR=C.bones.RightForeArm.getWorldPosition(V()),eL=C.bones.LeftForeArm.getWorldPosition(V()),mm=eR.clone().add(eL).multiplyScalar(.5);
+    // TKO usa el eje fijo del cojín. Realimentar el codo resuelto desplaza el torso al otro lado del eje.
+    if(!K.tko)for(let k=0;k<3;k++){pose(0);const eR=C.bones.RightForeArm.getWorldPosition(V()),eL=C.bones.LeftForeArm.getWorldPosition(V()),mm=eR.clone().add(eL).multiplyScalar(.5);
       K.off.add(V(0,K.PV.y-mm.y,K.PV.z-mm.z));placeBody();K.ex={'-1':eR.x,'1':eL.x}}
     if(!K.P)return;const g=K.g=new THREE.Group();EQ[K.k].add(g);const cl=n=>{const o=K.P[K.pre+n].clone();o.position.set(0,0,0);o.quaternion.identity();o.scale.set(1,1,1);g.add(o);return o};
     cl('marco');K.as=cl('asiento');K.po=cl('poste');K.pe=cl('pecho');K.br=cl('brazo');K.mg=cl('mango');K.sy=null;K.cab=null;
-    const R=C.rest,mt=C.met;K.pe.position.copy(G.localToWorld(V(0,R.Hips.p.y+(R.RightArm.p.y-R.Hips.p.y)*K.ch,mt.chestZ+.012)));K.pe.quaternion.copy(G.quaternion);
+    const R=C.rest,mt=C.met;K.pe.scale.x=K.tko?.79:.76;K.pe.position.copy(G.localToWorld(V(0,R.Hips.p.y+(R.RightArm.p.y-R.Hips.p.y)*K.ch,mt.chestZ+.012)));K.pe.quaternion.copy(G.quaternion);
     K.br.position.copy(K.PV)};
   K.seatFit=function(){let gy=9;const v=V(),H=C.bones.Hips.getWorldPosition(V());C.root.updateMatrixWorld(true);C.root.traverse(s=>{if(!s.isSkinnedMesh)return;const P=s.geometry.attributes.position;
     for(let i=0;i<P.count;i+=2){v.fromBufferAttribute(P,i);s.boneTransform(i,v);v.applyMatrix4(s.matrixWorld);if(Math.abs(v.x)<.17&&v.z>H.z-.16&&v.z<H.z+.16&&v.y<gy)gy=v.y}});
@@ -3976,7 +3997,10 @@ function placeBody(){
   const h=H.clone().applyQuaternion(G.quaternion);
   G.position.copy(hipsW).sub(h);G.updateMatrixWorld(true);Ginv.copy(G.quaternion).invert();
 }
-function placeEquipStatic(){GRIPC=null;try{hfReset()}finally{Object.values(EQ).forEach(g=>g.visible=false);refreshEquipmentIsolation()}
+function placeEquipStatic(){GRIPC=null;
+  // No conservar las dos asas del remo al volver a la barra o a la soga.
+  dhShow(false);cb.cab.visible=cb.clip.visible=true;
+  try{hfReset()}finally{Object.values(EQ).forEach(g=>g.visible=false);refreshEquipmentIsolation()}
   (ex.show||[]).forEach(k=>{if(EQ[k])EQ[k].visible=true});if(ex.equip==='fly')placeFly();if(ex.equip==='dip')placeDip();if(ex.place)ex.place();upgradeTowers();dbPick();benchPick();scottPick();rackPick();capPick();
   if(ex.equip==='machine'){
     const loc=(x,y,z)=>G.localToWorld(V(x,y,z));const R=C.rest,hp=R.Hips.p,S=R.RightArm.p,hw=G.localToWorld(hp.clone()),st=ex.body.seat;
@@ -4434,7 +4458,8 @@ function mochTir(aR,aL,drop,grips){if(!MOCH.m)return;const y=new THREE.Euler().s
   mochAt(m.clone().add(V(0,-(drop+MOCH.H/2-.045),MOCH.D/2+.035).applyQuaternion(qy)),qy);const dn=V(0,-1,0),bk=V(0,0,1).applyQuaternion(qy);
   [[aR,-1],[aL,1]].forEach(([a,sd],i)=>{const top=mochP(sd*.07,MOCH.H/2-.045,-MOCH.D/2-.024),bot=mochP(sd*.12,-MOCH.H/2+.05,-MOCH.D/2-.026),
     axis=C.hands?toWorldVector(grips[SIDES[i][0]].ax):dn.clone(),
-    pts=[top,a.clone().addScaledVector(axis,-.065),a.clone().addScaledVector(axis,-.042),a,a.clone().addScaledVector(axis,.042),a.clone().addScaledVector(axis,.065),bot.clone().addScaledVector(dn,-.06).addScaledVector(bk,-.025),bot];
+    side=V(sd*(drop<.15?.03:.065),0,0).applyQuaternion(qy),
+    pts=[top,a.clone().addScaledVector(axis,-.093).sub(side),a.clone().addScaledVector(axis,-.076),a.clone().addScaledVector(axis,-.054),a,a.clone().addScaledVector(axis,.054),a.clone().addScaledVector(axis,.076),a.clone().addScaledVector(axis,.093).add(side),bot.clone().addScaledVector(dn,-.06).addScaledVector(bk,-.025),bot];
     let t=MOCH.tir[i];if(!t){t=MOCH.tir[i]=new THREE.Mesh(new THREE.BufferGeometry(),MTIR);t.castShadow=true;EQ.mochila.add(t)}
     t.geometry.dispose();t.geometry=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),48,.011,6,false);t.visible=true})}
 // garrafón: asa sobre el eje de la mano, el cuerpo del garrafón cuelga hacia abajo
@@ -4751,7 +4776,7 @@ function ligaFin(){for(const k in LIGM)LIGM[k].visible=LIGUSE.has(k)}
 // tramo recto partido en pedazos (para que la cinta tenga suficientes anillos)
 const seg=(a,b,n)=>[...Array(n)].map((_,i)=>a.clone().lerp(b,i/n));
 // acumulador de puntos con su escala de ancho; fist(a,c,b): tramo dentro del puño (angosto, la mano lo aprieta)
-function lacc(){const P=[],S=[];return{P,S,add(pts,s){pts.forEach(p=>{P.push(p);S.push(s??1)});return this},fist(a,c,b){P.push(a,a.clone().lerp(c,.5),c,c.clone().lerp(b,.5));S.push(.6,.3,.25,.3);return this}}}
+function lacc(){const P=[],S=[];return{P,S,add(pts,s){pts.forEach(p=>{P.push(p);S.push(s??1)});return this},fist(a,c,b){P.push(a,a.clone().lerp(c,.5),c,c.clone().lerp(b,.5));S.push(.32,.25,.25,.25);return this}}}
 // puntos de una polilínea con tramos subdivididos
 function poly(pts,n){const out=[];for(let i=0;i<pts.length-1;i++)out.push(...seg(pts[i],pts[i+1],n||1));out.push(pts[pts.length-1]);return out}
 function polyC(pts,n){const out=[];for(let i=0;i<pts.length;i++)out.push(...seg(pts[i],pts[(i+1)%pts.length],n||1));return out}
@@ -4784,20 +4809,28 @@ function ligaCorta(f){C.root.updateMatrixWorld(true);const sec=SIDES.map(([s])=>
 const LGT=.0045;   // grueso de la liga larga
 // pisando la liga con los dos pies, una punta de la liga en cada mano (la liga pasa por dentro de los puños)
 function ligaPies2(gw,grips){const R=plantaW('Right',-1),L=plantaW('Left',1),hr=punoW('Right',gw,grips),hl=punoW('Left',gw,grips),w=ligaNivel()[2];
-  const ends=(h,ref)=>{const a=h.c.clone().addScaledVector(h.ax,-.05),b=h.c.clone().addScaledVector(h.ax,.05);return a.distanceTo(ref)<b.distanceTo(ref)?[a,b]:[b,a]};
+  const ends=(h,ref)=>{
+    const axis=h.ax.clone();
+    if(exId==='curl-liga-larga'){
+      if(axis.x*h.c.x<0)axis.negate();
+      return [h.c.clone().addScaledVector(axis,.073),h.c.clone().addScaledVector(axis,-.073)];
+    }
+    const a=h.c.clone().addScaledVector(axis,-.072),b=h.c.clone().addScaledVector(axis,.072);
+    return a.distanceTo(ref)<b.distanceTo(ref)?[a,b]:[b,a]
+  };
   const [r0,r1]=ends(hr,R.out),[l0,l1]=ends(hl,L.out),A=lacc();
   A.add(poly([R.inn,R.out],2).slice(0,-1)).add(seg(R.out.clone().add(V(0,.01,0)),r0,14)).fist(r0,hr.c,r1).add(seg(r1,l1,6)).fist(l1,hl.c,l0).add(seg(l0,L.out.clone().add(V(0,.01,0)),14)).add(poly([L.out,L.inn],2));
   cinta('larga',A.P,A.P.map(p=>p.y<.02?V(0,1,0):V(0,0,1)),w,LGT,true,A.S)}
 // una punta bajo un pie y la otra en la mano del mismo lado: dos tramos del pie al puño
-function ligaPieMano(s,sd,gw,grips){const F=plantaW(s,sd),h=punoW(s,gw,grips),a=h.c.clone().addScaledVector(h.ax,-.05),b=h.c.clone().addScaledVector(h.ax,.05),w=ligaNivel()[2];
+function ligaPieMano(s,sd,gw,grips){const F=plantaW(s,sd),h=punoW(s,gw,grips),a=h.c.clone().addScaledVector(h.ax,-.072),b=h.c.clone().addScaledVector(h.ax,.072),w=ligaNivel()[2];
   const [o,i]=a.distanceTo(F.out)<b.distanceTo(F.out)?[a,b]:[b,a],A=lacc();
   A.add(poly([F.inn,F.out],2).slice(0,-1)).add(seg(F.out.clone().add(V(0,.01,0)),o,16)).fist(o,h.c,i).add(seg(i,F.inn.clone().add(V(0,.01,0)),16));
   cinta('larga',A.P,A.P.map(p=>p.y<.02?V(0,1,0):F.f),w,LGT,true,A.S)}
 // entre las dos manos (liga doblada): dos tramos, arriba y abajo, que dan vuelta por fuera de cada mano
 function ligaManos(gw,grips){const hr=punoW('Right',gw,grips),hl=punoW('Left',gw,grips),w=ligaNivel()[2],up=V(0,1,0),out=hl.c.clone().sub(hr.c).normalize();
-  const end=(h,sg)=>{const e=h.c.clone().addScaledVector(out,sg*.06);return[...[...Array(7)].map((_,k)=>{const a=Math.PI*(k/6);return e.clone().addScaledVector(up,.016*Math.cos(a)).addScaledVector(out,sg*.022*Math.sin(a))})]};
-  const top=h=>h.c.clone().addScaledVector(up,.005),bot=h=>h.c.clone().addScaledVector(up,-.005);
-  const P=[...seg(top(hr),top(hl),16),...end(hl,1),...seg(bot(hl),bot(hr),16),...end(hr,-1).reverse()],SC=P.map(p=>Math.min(p.distanceTo(hr.c),p.distanceTo(hl.c))<.055?.3:1);
+  const end=(h,sg)=>{const e=h.c.clone().addScaledVector(out,sg*.08);return[...[...Array(7)].map((_,k)=>{const a=Math.PI*(k/6);return e.clone().addScaledVector(up,.016*Math.cos(a)).addScaledVector(out,sg*.022*Math.sin(a))})]};
+  const top=h=>h.c.clone().addScaledVector(up,.0035),bot=h=>h.c.clone().addScaledVector(up,-.0035);
+  const P=[...seg(top(hr).addScaledVector(out,-.07),top(hl).addScaledVector(out,.07),24),...end(hl,1),...seg(bot(hl).addScaledVector(out,.07),bot(hr).addScaledVector(out,-.07),24),...end(hr,-1).reverse()],SC=P.map(p=>Math.min(p.distanceTo(hr.c),p.distanceTo(hl.c))<.067?.3:1);
   cinta('larga',P,P.map(()=>V(0,1,0)),w,LGT,true,SC)}
 // manos en la cintura (dedos al frente)
 const HIPARM=FLATARM(sd=>V(sd*.9,-.1,-.7),[14,18,12]);
@@ -4899,7 +4932,7 @@ EX['remo-liga-sentado']={nombre:'Remo sentado con liga larga',grupo:'Espalda',eq
   after:(p,gw,grips)=>{ligaIni();const hr=punoW('Right',gw,grips),hl=punoW('Left',gw,grips),w=ligaNivel()[2],
       sole=s=>{const a=wpos(s+'Foot'),t=wpos(s+'ToeBase'),f=t.clone().sub(a).normalize(),n=V(0,0,1).addScaledVector(f,-f.z).normalize();return a.clone().lerp(t,.45).addScaledVector(n,.03).add(V(0,0,.012))},
       sr=sole('Right'),sl=sole('Left'),o=sr.clone().sub(sl).setY(0).normalize(),r0=sr.clone().addScaledVector(o,.04),l0=sl.clone().addScaledVector(o,-.04),
-      low=h=>h.c.clone().addScaledVector(h.ax,h.ax.y>0?-.045:.045),hi=h=>h.c.clone().addScaledVector(h.ax,h.ax.y>0?.045:-.045);
+      low=h=>h.c.clone().addScaledVector(h.ax,h.ax.y>0?-.091:.091),hi=h=>h.c.clone().addScaledVector(h.ax,h.ax.y>0?.091:-.091);
     const A=lacc().add(poly([l0,sl,sr,r0],3).slice(0,-1)).add(seg(r0.clone().add(V(0,0,-.02)),low(hr),16)).fist(low(hr),hr.c,hi(hr)).add(seg(hi(hr),hi(hl),3)).fist(hi(hl),hl.c,low(hl)).add(seg(low(hl),l0.clone().add(V(0,0,-.02)),16));
     cinta('larga',A.P,A.P.map(p=>V(0,1,0)),w,LGT,true,A.S);ligaFin()},cam:{t:V(0,.5,.35),yaw:1.45,pitch:.25,dist:3.3}};
 // ---------- ligas cortas (arriba de las rodillas) ----------
@@ -5146,22 +5179,23 @@ if(EX['fondos-maquina-hammer'])EX['fondos-maquina-hammer'].scap=(sd,p)=>V(0,-.00
 function attachment(k,sd){
   const d=AGD[k],q=EQ.ag.quaternion;
   let pt=V(sd*d.g,d.y,d.z),axis=V(0,1,0),r=.017,hd=V(0,0,1),hp=V(-sd,0,0);
+  if(k==='ag_angosta')pt.y+=.006;
   if(k==='ag_doble_d'){axis=V(0,0,1);hd=V(0,1,0);r=.019}
-  if(k==='ag_prono'){axis=V(sd*.8,-.61,0);hd=V(0,0,1);hp=V(-sd*.61,-.8,0)}
+  if(k==='ag_prono'){axis=V(sd*.8,-.61,0);pt.addScaledVector(axis,.008);hd=V(0,0,1);hp=V(-sd*.61,-.8,0)}
   if(k==='ag_neutro'){axis=V(sd*.17,-.98,0);pt.addScaledVector(axis,.014)}
-  if(k==='ag_soga'){pt=V(sd*.198,-.38,0);axis=V(sd*.12,-.99,0)}
+  if(k==='ag_soga'){r=.0176;pt=V(sd*.182,-.31,0);axis=V(sd*.12,-.99,0)}
   if(['ag_ancha','ag_media','ag_angosta'].includes(k)){
     const turn=sd*(k==='ag_ancha'?.67:k==='ag_media'?.46:.26);
     hd.applyAxisAngle(axis,turn);hp.applyAxisAngle(axis,turn)
   }
   axis.normalize();hp.addScaledVector(axis,-hp.dot(axis)).normalize();
-  if(k==='ag_neutro'||k==='ag_prono')r=.008;
+  if(k==='ag_neutro'||k==='ag_prono')r=.009;
   return {pt:pt.applyQuaternion(q).add(EQ.ag.position),r,hd:hd.applyQuaternion(q),hp:hp.applyQuaternion(q)};
 }
 // Mover el accesorio entero antes de trazar el cable, conservando el ancho.
 function handDepth(r,sc){
   // La sección de las empuñaduras planas mide 16 × 70 u 85 mm.
-  if(ex.ag==='ag_neutro'||ex.ag==='ag_prono')return 107*sc-(ex.ag==='ag_neutro'?.035:.0425);
+  if(ex.ag==='ag_neutro'||ex.ag==='ag_prono')return 109*sc-(ex.ag==='ag_neutro'?.035:.0425);
   return sc*gripDepth(r/sc)
 }
 function fitAttachment(k,m){
@@ -5208,6 +5242,7 @@ function handFrame(s,sd,hd,hp,mode,radius,support){
   }
   const R=radius/h.sc,dx=gripDepth(R),dy=R+13;
   FINGERS.forEach((f,k)=>{
+    if(mode==='edge'&&exId==='remo-invertido-mesa'){finger(f,[.68,1.55,1.82]);return}
     if(mode==='flat'||mode==='edge'){
       const tilt=[.022,.012,.023,.089][k];
       const tip=support?[.23+tilt,.12+tilt,.065+tilt]:[.19,.08,.025];
@@ -5216,11 +5251,11 @@ function handFrame(s,sd,hd,hp,mode,radius,support){
     }
     if(mode==='relax'){finger(f,[.16+k*.065,.46+k*.095,.64+k*.105],false,[.069,.012,-.035,-.098][k]);return}
     if(ex.ag==='ag_neutro'||ex.ag==='ag_prono'){
-      finger(f,[k===3?.22:.30,1.94,2.99]);return;
+      finger(f,k===3?[.05,1.16,2.2]:[.19,1.5,2.73]);return;
     }
     // La tangente de cada falange depende del radio real del mango.
-    const press=exId==='press-pecho-barra'||exId==='press-pecho-maquina';
-    const pads=press?[9.25,8.7,7.95+(exId==='press-pecho-maquina'?.65:k===3?.45:.23)]:[9.2,8.6,7.7];
+    // El radio se expresa en unidades de la mano, también en el rig femenino.
+    const pads=[9.25,8.7,8.35+Math.min(.4,Math.max(0,(R-15)*.05))];
     let x=h.rootX[k],y=0,prev=0;
     const angles=h.digitLengths[k].map((len,j)=>{
       const a=dx-x,b=dy-y,rr=R+pads[j]*(k===3?.86:1),d=Math.hypot(a,b);
@@ -5232,23 +5267,18 @@ function handFrame(s,sd,hd,hp,mode,radius,support){
     finger(f,angles);
   });
   if(mode==='flat'||mode==='edge')finger('Thumb',[[.56,.12,.8],[.84,.1,.52],[.92,.04,.37]],true);
-  else if(mode==='wrap'&&(exId==='press-pecho-barra'||exId==='press-pecho-maquina')){
+  else if(mode==='wrap'&&ex.ag!=='ag_neutro'&&ex.ag!=='ag_prono'){
     // Oposición por el lado radial del índice, dejando libre el recorrido de las yemas.
-    const u=Math.max(0,Math.min(1,(R-14.5)/11));
-    finger('Thumb',[[.595-.847*u,.84+.12*u,.27],[.38-.24*u,.93,.035],[.94-.28*u,.28+.46*u,-.24]],true);
+    const u=Math.max(0,Math.min(1.5,(R-14.5)/11));
+    // El pulgar no debe chocar con los topes ni con el cambio de ángulo de la barra Z.
+    const radial=exId==='curl-biceps-barra-z'?-.03:exId==='press-pecho-nautilus'?.09:
+      (exId==='abduccion-lado-mancuerna'||exId==='press-hombro-liga')?.15:.27;
+    finger('Thumb',[[.566-.896*u,.84+.12*u,radial],[.38-.24*u,.93,.035],[.94-.28*u,.28+.46*u,-.24]],true);
   }
-  else if(ex.ag==='ag_neutro'||ex.ag==='ag_prono')finger('Thumb',[[-.94,.33,.08],[-.08,.95,-.27],[.96,.13,-.28]],true);
-  else if(mode==='relax')finger('Thumb',[[.45,.48,.72],[.8,.4,.4],[.9,.4,.08]],true);
-  else{
-    const a=Math.min(1,Math.max(0,(R-11)/17));
-    finger('Thumb',[[.60-.77*a,.92,.08],[.64-.68*a,.85,-.26],[.94-.19*a,-.04+.68*a,-.35]],true);
-  }
+  else if(ex.ag==='ag_neutro'||ex.ag==='ag_prono')finger('Thumb',[[-.98,ex.ag==='ag_prono'?-.09:.02,.21],[-.89,.455,.06],[ex.ag==='ag_prono'?-.51:-.19,.98,.01]],true);
+  else finger('Thumb',[[.45,.48,.72],[.8,.4,.4],[.9,.4,.08]],true);
 }
-function gripDepth(R){
-  // Los presses apoyan el cilindro bajo los nudillos. Mantener el mismo
-  // centro para resolver la muñeca y las tangentes de las tres falanges.
-  if(exId==='press-pecho-barra'||exId==='press-pecho-maquina')return 100-.94*R;
-  return Math.max(64,Math.min(84,93-R*.86))}
+function gripDepth(R){return Math.max(70,Math.min(87,100-.94*R))}
 function contactArm(s,sd,W){
   const S=C.bones[s+'Arm'].getWorldPosition(V()),E=C.bones[s+'ForeArm'].getWorldPosition(V());
   const T=C.bones[s+'Hand'].getWorldPosition(V()),u=E.clone().sub(S),v=T.clone().sub(E);
@@ -5298,11 +5328,11 @@ function solveContacts(grips){
       if((sd<0)===id.endsWith('derecha'))flat(.015,V(-sd*.75,0,1));else mode='relax';
     }else if(id==='curl-femoral-toalla')flat(0);
     else if(id==='almeja-liga'||id==='abduccion-lado-mancuerna'&&sd<0)flat(.015,V(sd<0?1:.8,0,.35));
-    else if(id==='aperturas-toallas')flat(.024);
+    else if(id==='aperturas-toallas')flat(.032);
     else if(id==='lagartija-pared'){mode='flat';orient(V(sd*.12,1,0),Z);W.z=WALL.z-sc*20}
     else if(id==='lagartija-sillon-manos'){flat(.45);W.z=.002}
     else if(id==='extension-triceps-mesa'){flat(.75);W.z=-.008}
-    else if(id==='remo-invertido-mesa'){shaft(V(W.x,.732,-.008),X,.019);orient(Y,V(0,0,-1))}
+    else if(id==='remo-invertido-mesa'){shaft(V(W.x,.732,-.008),X,.019);orient(Y,V(0,0,-1));mode='edge';W.y=.667;W.z=.026}
     else if(id==='extension-rodilla-mesa-mochila'){
       // El apoyo se hace con las yemas cuando la palma no alcanza el tablero.
       const dy=Math.max(.02,A.y-C.L.arm-C.L.fore+.003);
@@ -5316,14 +5346,17 @@ function solveContacts(grips){
     else if(id==='sissy-squat-silla-mancuerna'&&sd>0){flat(.905,V(1,0,.48));W.y-=6*sc;mode='edge';W.x=.421-104*sc;W.z=-.146}
     else if(id==='sentadilla-mochila'){
       mode='flat';orient(toWorldVector(V(-sd,.24,0)),toWorldVector(V(0,0,-1)));
-      W.copy(G.localToWorld(MOCH.hug.clone().add(V(sd*.151,-.015,.136))));
+      W.copy(G.localToWorld(MOCH.hug.clone().add(V(sd*.156,-.015,.144))));
     }else if(ex.arm===STRAP_ARM){
       const path=MOCH.tir[i]?.geometry.parameters?.path;
       if(path){shaft(path.getPoint(4/6),path.getTangent(4/6),.011)}
     }else if(id==='remo-t-cerrado'||id==='remo-t'){
       const closed=id==='remo-t-cerrado',L=TBQ.lev;
-      shaft(point(L,closed?V(sd*.05,.165,1.22):V(sd*.305,.3,1.22)),(closed?Z:X).applyQuaternion(L.getWorldQuaternion(tq)),closed?.024:.025);
-      if(closed)orient(V(0,-1,0).applyQuaternion(L.quaternion),palmIn);
+      shaft(point(L,closed?V(sd*(TBG?.177:.05),.165,1.229):V(sd*.305,.3,1.22)),(closed?Z:X).applyQuaternion(L.getWorldQuaternion(tq)),closed?.0252:.026);
+      if(closed){
+        const down=V(0,-1,0).applyQuaternion(L.quaternion);
+        orient(down.clone().multiplyScalar(Math.cos(0.30)).addScaledVector(palmIn,-Math.sin(0.30)),palmIn);
+      }
     }else if(id==='sentadilla-hack'){
       shaft(hk.hd[i].getWorldPosition(V()),toWorldVector(Z),.02);
       orient(toWorldVector(Y),palmIn);
@@ -5349,21 +5382,21 @@ function solveContacts(grips){
     }else if(id==='press-pecho-maquina'&&PCG?.lfc){
       // Centro de la goma de 125 mm, en coordenadas de la palanca de pecho.glb.
       const lever=PCG.lfc.lev[i];
-      shaft(point(lever,V(.1275,PCB.lfc.R0,0)),X,.023);
+      shaft(point(lever,V(.1275,PCB.lfc.R0,0)),X,.0235);
     }else if(id==='press-pecho-nautilus-cerrado'&&PCG?.nvc){
       const lever=PCG.nvc.lev[i];
-      shaft(point(lever,V(-.06,-.986,0)),Y.applyQuaternion(lever.getWorldQuaternion(tq)),.023)
+      shaft(point(lever,V(-.06,-1.003,0)),Y.applyQuaternion(lever.getWorldQuaternion(tq)),.023)
     }else if(id==='elevacion-frontal-barra-fija'){
       shaft(EQ.fbar.position.clone().setX(c.x),X,.014)
     }else if(id==='curl-biceps-barra-z'){
-      shaft(point(EQ.ez,V(sd*.24,.0175,0)),V(sd*.86,-.5,0).applyQuaternion(EQ.ez.quaternion),.014)
+      shaft(point(EQ.ez,V(sd*.242,0,.0163)),V(sd*.86,0,-.5).applyQuaternion(EQ.ez.quaternion),.014)
     }else if(ropeGrip(id)){
       shaft(c,ax,.0165)
     }else if(id==='crunch-mancuerna'){
       const q=G.quaternion.clone().multiply(TORSO.Rtop);
       mode='flat';orient(Z.applyQuaternion(q),palmIn.applyQuaternion(q));
       W.copy(EQ.dbG.position).add(V(sd*(.1825+20*sc),0,-.099).applyQuaternion(q))
-    }else if(id==='hip-thrust')shaft(EQ.barbell.position.clone().setX(sd*(MOD==="mujer"?.235:HTB.gx)),X,.014);
+    }else if(id==='hip-thrust')shaft(EQ.barbell.position.clone().setX(sd*(MOD==="mujer"?.245:HTB.gx)),X,.014);
     else if(ex.show.includes('tbar')){
       shaft(point(EQ.tbar,V(sd*.15,0,0)),X,.015)
     }else if(ex.show.includes('latbar')){
@@ -5371,7 +5404,10 @@ function solveContacts(grips){
       shaft(point(obj,V(sd*.41,-.037,0)),V(sd*.95,-.32,0).applyQuaternion(obj.quaternion),.021)
     }else if(['trx','lfx','tkx'].includes(ex.equip)){
       const obj=({trx:TRX,lfx:LFX,tkx:TKX})[ex.equip].mg;
-      if(obj)shaft(point(obj,V(0,0,sd*(ex.equip==='tkx'?.165:.17))),Y.applyQuaternion(obj.getWorldQuaternion(tq)),.018)
+      if(obj){
+        const reach=ex.equip==='tkx'?.165:.17;
+        shaft(point(obj,V(0,0,sd*reach)),Y.applyQuaternion(obj.getWorldQuaternion(tq)),.018);
+      }
     }else if(ex.equip==='ncb'||ex.equip==='ntx'){
       const obj=(ex.equip==='ncb'?NCB:NTX).L?.find(o=>o.s===s)?.mg;
       if(obj)shaft(point(obj,V(0,0,-sd*.008)),Z.applyQuaternion(obj.getWorldQuaternion(tq)),.018)
@@ -5391,7 +5427,7 @@ function solveContacts(grips){
     }else if(id==='press-pecho-barra')shaft(EQ.barbell.position.clone().setX(c.x),X,.0149);
     else if(id==='peso-muerto-barra')shaft(EQ.barbell.position.clone().setX(c.x),X,.014);
     else if(id==='marcha-maleta-mancuerna'&&sd>0||id==='elevacion-t-boca-abajo'||id==='mov-munecas')mode='relax';
-    else if(id==='pull-apart-liga')shaft(c,X,.008);
+    else if(id==='pull-apart-liga')shaft(c,X,.013);
     else if(ex.liga==='larga'&&g.grab)r=id==='elevacion-lateral-liga'?.004:.008;
     else if(/^(curl-mochila|elevacion-frontal-mochila|peso-muerto-.*mochila)$/.test(id)){
       shaft(c,ax,.011)
@@ -5399,6 +5435,59 @@ function solveContacts(grips){
       mode='flat';orient(V(0,.36,1),palmIn);W.copy(EQ.dbG.position).add(V(sd*(.1825+20*sc),-.059,-.154))
     }
     else if(ex.equip==='dumbbell')r=.016;
+    // Los puntos de agarre están en coordenadas de la pieza móvil.
+    // Secciones en metros, con margen para el relieve de la goma y la piel.
+    if(mode==='wrap'){
+      if(ex.show.includes('mfly')&&RFQ.v2){
+        const arm=RFQ.arms[i][0];
+        shaft(point(arm,V(RFQ.o.rh,-RFQ.o.drop,0)),Y,.027);
+      }else if(id==='fondos-maquina-hammer'&&DPQ.lev[i]){
+        const arm=DPQ.lev[i];
+        shaft(point(arm,V(-sd*.07,0,-DIP.Rr)),Z.applyQuaternion(arm.getWorldQuaternion(tq)),.0246);
+      }else if(id==='press-pecho-nautilus'&&PCG?.nvc){
+        const lever=PCG.nvc.lev[i];
+        shaft(point(lever,V(-.151,-PCB.nvc.R0,0)),X,.0235*Math.max(1,lever.scale.y));
+      }else if(id==='press-pecho-nautilus-cerrado')r=.0245;
+      else if(id==='press-pecho-maquina')r=.0235;
+      else if(id==='jalon-nautilus'&&!nnWork(s)){
+        const roll=nnRoller();
+        mode='flat';orient(V(sd*.12,0,1),V(0,-1,0));
+        W.copy(roll).add(V(sd*.15,.086,-.066));
+      }else if(id==='jalon-nautilus'||id==='jalon-nautilus-dos')r=.025;
+      else if(id==='pantorrilla-sentado')r=.0225;
+      else if(id==='curl-femoral-acostado')r=.0258;
+      else if(id==='extension-cuadriceps')r=.0225;
+      else if(id==='elevacion-piernas-colgado')shaft(V(c.x,HB.y,0),X,.0163);
+      else if(id==='remo-abierto-polea-sentado')r=.020;
+      else if(id==='cruce-poleas-abajo')r=.020;
+      else if(id==='sissy-squat-silla-mancuerna'){
+        shaft(EQ.dbG.position.clone(),toWorldVector(Y),.0171)
+      }else if(id==='abduccion-lado-mancuerna'){
+        r=.0171
+      }else if(id==='sentadilla-goblet'){
+        // Ambas palmas sostienen la cara inferior del disco superior.
+        mode='flat';orient(toWorldVector(V(-sd*.12,0,1)),toWorldVector(Y));
+        W.copy(point(EQ.dbG,V(sd*.062,.033,-.079)));
+      }
+      else if(id==='patada-polea-grillete'||id==='deltoides-posterior-polea'){
+        mode='flat';orient(Y,Z);W.copy(id==='patada-polea-grillete'?PKP.grip[i]:G.localToWorld(RD.wrist.clone()));
+        W.z-=id==='patada-polea-grillete'?.054:.016;
+        if(id==='patada-polea-grillete'){W.y+=.099;W.z-=.022;W.x-=sd*.040}
+      }
+      else if(ropeGrip(id)){
+        const rope=cb.ropes[i*2+1];
+        const line=Y.applyQuaternion(rope.quaternion);
+        shaft(rope.position.clone().addScaledVector(line,(rope.scale.y*.5-.07)),line,.0175);
+      }else if(id==='peso-muerto-barra'||id==='sentadilla-libre'||id==='hip-thrust')r=.0153;
+      else if(id==='sentadilla-smith'||id==='elevacion-frontal-barra-fija')r=.0157;
+      else if(ex.ag==='ag_doble_d')r=.020;
+      else if(ex.ag==='ag_angosta')r=.0182;
+      else if(id==='jalon-toalla-boca-abajo')shaft(c,X,.0226);
+      else if(id==='curl-biceps-barra-z')r=.0177;
+      else if(ex.equip==='dumbbell')r=.0171;
+      else if(ex.liga==='larga')r=id==='curl-liga-larga'?.0155:Math.max(r,.0135);
+      else if(ex.arm===STRAP_ARM||id.includes('mochila'))r=.013;
+    }
     if(mode==='wrap'){
       const depth=handDepth(r,sc),offset=r+sc*13;
       // Mantener el eje del tubo. Acercar la muñeca al hombro sólo si el
@@ -5408,7 +5497,7 @@ function solveContacts(grips){
       if(delta.clone().sub(v).length()>L&&across.lengthSq()>1e-6){
         const angle=Math.atan2(ax.dot(v.clone().cross(across)),v.dot(across));
         const limit=Math.acos(Math.min(1,Math.max(-1,(delta.lengthSq()+v.lengthSq()-L*L)/(2*v.length()*across.length()))));
-        const turn=Math.sign(angle)*Math.min(.85,Math.max(0,Math.abs(angle)-limit));
+        const turn=Math.sign(angle)*Math.min(1.05,Math.max(0,Math.abs(angle)-limit));
         hd.applyAxisAngle(ax,turn);hp.applyAxisAngle(ax,turn);
       }
       W.copy(c).addScaledVector(hd,-depth).addScaledVector(hp,-offset);
@@ -5443,6 +5532,13 @@ function pose(p){
     const q=new THREE.Quaternion().setFromAxisAngle(V(1,0,0),-hp*f).multiply(C.rest[n].q).premultiply(TORSO.Rtop);curWorldQ(b.parent,tq);b.quaternion.copy(tq.invert().multiply(q))})}
   C.root.updateMatrixWorld(true);
   const gw=s=>G.localToWorld(grips[s].c.clone()),gax=s=>grips[s].ax.clone().applyQuaternion(G.quaternion);
+  // La separación se mide entre centros de los puños, no entre muñecas.
+  // La soga y los tirantes se dibujan después, con estos mismos centros.
+  const spacing=ropeGrip(exId)?.073:exId==='curl-mochila'||exId==='elevacion-frontal-mochila'?.092:
+    exId==='remo-liga-sentado'?.088:exId==='peso-muerto-mancuernas'?.206:exId.startsWith('peso-muerto-')&&exId.endsWith('mochila')?.117:0;
+  if(spacing)for(const [s,sd] of SIDES){
+    const center=gw(s);center.x=sd*Math.max(spacing,sd*center.x);grips[s].c=toLocalP(center);
+  }
   if(ex.equip==='barbell'){const a=gw('Right'),b=gw('Left');EQ.barbell.position.copy(a.add(b).multiplyScalar(.5))}
   if(ex.equip==='dumbbell'){EQ.dbR.position.copy(gw('Right'));alignY(EQ.dbR,gax('Right'));EQ.dbL.position.copy(gw('Left'));alignY(EQ.dbL,gax('Left'))}
   if(ex.equip==='machine'&&MACH){const z=MACH.zb+(MACH.zt-MACH.zb)*p,y=(MACH.dn?-1:1)*Math.sqrt(Math.max(0,MACH.R*MACH.R-(z-MACH.Pz)**2));
@@ -5543,7 +5639,7 @@ function perfFrame(ts){
   perfFrames++;
   if(ts-perfStart>=1000){
     const fps=Math.round(perfFrames*1000/(ts-perfStart));
-    perfTag.textContent='v185 · '+fps+' FPS · '+Math.round(firstFrameMs)+' ms';
+    perfTag.textContent='v186 · '+fps+' FPS · '+Math.round(firstFrameMs)+' ms';
     perfFrames=0;perfStart=ts
   }
 }
@@ -5564,7 +5660,7 @@ function tuneFrame(dt){
 if(rigLab)new ResizeObserver(()=>{rigDirty=true}).observe(stage);
 function loop(ts){requestAnimationFrame(loop);if(last===null)last=ts;if(document.hidden||!visible||!sceneReady||auditBusy){last=ts;perfStart=0;perfFrames=0;return}if(rigLab&&C&&!rigDirty&&!CSD)return;if(MOBILE&&ts-last<frameBudget)return;const dt=ts-last;last=ts;if(C)tuneFrame(dt);   /* v91: en cel ~30 cuadros por segundo (la mitad de trabajo, se ve igual de fluido) */
   rigDirty=false;
-  if(run)t=(t+dt*speed)%T;if(C){try{pose(progress(t))}catch(e){console.error(e)}try{rigFx()}catch(e){}if(C.bones.Hips){const h=C.bones.Hips.getWorldPosition(V());blob.position.x=h.x;blob.position.z=h.z}}if(CSD&&C&&shown){if(!CSAt)CSAt=ts+(fastMobile?650:250);else if(ts>CSAt){CSD=0;CSAt=0;contactBake()}}enforceEquipmentIsolation();placeCam();if(fastMobile&&(!firstFrameMs||(++shadowFrame%2===0)))renderer.shadowMap.needsUpdate=true;renderVisible(cam);if(!firstFrameMs){firstFrameMs=performance.now()-exerciseStarted;perfTag.textContent='v185 · '+Math.round(firstFrameMs)+' ms'}perfFrame(ts);if(C&&!shown){shown=true;performance.mark('reps:first-frame');requestAnimationFrame(()=>document.documentElement.classList.add('ready'))}}
+  if(run)t=(t+dt*speed)%T;if(C){try{pose(progress(t))}catch(e){console.error(e)}try{rigFx()}catch(e){}if(C.bones.Hips){const h=C.bones.Hips.getWorldPosition(V());blob.position.x=h.x;blob.position.z=h.z}}if(CSD&&C&&shown){if(!CSAt)CSAt=ts+(fastMobile?650:250);else if(ts>CSAt){CSD=0;CSAt=0;contactBake()}}enforceEquipmentIsolation();placeCam();if(fastMobile&&(!firstFrameMs||(++shadowFrame%2===0)))renderer.shadowMap.needsUpdate=true;renderVisible(cam);if(!firstFrameMs){firstFrameMs=performance.now()-exerciseStarted;perfTag.textContent='v186 · '+Math.round(firstFrameMs)+' ms'}perfFrame(ts);if(C&&!shown){shown=true;performance.mark('reps:first-frame');requestAnimationFrame(()=>document.documentElement.classList.add('ready'))}}
 applyMuscEJ();
 function unpackRig(buffer,THREE){
   const n=new DataView(buffer).getUint32(0,true);
@@ -5643,7 +5739,7 @@ Promise.all([getBody(),atlasReady]).then(([[buffer,replacement,packed],atlasFiel
   performance.mark('reps:body');
   // API de auditoría solo en un visor de pruebas; no afecta la sesión normal.
   if(Q.get('audit')==='1'&&!rigLab)window.RepsEquipmentAudit={
-    model:MOD,build:185,
+    model:MOD,build:186,
     catalog:()=>Object.entries(EX).map(([id,x])=>({id,name:x.nombre,groups:[...allowedEquipment(id,x)],files:requiredEquipment(x)})),
     async check(id){
       auditBusy=true;const wasRun=run;run=false;
