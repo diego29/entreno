@@ -55,7 +55,7 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outlin
   <h1 class="full" id="title">Técnica 3D</h1>
   <div class="stage" id="stage">
     <div class="status" id="status">Cargando…</div>
-    <div class="perf-tag" id="perf-tag">v184 · iniciando</div>
+    <div class="perf-tag" id="perf-tag">v185 · iniciando</div>
     <div class="over"><button type="button" class="icon" id="play" aria-label="Pausar"></button></div>
   </div>
   <div class="controls full">
@@ -900,7 +900,7 @@ function placeDip(){const R=C.rest,S=R.RightArm.p,hp=R.Hips.p,loc=(x,y,z)=>G.loc
 
 /* ---------- ejercicios ---------- */
 const EX={
-  'press-pecho-maquina':{nombre:'Press de pecho en máquina',equip:'machine',grupo:'Pecho',musc:{pec:1},show:['machine'],
+  'press-pecho-maquina':{nombre:'Press de pecho en máquina',hx:-.1275,equip:'machine',grupo:'Pecho',musc:{pec:1},show:['machine'],
     body:{rx:-10,seat:.48},
     leg:sd=>({ankle:V(sd*.17,0,.52),pole:V(0,.6,1),fwd:V(0,0,1)}),
     arm:{gripB:.27,gripT:.27,dyB:-.08,dyT:-.08,chest:.06,pole:sd=>V(sd*.8,-.2,-.55),ext:12,curl:[40,70,50],axis:sd=>V(1,0,0)},
@@ -5219,9 +5219,11 @@ function handFrame(s,sd,hd,hp,mode,radius,support){
       finger(f,[k===3?.22:.30,1.94,2.99]);return;
     }
     // La tangente de cada falange depende del radio real del mango.
+    const press=exId==='press-pecho-barra'||exId==='press-pecho-maquina';
+    const pads=press?[9.25,8.7,7.95+(exId==='press-pecho-maquina'?.65:k===3?.45:.23)]:[9.2,8.6,7.7];
     let x=h.rootX[k],y=0,prev=0;
     const angles=h.digitLengths[k].map((len,j)=>{
-      const a=dx-x,b=dy-y,rr=R+[9.2,8.6,7.7][j]*(k===3?.86:1),d=Math.hypot(a,b);
+      const a=dx-x,b=dy-y,rr=R+pads[j]*(k===3?.86:1),d=Math.hypot(a,b);
       let t=Math.atan2(b,a)-Math.asin(Math.min(1,rr/Math.max(.001,d)));
       if(t<-.1)t+=2*Math.PI;
       t=Math.min(prev+[1.64,1.85,1.34][j],Math.max(prev,t));
@@ -5230,6 +5232,11 @@ function handFrame(s,sd,hd,hp,mode,radius,support){
     finger(f,angles);
   });
   if(mode==='flat'||mode==='edge')finger('Thumb',[[.56,.12,.8],[.84,.1,.52],[.92,.04,.37]],true);
+  else if(mode==='wrap'&&(exId==='press-pecho-barra'||exId==='press-pecho-maquina')){
+    // Oposición por el lado radial del índice, dejando libre el recorrido de las yemas.
+    const u=Math.max(0,Math.min(1,(R-14.5)/11));
+    finger('Thumb',[[.595-.847*u,.84+.12*u,.27],[.38-.24*u,.93,.035],[.94-.28*u,.28+.46*u,-.24]],true);
+  }
   else if(ex.ag==='ag_neutro'||ex.ag==='ag_prono')finger('Thumb',[[-.94,.33,.08],[-.08,.95,-.27],[.96,.13,-.28]],true);
   else if(mode==='relax')finger('Thumb',[[.45,.48,.72],[.8,.4,.4],[.9,.4,.08]],true);
   else{
@@ -5237,7 +5244,11 @@ function handFrame(s,sd,hd,hp,mode,radius,support){
     finger('Thumb',[[.60-.77*a,.92,.08],[.64-.68*a,.85,-.26],[.94-.19*a,-.04+.68*a,-.35]],true);
   }
 }
-function gripDepth(R){return Math.max(64,Math.min(84,93-R*.86))}
+function gripDepth(R){
+  // Los presses apoyan el cilindro bajo los nudillos. Mantener el mismo
+  // centro para resolver la muñeca y las tangentes de las tres falanges.
+  if(exId==='press-pecho-barra'||exId==='press-pecho-maquina')return 100-.94*R;
+  return Math.max(64,Math.min(84,93-R*.86))}
 function contactArm(s,sd,W){
   const S=C.bones[s+'Arm'].getWorldPosition(V()),E=C.bones[s+'ForeArm'].getWorldPosition(V());
   const T=C.bones[s+'Hand'].getWorldPosition(V()),u=E.clone().sub(S),v=T.clone().sub(E);
@@ -5335,6 +5346,10 @@ function solveContacts(grips){
       shaft(obj.hd[i].getWorldPosition(V()),Y,.02);orient(id==='pantorrilla-de-pie'?V(-sd*.6,0,1):Z,palmIn)
     }else if(id==='patada-maquina'){
       shaft(cybGrip(sd),Y,.021);orient(Z,palmIn)
+    }else if(id==='press-pecho-maquina'&&PCG?.lfc){
+      // Centro de la goma de 125 mm, en coordenadas de la palanca de pecho.glb.
+      const lever=PCG.lfc.lev[i];
+      shaft(point(lever,V(.1275,PCB.lfc.R0,0)),X,.023);
     }else if(id==='press-pecho-nautilus-cerrado'&&PCG?.nvc){
       const lever=PCG.nvc.lev[i];
       shaft(point(lever,V(-.06,-.986,0)),Y.applyQuaternion(lever.getWorldQuaternion(tq)),.023)
@@ -5373,7 +5388,8 @@ function solveContacts(grips){
       c=a.pt;r=a.r;mode='wrap';orient(a.hd,a.hp);
     }else if(id==='sentadilla-libre'||id==='sentadilla-smith'){
       const B=G.localToWorld(barBack());shaft(B.setX(c.x),X,.015);
-    }else if(id==='press-pecho-barra'||id==='peso-muerto-barra')shaft(EQ.barbell.position.clone().setX(c.x),X,.014);
+    }else if(id==='press-pecho-barra')shaft(EQ.barbell.position.clone().setX(c.x),X,.0149);
+    else if(id==='peso-muerto-barra')shaft(EQ.barbell.position.clone().setX(c.x),X,.014);
     else if(id==='marcha-maleta-mancuerna'&&sd>0||id==='elevacion-t-boca-abajo'||id==='mov-munecas')mode='relax';
     else if(id==='pull-apart-liga')shaft(c,X,.008);
     else if(ex.liga==='larga'&&g.grab)r=id==='elevacion-lateral-liga'?.004:.008;
@@ -5527,7 +5543,7 @@ function perfFrame(ts){
   perfFrames++;
   if(ts-perfStart>=1000){
     const fps=Math.round(perfFrames*1000/(ts-perfStart));
-    perfTag.textContent='v184 · '+fps+' FPS · '+Math.round(firstFrameMs)+' ms';
+    perfTag.textContent='v185 · '+fps+' FPS · '+Math.round(firstFrameMs)+' ms';
     perfFrames=0;perfStart=ts
   }
 }
@@ -5548,7 +5564,7 @@ function tuneFrame(dt){
 if(rigLab)new ResizeObserver(()=>{rigDirty=true}).observe(stage);
 function loop(ts){requestAnimationFrame(loop);if(last===null)last=ts;if(document.hidden||!visible||!sceneReady||auditBusy){last=ts;perfStart=0;perfFrames=0;return}if(rigLab&&C&&!rigDirty&&!CSD)return;if(MOBILE&&ts-last<frameBudget)return;const dt=ts-last;last=ts;if(C)tuneFrame(dt);   /* v91: en cel ~30 cuadros por segundo (la mitad de trabajo, se ve igual de fluido) */
   rigDirty=false;
-  if(run)t=(t+dt*speed)%T;if(C){try{pose(progress(t))}catch(e){console.error(e)}try{rigFx()}catch(e){}if(C.bones.Hips){const h=C.bones.Hips.getWorldPosition(V());blob.position.x=h.x;blob.position.z=h.z}}if(CSD&&C&&shown){if(!CSAt)CSAt=ts+(fastMobile?650:250);else if(ts>CSAt){CSD=0;CSAt=0;contactBake()}}enforceEquipmentIsolation();placeCam();if(fastMobile&&(!firstFrameMs||(++shadowFrame%2===0)))renderer.shadowMap.needsUpdate=true;renderVisible(cam);if(!firstFrameMs){firstFrameMs=performance.now()-exerciseStarted;perfTag.textContent='v184 · '+Math.round(firstFrameMs)+' ms'}perfFrame(ts);if(C&&!shown){shown=true;performance.mark('reps:first-frame');requestAnimationFrame(()=>document.documentElement.classList.add('ready'))}}
+  if(run)t=(t+dt*speed)%T;if(C){try{pose(progress(t))}catch(e){console.error(e)}try{rigFx()}catch(e){}if(C.bones.Hips){const h=C.bones.Hips.getWorldPosition(V());blob.position.x=h.x;blob.position.z=h.z}}if(CSD&&C&&shown){if(!CSAt)CSAt=ts+(fastMobile?650:250);else if(ts>CSAt){CSD=0;CSAt=0;contactBake()}}enforceEquipmentIsolation();placeCam();if(fastMobile&&(!firstFrameMs||(++shadowFrame%2===0)))renderer.shadowMap.needsUpdate=true;renderVisible(cam);if(!firstFrameMs){firstFrameMs=performance.now()-exerciseStarted;perfTag.textContent='v185 · '+Math.round(firstFrameMs)+' ms'}perfFrame(ts);if(C&&!shown){shown=true;performance.mark('reps:first-frame');requestAnimationFrame(()=>document.documentElement.classList.add('ready'))}}
 applyMuscEJ();
 function unpackRig(buffer,THREE){
   const n=new DataView(buffer).getUint32(0,true);
@@ -5627,7 +5643,7 @@ Promise.all([getBody(),atlasReady]).then(([[buffer,replacement,packed],atlasFiel
   performance.mark('reps:body');
   // API de auditoría solo en un visor de pruebas; no afecta la sesión normal.
   if(Q.get('audit')==='1'&&!rigLab)window.RepsEquipmentAudit={
-    model:MOD,build:184,
+    model:MOD,build:185,
     catalog:()=>Object.entries(EX).map(([id,x])=>({id,name:x.nombre,groups:[...allowedEquipment(id,x)],files:requiredEquipment(x)})),
     async check(id){
       auditBusy=true;const wasRun=run;run=false;
