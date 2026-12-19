@@ -12,9 +12,10 @@ var m=q.get("modelo")==="mujer"?"mujer":"hombre";if(location.protocol!=='about:'
  const link=document.createElement('link');link.rel='preload';link.as='fetch';link.crossOrigin='anonymous';
  link.href='../atlas/'+m+'36-'+i+'.bin';document.head.appendChild(link)
 }
-if(!q.has("avatar")&&q.get("anatomia")!=="antes"&&typeof DecompressionStream==="function"){
+if(!q.has("avatar")&&q.get("anatomia")!=="antes"){
   window.__rig=fetch("modelos/"+m+"-rig-v1.bin").then(r=>{
     if(!r.ok)throw Error(r.status);
+    if(typeof DecompressionStream!=="function"||!r.body?.pipeThrough)return r.arrayBuffer();
     return new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()
   }).catch(()=>null)
 }})()</script>
@@ -5693,7 +5694,11 @@ Object.values(EQ).forEach(g=>g.visible=false);refreshEquipmentIsolation();
 prepareEquipment(ex);
 async function getBody(){
   const buffer=await window.__rig;window.__rig=null;
-  if(buffer)try{return [null,null,unpackRig(buffer,THREE)]}catch(e){console.warn('Rig de respaldo',e)}
+  if(buffer)try{
+    const bytes=new Uint8Array(buffer);
+    const raw=bytes[0]===31&&bytes[1]===139?fflate.gunzipSync(bytes):bytes;
+    return [null,null,unpackRig(raw.buffer,THREE)]
+  }catch(e){console.warn('Rig de respaldo',e)}
   const loaders=Promise.all(["https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/curves/NURBSUtils.js","https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/curves/NURBSCurve.js","https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js"].map(src=>new Promise((ok,bad)=>{
     const node=document.createElement('script');node.async=false;node.src=src;node.onload=ok;node.onerror=bad;document.head.appendChild(node)
   })));
@@ -5724,6 +5729,7 @@ Promise.all([getBody(),atlasReady]).then(([[buffer,replacement,packed],atlasFiel
   }
   if(!replacement)C=buildModel(root,HGT[MOD],muscles,atlasField);
   G.add(C.root);
+  document.documentElement.dataset.manos=C.hands?'articuladas':'originales';
   document.documentElement.dataset.avatar=packed?'hyper':replacement?(replacement.decoded.hyper?'hyper':'reps'):'clasico';
   if(replacement?.texture){
     replacement.texture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
@@ -5739,7 +5745,7 @@ Promise.all([getBody(),atlasReady]).then(([[buffer,replacement,packed],atlasFiel
   performance.mark('reps:body');
   // API de auditoría solo en un visor de pruebas; no afecta la sesión normal.
   if(Q.get('audit')==='1'&&!rigLab)window.RepsEquipmentAudit={
-    model:MOD,build:186,
+    model:MOD,build:187,
     catalog:()=>Object.entries(EX).map(([id,x])=>({id,name:x.nombre,groups:[...allowedEquipment(id,x)],files:requiredEquipment(x)})),
     async check(id){
       auditBusy=true;const wasRun=run;run=false;

@@ -42,7 +42,7 @@ self.addEventListener('fetch',e=>{
   // Let the WebView handle the viewer HTML navigation directly. Do not reuse
   // a response fetched for another iframe URL or change its navigation mode.
   // Rig, atlas, scripts and GLB assets still use persistent caches.
-  if(own&&['/anim/visor-ejercicios.html','/anim/visor.html'].includes(path))return;
+  if(own&&['/anim/visor-ejercicios','/anim/visor','/anim/visor-ejercicios.html','/anim/visor.html'].includes(path))return;
   // Cloudflare redirige .html a la ruta limpia. También actualiza sesiones con el enlace anterior.
   if(own&&['/cliente/metodologia-v1','/cliente/metodologia-v1.html'].includes(path)){
     const target=new URL('/cliente/metodologia-v1?v=194',url.origin);
