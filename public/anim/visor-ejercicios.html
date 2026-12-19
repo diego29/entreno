@@ -56,7 +56,7 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outlin
   <h1 class="full" id="title">Técnica 3D</h1>
   <div class="stage" id="stage">
     <div class="status" id="status">Cargando…</div>
-    <div class="perf-tag" id="perf-tag">v186 · iniciando</div>
+    <div class="perf-tag" id="perf-tag">v188 · iniciando</div>
     <div class="over"><button type="button" class="icon" id="play" aria-label="Pausar"></button></div>
   </div>
   <div class="controls full">
@@ -5425,7 +5425,7 @@ function solveContacts(grips){
       c=a.pt;r=a.r;mode='wrap';orient(a.hd,a.hp);
     }else if(id==='sentadilla-libre'||id==='sentadilla-smith'){
       const B=G.localToWorld(barBack());shaft(B.setX(c.x),X,.015);
-    }else if(id==='press-pecho-barra')shaft(EQ.barbell.position.clone().setX(c.x),X,.0149);
+    }else if(id==='press-pecho-barra')shaft(EQ.barbell.position.clone().setX(C.hands?sd*.71*(C.L.arm+C.L.fore):c.x),X,.0149);
     else if(id==='peso-muerto-barra')shaft(EQ.barbell.position.clone().setX(c.x),X,.014);
     else if(id==='marcha-maleta-mancuerna'&&sd>0||id==='elevacion-t-boca-abajo'||id==='mov-munecas')mode='relax';
     else if(id==='pull-apart-liga')shaft(c,X,.013);
@@ -5510,7 +5510,7 @@ function solveContacts(grips){
 }
 const ropeGrip=id=>id==='face-pull-polea'||id==='face-pull-sentado'||id==='extension-triceps-polea-soga'||id==='curl-martillo-polea-soga';
 function fixedHandles(x){
-  return x.ag||ropeGrip(exId)||exId==='hip-thrust-sillon-mancuerna'||['cyb','fbar','hack','m45','mhip','lfp','lcm','scm','vkr','abc','mtbr','mshp','trx','lfx','tkx','prf','tko','ncb','ntx','nau','ht'].includes(x.equip)||
+  return exId==='press-pecho-barra'||x.ag||ropeGrip(exId)||exId==='hip-thrust-sillon-mancuerna'||['cyb','fbar','hack','m45','mhip','lfp','lcm','scm','vkr','abc','mtbr','mshp','trx','lfx','tkx','prf','tko','ncb','ntx','nau','ht'].includes(x.equip)||
     x.show.some(k=>['tbar','latbar','calfst','calfse'].includes(k));
 }
 
@@ -5526,6 +5526,19 @@ function pose(p){
     if(ex.equip==='machine'&&MACH){const z=MACH.zb+(MACH.zt-MACH.zb)*p,y=MACH.Py+(MACH.dn?-1:1)*Math.sqrt(Math.max(0,MACH.R*MACH.R-(z-MACH.Pz)*(z-MACH.Pz)));
       GRIP_PT[s]=toLocalP(V(sd*(MACH.xL+(MACH.hx==null?-.09:MACH.hx)),y,z));GRIP_AX[s]=ex.hd?toLocalD(V(0,y-MACH.Py,z-MACH.Pz).normalize()):toLocalD(V(1,0,0));T=GRIP_PT[s].clone().add(V(0,.03,-.085))}            // la mano sigue el arco del brazo de la máquina
     T=guardPoint(T,ex.clear||.075);torsoHand(0);torsoScapAuto(s,sd,T,A.pole(sd));const Sh=C.rest[s+'Arm'].p,pl=safePole(Sh,T,C.L.arm,C.L.fore,A.pole(sd),sd);
+    if(exId==='press-pecho-barra'&&C.hands){
+      // Dos puntos fijos en la barra. El codo se resuelve desde la muñeca,
+      // con el plano de flexión dirigido hacia el banco y los pies.
+      const L=C.L.arm+C.L.fore,sc=C.hands.sc,half=.71*L;
+      const dx=half-Math.min(Math.abs(C.rest.RightArm.p.x),Math.abs(C.rest.LeftArm.p.x)),top=Math.sqrt((.966*L)**2-dx*dx-(.055*L)**2);
+      T=V(sd*half,Sh.y-L*(.248-.193*p),Sh.z+L*.22*(1-p)+top*p);
+      const pole=V(0,-.16*p,-1);
+      const a=.32,hd=V(0,Math.sin(a),Math.cos(a)),hp=V(0,-Math.cos(a),Math.sin(a));
+      const wrist=poseArm(s,sd,T,pole,A.axis(sd),a/D2R,A.curl,null).W;
+      grips[s]={c:wrist.clone().addScaledVector(hd,handDepth(.0149,sc)).addScaledVector(hp,.0149+13*sc),
+        hd,hp,ax:V(1,0,0),grab:true};
+      return;
+    }
     const r=poseArm(s,sd,T,pl,A.axis(sd),A.ext,A.curl,A.palm?A.palm(sd):null);
     grips[s]={c:r.W.clone().addScaledVector(r.hd,r.gD||.085).addScaledVector(r.hp,r.po||.03),hd:r.hd,hp:r.hp,ax:r.across,grab:r.grab};
   });
@@ -5540,7 +5553,7 @@ function pose(p){
   if(spacing)for(const [s,sd] of SIDES){
     const center=gw(s);center.x=sd*Math.max(spacing,sd*center.x);grips[s].c=toLocalP(center);
   }
-  if(ex.equip==='barbell'){const a=gw('Right'),b=gw('Left');EQ.barbell.position.copy(a.add(b).multiplyScalar(.5))}
+  if(ex.equip==='barbell'){const a=gw('Right'),b=gw('Left');EQ.barbell.position.copy(a.add(b).multiplyScalar(.5));if(C.hands&&exId==='press-pecho-barra')EQ.barbell.position.x=0}
   if(ex.equip==='dumbbell'){EQ.dbR.position.copy(gw('Right'));alignY(EQ.dbR,gax('Right'));EQ.dbL.position.copy(gw('Left'));alignY(EQ.dbL,gax('Left'))}
   if(ex.equip==='machine'&&MACH){const z=MACH.zb+(MACH.zt-MACH.zb)*p,y=(MACH.dn?-1:1)*Math.sqrt(Math.max(0,MACH.R*MACH.R-(z-MACH.Pz)**2));
     const angle=Math.atan2(z-MACH.Pz,y);levers.forEach(L=>{L.rotation.x=angle;});}
@@ -5640,7 +5653,7 @@ function perfFrame(ts){
   perfFrames++;
   if(ts-perfStart>=1000){
     const fps=Math.round(perfFrames*1000/(ts-perfStart));
-    perfTag.textContent='v186 · '+fps+' FPS · '+Math.round(firstFrameMs)+' ms';
+    perfTag.textContent='v188 · '+fps+' FPS · '+Math.round(firstFrameMs)+' ms';
     perfFrames=0;perfStart=ts
   }
 }
@@ -5661,7 +5674,7 @@ function tuneFrame(dt){
 if(rigLab)new ResizeObserver(()=>{rigDirty=true}).observe(stage);
 function loop(ts){requestAnimationFrame(loop);if(last===null)last=ts;if(document.hidden||!visible||!sceneReady||auditBusy){last=ts;perfStart=0;perfFrames=0;return}if(rigLab&&C&&!rigDirty&&!CSD)return;if(MOBILE&&ts-last<frameBudget)return;const dt=ts-last;last=ts;if(C)tuneFrame(dt);   /* v91: en cel ~30 cuadros por segundo (la mitad de trabajo, se ve igual de fluido) */
   rigDirty=false;
-  if(run)t=(t+dt*speed)%T;if(C){try{pose(progress(t))}catch(e){console.error(e)}try{rigFx()}catch(e){}if(C.bones.Hips){const h=C.bones.Hips.getWorldPosition(V());blob.position.x=h.x;blob.position.z=h.z}}if(CSD&&C&&shown){if(!CSAt)CSAt=ts+(fastMobile?650:250);else if(ts>CSAt){CSD=0;CSAt=0;contactBake()}}enforceEquipmentIsolation();placeCam();if(fastMobile&&(!firstFrameMs||(++shadowFrame%2===0)))renderer.shadowMap.needsUpdate=true;renderVisible(cam);if(!firstFrameMs){firstFrameMs=performance.now()-exerciseStarted;perfTag.textContent='v186 · '+Math.round(firstFrameMs)+' ms'}perfFrame(ts);if(C&&!shown){shown=true;performance.mark('reps:first-frame');requestAnimationFrame(()=>document.documentElement.classList.add('ready'))}}
+  if(run)t=(t+dt*speed)%T;if(C){try{pose(progress(t))}catch(e){console.error(e)}try{rigFx()}catch(e){}if(C.bones.Hips){const h=C.bones.Hips.getWorldPosition(V());blob.position.x=h.x;blob.position.z=h.z}}if(CSD&&C&&shown){if(!CSAt)CSAt=ts+(fastMobile?650:250);else if(ts>CSAt){CSD=0;CSAt=0;contactBake()}}enforceEquipmentIsolation();placeCam();if(fastMobile&&(!firstFrameMs||(++shadowFrame%2===0)))renderer.shadowMap.needsUpdate=true;renderVisible(cam);if(!firstFrameMs){firstFrameMs=performance.now()-exerciseStarted;perfTag.textContent='v188 · '+Math.round(firstFrameMs)+' ms'}perfFrame(ts);if(C&&!shown){shown=true;performance.mark('reps:first-frame');requestAnimationFrame(()=>document.documentElement.classList.add('ready'))}}
 applyMuscEJ();
 function unpackRig(buffer,THREE){
   const n=new DataView(buffer).getUint32(0,true);
@@ -5745,7 +5758,7 @@ Promise.all([getBody(),atlasReady]).then(([[buffer,replacement,packed],atlasFiel
   performance.mark('reps:body');
   // API de auditoría solo en un visor de pruebas; no afecta la sesión normal.
   if(Q.get('audit')==='1'&&!rigLab)window.RepsEquipmentAudit={
-    model:MOD,build:187,
+    model:MOD,build:188,
     catalog:()=>Object.entries(EX).map(([id,x])=>({id,name:x.nombre,groups:[...allowedEquipment(id,x)],files:requiredEquipment(x)})),
     async check(id){
       auditBusy=true;const wasRun=run;run=false;
