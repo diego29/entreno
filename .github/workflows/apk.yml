@@ -38,11 +38,8 @@ jobs:
             echo "$KS_B64" | base64 -d > tempo.keystore
             echo "SIGNED=1" >> $GITHUB_ENV
           else
-            echo "::warning::Faltan los secrets ANDROID_KEYSTORE_B64 / ANDROID_KEYSTORE_PASS: armo el APK de prueba con la llave de prueba (se verá con barra de dirección)."
-            KS_PASS=prueba123
-            cp prueba.keystore tempo.keystore
-            echo "KS_PASS=$KS_PASS" >> $GITHUB_ENV
-            echo "SIGNED=0" >> $GITHUB_ENV
+            echo "::error::Missing Android signing secrets"
+            exit 1
           fi
       - name: Generar proyecto y compilar
         working-directory: android
@@ -64,6 +61,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: tempo-apk, path: android/tempo.apk }
       - name: Publicar en Releases
+        if: github.ref == 'refs/heads/main'
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           if [ "$SIGNED" = "1" ]; then TAG=tempo-apk; T="Tempo para Android"; X=--latest; else TAG=tempo-apk-prueba; T="Tempo para Android (prueba)"; X=--prerelease; fi

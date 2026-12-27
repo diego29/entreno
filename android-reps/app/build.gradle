@@ -12,10 +12,10 @@ android {
     }
     signingConfigs {
         release {
-            storeFile file(System.getenv("KS_FILE") ?: "../../android/prueba.keystore")
-            storePassword System.getenv("KS_PASS") ?: "prueba123"
+            storeFile System.getenv("KS_FILE") ? file(System.getenv("KS_FILE")) : null
+            storePassword System.getenv("KS_PASS")
             keyAlias "tempo"
-            keyPassword System.getenv("KS_PASS") ?: "prueba123"
+            keyPassword System.getenv("KS_PASS")
         }
     }
     buildTypes {
