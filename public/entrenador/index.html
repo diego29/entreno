@@ -920,9 +920,42 @@ function diag(title,e,u){
 }
 addEventListener("fb-write-error",e=>toast("No se guardó: "+(e.detail?.code==="permission_denied"?"sin permiso":e.detail?.code||"error")));
 function gate(html){document.querySelector(".tabs").hidden=true;$("#app").innerHTML=`<div class="card stack" style="margin-top:12vh;padding:22px">${html}</div>`}
+function coachNativeStatus(message){
+  const button=document.getElementById("g-in");if(!button)return;
+  button.disabled=false;button.textContent="Entrar con Google";
+  let note=document.getElementById("native-login-status");
+  if(!note){note=document.createElement("p");note.id="native-login-status";note.setAttribute("role","status");button.after(note)}
+  note.textContent=message;
+}
+let coachLoginTimer;
+if(window.RepsNative && window.top===window){
+  window.__repsLoginError=code=>{
+    clearTimeout(coachLoginTimer);
+    coachNativeStatus(code==="cancel"?"Acceso cancelado.":"Android no pudo iniciar Google ("+String(code||"error")+"). Revisa la configuración de acceso de esta APK.");
+  };
+  window.__repsLoginPending=async()=>{
+    clearTimeout(coachLoginTimer);
+    try{
+      const token=window.RepsNative.takeLogin();
+      if(!token)return coachNativeStatus("Google no devolvió una cuenta. Vuelve a intentar.");
+      const api=await window.FBready;
+      await api.auth.withGoogleToken(token);
+    }catch(e){coachNativeStatus("No se pudo iniciar sesión ("+(e?.code||"error")+").")}
+  };
+}
+function openCoachGoogle(button){
+  button.disabled=true;button.textContent="Abriendo Google…";
+  clearTimeout(coachLoginTimer);
+  coachLoginTimer=setTimeout(()=>coachNativeStatus("Google no respondió. Vuelve a intentar."),30000);
+  try{window.RepsNative.googleLogin()}catch{window.__repsLoginError("sin acceso nativo")}
+}
 document.addEventListener("click",async e=>{const t=e.target.closest("button");if(!t)return;
   if(t.id==="emb-back"){try{parent.__appBack?.()}catch(e){}return}
-  if(t.id==="g-in"&&window.RepsNative){location.href="../cliente/?coach=1";return}   // v94: dentro de la app de Reps, Google se abre por Chrome desde Reps
+  if(t.id==="g-in"&&window.RepsNative){
+    if(window.top===window&&window.RepsNative.googleLogin)openCoachGoogle(t);
+    else location.href="../cliente/?coach=1";
+    return;
+  }
   if(t.id==="g-in"){try{await FB.auth.google()}catch(err){toast("No se pudo entrar: "+(err?.code||"intenta de nuevo"))}}
   if(t.id==="g-out"){await FB.auth.out()}});
 let started=false;
