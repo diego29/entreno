@@ -1,0 +1,39 @@
+name: Reps Firebase P0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/reps-p0.yml','android-reps/**','tests/firebase-p0.cjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --test tests/firebase-p0.cjs
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: Generar ambas APK
+        working-directory: android-reps
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          set -eu
+          test -n "$KEYSTORE_B64" && test -n "$KS_PASS" || exit 1
+          export KS_FILE="$RUNNER_TEMP/reps.jks"
+          trap 'rm -f "$KS_FILE"' EXIT
+          printf %s "$KEYSTORE_B64" | base64 -d > "$KS_FILE"
+          gradle :app:assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk ../Reps-Cliente-P0.apk
+          gradle :app:assembleRelease -Pcoach=true
+          cp app/build/outputs/apk/release/app-release.apk ../Reps-Coach-P0.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Reps-Firebase-P0
+          path: Reps-*-P0.apk
+          if-no-files-found: error

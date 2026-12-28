@@ -7,8 +7,10 @@ android {
         applicationId "com.entreno.reps"
         minSdk 24
         targetSdk 34
-        versionCode 6
-        versionName "1.5.0"
+        versionCode 7
+        versionName "1.6.0-p0"
+        if (project.hasProperty("coach")) { applicationIdSuffix ".coach" }
+        manifestPlaceholders = [roleLabel: project.hasProperty("coach") ? "Reps Coach" : "Reps", rolePath: project.hasProperty("coach") ? "/entrenador" : "/cliente"]
     }
     signingConfigs {
         release {

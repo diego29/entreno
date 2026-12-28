@@ -7,7 +7,7 @@
 <style>/* v93: sin el recuadro de Android al tocar (aquí mismo para que llegue aunque el CSS compartido esté guardado en caché) */*,*::before,*::after{-webkit-tap-highlight-color:rgba(0,0,0,0)!important}button:focus:not(:focus-visible),[role=button]:focus:not(:focus-visible),a:focus:not(:focus-visible){outline:none!important}</style>
 <script>["gesturestart","gesturechange"].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault()},{passive:false})});</script>
 <meta name="theme-color" content="#111318">
-<script type="module" src="../shared/fb.js?v=191" onerror="window.__fbApi={configured:false,error:true};window.__fbResolve?.(window.__fbApi)"></script>
+<script type="module" src="../shared/fb.js?v=194" onerror="window.__fbApi={configured:false,error:true};window.__fbResolve?.(window.__fbApi)"></script>
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="modulepreload" href="../shared/firebase-config.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js">
@@ -1982,7 +1982,7 @@ function fromLiveC(d){
     energyStart:d.energyStart||"",energyEnd:d.energyEnd||"",cardio:{machine:"",min:"",km:"",...(d.cardio||{})},cardioPlan:d.cardioPlan||null,notes:d.notes||"",
     plates:d.plates||{},bars:d.bars||{},xp:d.xp||{},ack:d.ack||"",dl:!!d.dl,pl:d.pl||{},lastFeel:d.lastFeel||null,lastAt:d.lastAt||0,draft:d.draft||null,sskip:d.sskip||{},hurt:d.hurt||[],warm:d.warm||{},startedAt:d.startedAt||Date.now(),startedBy:d.startedBy||"",rev:d.rev||0,synced:true}}
 function pushLive(){if(!P||!FB?.db||!CID)return;const data=toLiveC(P);const sg=liveSig(data);if(sg===lastSig)return;lastSig=sg;
-  P.rev=Math.max(P.rev||0,LIVE?.rev||0)+1;P.synced=true;FB.db.doc("live/"+CID).set({...data,rev:P.rev,updatedBy:DEV,updatedAt:Date.now(),hbC:document.visibilityState==="visible"?Date.now():0,hbT:LIVE?.hbT||0}).catch(()=>{})}
+  P.rev=Math.max(P.rev||0,LIVE?.rev||0)+1;P.synced=true;FB.db.doc("live/"+CID).liveP0({...data,rev:P.rev,updatedBy:DEV,updatedAt:Date.now(),hbC:document.visibilityState==="visible"?Date.now():0,hbT:LIVE?.hbT||0},LIVE,"client").catch(()=>{if(lastSig===sg)lastSig=null})}
 function adopt(d){
   if(bursting){pendingLive=d;return}
   const prev=P;const n=fromLiveC(d);n.srcSig=prev?.srcSig;n.lastOver=prev?.lastOver;n.cardioSt=prev?.cardioSt;n.paused=!!prev?.paused;

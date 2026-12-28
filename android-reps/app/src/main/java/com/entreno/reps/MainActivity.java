@@ -207,7 +207,7 @@ public class MainActivity extends Activity {
     private String startUrl(Intent i) {
         Uri d = i != null ? i.getData() : null;
         if (d != null && "https".equals(d.getScheme()) && HOST.equals(d.getHost())) return d.toString();
-        return SITE + "/cliente/";
+        return SITE + (BuildConfig.APPLICATION_ID.endsWith(".coach") ? "/entrenador/" : "/cliente/");
     }
 
     /** Token de Google que manda la página /entrar/ (abierta en Chrome) al regresar: repsauth://login con el extra "t". */

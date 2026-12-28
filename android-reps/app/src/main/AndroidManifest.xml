@@ -9,7 +9,7 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <application
-        android:label="Reps"
+        android:label="${roleLabel}"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/Theme.Reps"
@@ -30,7 +30,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="entreno.d13g0manuel.workers.dev" android:pathPrefix="/cliente" />
+                <data android:scheme="https" android:host="entreno.d13g0manuel.workers.dev" android:pathPrefix="${rolePath}" />
             </intent-filter>
             <!-- v1.4: regreso del inicio de sesión con Google que se hace en Chrome (página /entrar/) -->
             <intent-filter>

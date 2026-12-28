@@ -1,3 +1,31 @@
+// P0: la clave de una serie es su posición dentro de la sesión.
+export function reconcileLive(base, local, remote) {
+  const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
+  if (!remote || remote.startedAt !== local.startedAt || base?.startedAt !== local.startedAt)
+    return {blocked:true};
+  const results = {...remote.results}, conflicts = [];
+  const before=base.results || {}, mine=local.results || {};
+  const metric = x => x ? [String(x.reps),Number(x.w||0),x.unit||'',x.feel||'',x.xp,x.plates,x.bar,x.load] : null;
+  const equal=(x,y)=>same(metric(x),metric(y));
+  if (!same(local.plan,remote.plan) && !same(remote.plan,base.plan)) return {blocked:true};
+  if (!same(local.plan,base.plan) && remote.rev!==base.rev) return {blocked:true};
+  for (const key of new Set([...Object.keys(before),...Object.keys(mine),...Object.keys(results)])) {
+    const a=before[key], b=mine[key], c=results[key];
+    if (equal(b,c)) continue;
+    if (equal(a,b) && remote.updatedBy!==local.updatedBy) continue;
+    if(remote.updatedBy===local.updatedBy){ if(b)results[key]=b;else delete results[key];continue; }
+    if (!equal(a,c)) { conflicts.push({key,b,c}); continue; }
+    if (b) results[key]=b; else delete results[key];
+  }
+  const newer = (remote.rev||0) > (base.rev||0) && remote.updatedBy!==local.updatedBy;
+  const data = {...local,results,rev:Math.max(local.rev||0,(remote.rev||0)+1)};
+  if (newer && (remote.k||0)>=(local.k||0)) {
+    for(const k of ['phase','k','restEnd','restTotal','draft','skipped','sskip'])
+      if(k in remote)data[k]=remote[k];
+  }
+  return {data,conflicts};
+}
+// end-p0
 // Conexión con Firebase para las dos apps. Expone window.FBready (una promesa) con:
 //   configured, auth (user, onUser, google, anon, out), db (collection, query, doc, batch), assets (o null)
 import * as CFG from "./firebase-config.js";
@@ -93,7 +121,80 @@ async function start() {
       listen();
     });
   }
+  const liveChains=new Map();
+  const liveKey=(uid,id)=>'reps:p0:'+uid+':'+id;
+  function liveNotice(message){
+    let n=document.getElementById('reps-sync-p0');
+    if(!n){n=document.createElement('div');n.id='reps-sync-p0';n.role='status';
+      n.style.cssText='position:fixed;top:env(safe-area-inset-top,0px);left:5%;width:90%;text-align:center;background:#232631;color:white;padding:8px;z-index:999999;pointer-events:none;border-radius:10px';
+      document.body.append(n)}
+    n.textContent=message;clearTimeout(n.timer);n.hidden=false;n.timer=setTimeout(()=>n.hidden=true,4200);
+  }
+  window.addEventListener('offline',()=>liveNotice('Sin conexión · cambios pendientes'));
+  window.addEventListener('online',()=>liveNotice('Red disponible · reconectando'));
+  function liveWrite(r,d,base,role){
+    const user=auth.currentUser?.uid;
+    if(!user||!base?.startedAt||base.startedAt!==d.startedAt||!base.results||!d.results)
+      return write(F.setDoc(r,clean(d)));
+    const id=liveKey(user,r.id),item=clean({base,d,role}),raw=JSON.stringify(item);
+    try{localStorage.setItem(id,raw)}catch{liveNotice('Sin espacio para la copia local');return write(F.setDoc(r,clean(d)))}
+    const send=async()=>{
+      if(auth.currentUser?.uid!==user||localStorage.getItem(id)!==raw)return;
+      let choice=null;
+      while(true){
+        const outcome=await F.runTransaction(fs,async tx=>{
+          const snap=await tx.get(r);
+          if(auth.currentUser?.uid!==user||localStorage.getItem(id)!==raw)return 'skip';
+          const remote=snap.data();
+          const m=reconcileLive(item.base,item.d,remote);
+          if(m.blocked)return 'blocked';
+          if(m.conflicts.length){
+            if(choice?.rev!==remote.rev)return {rev:remote.rev, conflicts:m.conflicts};
+            for(const {key,b,c} of m.conflicts){
+              const value=choice.mine?b:c;
+              if(value)m.data.results[key]=value;else delete m.data.results[key];
+            }
+          }
+          const peer=role==='coach'?'hbC':'hbT';
+          m.data[peer]=remote[peer]||0;
+          if(JSON.stringify(m.data.results)!==JSON.stringify(item.d.results)||m.data.k!==item.d.k)
+            m.data.updatedBy='p0-merge';
+          tx.set(r,clean(m.data));return 'saved';
+        });
+        if(outcome==='skip')return;
+        if(outcome==='blocked'){localStorage.setItem(id+':backup',raw);if(localStorage.getItem(id)===raw)localStorage.removeItem(id);liveNotice('Sesión diferente · copia local pendiente de revisión');throw Error('session-changed')}
+        if(outcome==='saved'){if(localStorage.getItem(id)===raw)localStorage.removeItem(id);return}
+        const desc=v=>v?v.reps+' reps · '+(v.w||0)+' '+(v.unit||'kg')+' '+(v.feel||''):'sin registro';
+        const lines=outcome.conflicts.map(({key,b,c})=>{const [e,s]=key.split('-').map(Number);return 'Ejercicio '+(e+1)+' · serie '+(s+1)+'\nAquí '+desc(b)+'\nCompartida '+desc(c)}).join('\n');
+        if(document.hidden)throw Error('review-on-resume');
+        const mine=window.confirm(lines+'\nAceptar para conservar las locales. Cancelar para revisar la compartida.');
+        if(!mine&&!window.confirm('¿Conservar las compartidas? Cancelar deja la copia pendiente.'))throw Error('review-later');
+        localStorage.setItem(id+':backup',JSON.stringify({item,outcome}));
+        choice={mine,rev:outcome.rev};
+      }
+    };
+    const p=(liveChains.get(id)||Promise.resolve()).catch(()=>{}).then(send);
+    liveChains.set(id,p);
+    p.then(()=>{},()=>liveNotice('Cambios pendientes · revisa tu conexión o la sesión')).finally(()=>{if(liveChains.get(id)===p)liveChains.delete(id)});
+    return p;
+  }
+  function retryLive(){
+    const user=auth.currentUser?.uid;if(!/RepsApp\/1\.6\.0-p0/.test(navigator.userAgent)||!user||document.hidden||!navigator.onLine)return;
+    const prefix='reps:p0:'+user+':';
+    for(const key of Object.keys(localStorage)){
+      if(!key.startsWith(prefix)||key.endsWith(':backup')||liveChains.has(key))continue;
+      try{
+        const {base,d,role}=JSON.parse(localStorage.getItem(key));
+        if(!d?.clientId||key!==prefix+d.clientId||Date.now()-d.updatedAt>86400000)continue;
+        liveWrite(F.doc(fs,'live',d.clientId),d,base,role).catch(()=>{});
+      }catch{}
+    }
+  }
+  A.onAuthStateChanged(auth,()=>setTimeout(retryLive,1200));
+  window.addEventListener('online',retryLive);
+  document.addEventListener('visibilitychange',retryLive);
   const wrapRef = r => ({
+    liveP0: (d,b,role) => /RepsApp\/1\.6\.0-p0/.test(navigator.userAgent) ? liveWrite(r,d,b,role) : write(F.setDoc(r,clean(d))),
     getServer: slow => readServer(r, slow),
     cached: async () => {
       try {
