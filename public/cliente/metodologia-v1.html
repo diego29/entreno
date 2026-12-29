@@ -146,7 +146,7 @@ edit:'M4 16 16 4l4 4L8 20H4zM13 7l4 4',
 time:'M21 12a9 9 0 1 0-18 0 9 9 0 1 0 18 0M12 7v5l3 2'}
 const svg=k=>'<svg width="'+(k==='time'?16:25)+'" height="'+(k==='time'?16:25)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[k]+'"/></svg>'
 const groups=['Perfil profesional','Filosofía','Intensidad y esfuerzo','Volumen y frecuencia','Repeticiones y ejecución','Descansos','Distribución de rutinas','Métodos de entrenamiento','Progresión','Periodización y recuperación','Autonomía y seguimiento']
-const starts=[1,6,10,16,22,27,30,35,38,45,49],group=n=>starts.filter(x=>x<=n).length-1
+const starts=[1,6,10,16,22,27,30,35,38,45,49],group=n=>n>=53?7:starts.filter(x=>x<=n).length-1
 const Q=[null,...`¿Cómo entrenas a tus clientes?|Presencial|En línea|Ambas modalidades
 ¿A cuántas personas entrenas?|#
 ¿En qué te especializas?|+Hipertrofia|Fuerza|Pérdida de grasa|Recomposición corporal|Acondicionamiento físico|Rendimiento deportivo|Entrenamiento funcional|Salud y bienestar|Competición
@@ -247,7 +247,7 @@ const guides={
  26:'Las aproximaciones son las series de preparación antes de empezar las series de trabajo.',
  28:'Escribe solo las pausas que sueles indicar. Un minuto y medio equivale a 90 segundos.',
  30:'Full body trabaja el cuerpo completo. Push / Pull / Legs separa empuje, tirón y piernas. WOD se refiere al entrenamiento del día.',
- 35:'Puedes combinar formatos. Por ejemplo, empezar con series tradicionales y cerrar con un circuito por tiempo.',
+ 53:'Si empiezas con series de fuerza y terminas con un circuito, marca ambos formatos. Puedes cambiar tu selección al volver atrás.',
  37:'Si haces una serie y bajas el peso dos veces sin una pausa larga, ¿registras un conjunto o tres esfuerzos?',
  45:'Piensa en cómo cambia el programa de una semana a otra, incluso si decides los ajustes sobre la marcha.',
  47:'Una descarga es una reducción temporal de la exigencia del entrenamiento.',
@@ -258,8 +258,37 @@ try{db=JSON.parse(localStorage.getItem(key))||db}catch{local=false}
 let {a,v}=db,edit=db.edit==='summary'?'summary':'',G=['mujer-dia-1','hombre-dia-1','hombre-musculo','mujer-musculo','eq-manc','lugar-gym','hombre-dia-1','mujer-musculo','hombre-musculo','lugar-gym','mujer-dia-1']
 const save=()=>{try{localStorage.setItem(key,JSON.stringify(db))}catch{local=false}}
 const has=(n,i)=>a[n]?.includes(i),multi=n=>'+*'.includes(Q[n].k),name=n=>(a[n]||[]).map(i=>Q[n].o[i]).join(Q[n].k==='*'?' → ':' · '),all=()=>Q.map((_,n)=>n).slice(1)
+// Conservar los índices de métodos para perfiles anteriores y el registro.
+const branches=[
+ ['Series individuales','¿Cómo estructuras las series de un ejercicio?',[0,1,2,3]],
+ ['Técnicas de intensidad','¿Qué técnicas aplicas dentro de una serie?',[4,5,6,7,8,9]],
+ ['Ejercicios agrupados','¿Cómo agrupas los ejercicios?',[10,11,12,13]],
+ ['Circuitos o WOD','¿Qué formatos de circuito o WOD utilizas?',[14,15,16,17,18]]
+]
+Q[53]={t:'¿Qué formatos usas en tus entrenamientos?',k:'+',o:[...branches.map(b=>b[0]),'Otro formato']}
+branches.forEach(([,t,ids],i)=>{Q[54+i]={t,k:'+',o:ids.map(id=>Q[35].o[id])}})
+function syncMethods(){
+ a[35]=branches.flatMap(([, ,ids],i)=>has(53,i)?(a[54+i]||[]).map(j=>ids[j]):[])
+ if(has(53,4))a[35].push(19)
+}
+if(!a[53]&&a[35]?.length){
+ a[53]=[]
+ branches.forEach(([, ,ids],i)=>{
+  a[54+i]=ids.map((id,j)=>has(35,id)?j:-1).filter(j=>j>=0)
+  if(a[54+i].length)a[53].push(i)
+ })
+ if(has(35,19))a[53].push(4)
+}
+if(db.p===35)db.p=53
+if(db.ret===35)db.ret=53
 function route(){
-let base=[1,2,3,4,5],r=!a[5]||has(5,0)?base:has(5,1)?base.concat([10,11,17,30,38,50,52]):all()
+const formats=[53]
+branches.forEach((_,i)=>{
+ if(!has(53,i))return
+ formats.push(54+i)
+ if(i===1)formats.push(36,37)
+})
+let base=[1,2,3,4,5],r=!a[5]||has(5,0)?base:has(5,1)?base.concat([10,11,17,30,38,50,52]):all().filter(n=>n<=52).flatMap(n=>n===35?formats:[36,37].includes(n)?[]:[n])
 const byMuscle=!has(16,7), quota=byMuscle&&!has(17,8)
 return r.filter(n=>[17,20].includes(n)?byMuscle:[18,19].includes(n)?quota:[28,29].includes(n)?!has(27,6):n===13?has(10,1):[36,37].includes(n)?a[35]?.some(i=>i>=4&&i<10):n===46?!has(45,0):n===48?!has(47,0):true)
 }
@@ -325,22 +354,30 @@ Object.assign(desc,{
 })
 delete desc[19]
 const methodHints=['Misma carga y objetivo','Cambios escalonados','Serie principal','Series con menos carga','Hasta no completar otra repetición','Reducciones de carga seguidas','Pausas breves para continuar','Serie inicial y miniseries','Pausas dentro de la serie','Recorrido limitado','Mismo grupo muscular','Grupos opuestos','Tres ejercicios seguidos','Cuatro o más seguidos','Estaciones por rondas','Máximas rondas o reps en un tiempo','Tarea al inicio de cada minuto','Completar el trabajo en el menor tiempo','Intervalos de 20 s y 10 s de pausa','Descríbela al final']
-const families={0:'Estructura de las series',4:'Esfuerzo y técnicas de serie',10:'Ejercicios agrupados',14:'Circuitos e intervalos',19:'Tu propio formato'}
+desc[53]=['Fuerza o hipertrofia, un ejercicio a la vez','Fallo, dropsets, rest-pause y otras técnicas','Biseries, triseries o series gigantes','Rondas, intervalos o trabajo por tiempo','Puedes explicarlo al final del cuestionario']
+branches.forEach(([, ,ids],i)=>{desc[54+i]=ids.map(id=>methodHints[id])})
+const methodIntro={
+ 53:'Elige uno o varios. Después verás solo las preguntas de esos formatos.',
+ 54:'Marca las estructuras que utilizas, incluso si las combinas.',
+ 55:'Elige las que programas, aunque solo las uses de vez en cuando.',
+ 56:'Elige las combinaciones que incluyes en tus sesiones.',
+ 57:'Puedes combinar rondas, tiempo y repeticiones.'
+}
 function question(n,r){
 let {t,o,k}=Q[n],rank=k==='*',tiles=multi(n)&&!rank&&!desc[n],quick=n===1||n===5,pos=r.indexOf(n)
-let d=n===18?'Define las series por músculo. Las prioridades pueden cambiar con cada cliente.':n===1?'Elige tu modalidad. Después podrás decidir cuánto personalizar.':n===5?'Puedes cambiar de recorrido en cualquier momento.':n===28?'En segundos. Deja en blanco las pausas que no uses.':rank?'Toca en orden de prioridad. Vuelve a tocar para quitar.':multi(n)?'Elige todas las que apliquen.':k==='#'?'Completa los campos que uses.':'Selecciona una opción.'
+let d=methodIntro[n]||(n===18?'Define las series por músculo. Las prioridades pueden cambiar con cada cliente.':n===1?'Elige tu modalidad. Después podrás decidir cuánto personalizar.':n===5?'Puedes cambiar de recorrido en cualquier momento.':n===28?'En segundos. Deja en blanco las pausas que no uses.':rank?'Toca en orden de prioridad. Vuelve a tocar para quitar.':multi(n)?'Elige todas las que apliquen.':k==='#'?'Completa los campos que uses.':'Selecciona una opción.')
 let section=r.filter(j=>group(j)===group(n))
 let progress=groups[group(n)]+' · '+(section.indexOf(n)+1)+' de '+section.length
 let h='<nav>'+tag(progress)+b('Ver bloques','index')+'</nav><div class="meter"><i class="on" style="width:'+((section.indexOf(n)+1)*100/section.length)+'%"></i></div>'+head(t,d)
 if(guides[n])h+='<details class="guide"><summary>Ver ejemplo o aclaración</summary>'+guides[n]+'</details>'
 let opts=(n===18?[2,3,1,0]:o.map((_,i)=>i)).map(i=>{
 let s=o[i]
-let detail=n===35?methodHints[i]:desc[n]?.[i]||''
+let detail=desc[n]?.[i]||''
 if(n===14&&has(10,0))detail=['Adecuada → adecuada → adecuada','Fácil → adecuada → difícil','Difícil → adecuada → fácil','Adecuada → difícil → adecuada',''][i]
 const on=!!has(n,i), instant=quick&&!edit
 let label=(quick?'<span class="ico">'+svg((n===1?['gym','pc','mix']:['log','chart','adjust'])[i])+'</span>':'')+'<span>'+s+(detail?'<small>'+detail+'</small>':'')+'</span>'
 let mark=rank&&on?a[n].indexOf(i)+1:'✓'
-return (n===35&&families[i]?'<h3>'+families[i]+'</h3>':'')+b(label,'opt'+i,(tiles?'pill':'choice')+(instant?' instant':'')+(on?' selected':'')).replace('<button','<button data-mark="'+mark+'" aria-pressed="'+on+'"'+(rank&&on?' aria-label="Prioridad '+mark+', '+s+'"':''))
+return b(label,'opt'+i,(tiles?'pill':'choice')+(instant?' instant':'')+(on?' selected':'')).replace('<button','<button data-mark="'+mark+'" aria-pressed="'+on+'"'+(rank&&on?' aria-label="Prioridad '+mark+', '+s+'"':''))
 }).join('')
 h+='<div class="'+(tiles?'shelf':quick&&!edit?'options hero':multi(n)?'options':'options single')+'">'+(k==='#'?'':opts)+'</div>'+extra(n)
 h+='<div class="dock"><div class="banner" role="alert"></div><div class="row">'+(n>1?b('Atrás','prev'):'')+(!quick||edit?cta(edit?'Guardar':pos===r.length-1?'Ver resumen':'Siguiente','next'):'')+(n!==5?b('Después','skip'):'')+'</div></div>'
@@ -364,7 +401,7 @@ function portrait(r,end){
  const line=(n,label)=>chosen(n)?'<strong>'+label+'</strong> · '+esc(answer(n)):''
  const section=(label,rows)=>add(label,rows.filter(Boolean).join('<br>'))
  section('Cómo diseñas el programa',[line(6,'Enfoque'),line(8,'Prioridades en orden'),line(9,'Adaptación')])
- section('Cómo organizas la sesión',[line(30,'Distribución'),line(35,'Métodos'),line(24,'Carga y repeticiones'),line(22,'Repeticiones'),line(28,'Pausas')])
+ section('Cómo organizas la sesión',[line(30,'Distribución'),line(53,'Formatos'),...branches.map(([label],i)=>line(54+i,label)),line(24,'Carga y repeticiones'),line(22,'Repeticiones'),line(28,'Pausas')])
  if(chosen(10)||chosen(11)||chosen(12)){
  const signals=['el semáforo de dificultad','las repeticiones en reserva (RIR)','el esfuerzo percibido (RPE)','el porcentaje del máximo para una repetición','el peso y las repeticiones','el fallo muscular','la velocidad de ejecución','el ritmo o el tiempo','la observación del movimiento']
  let detail=chosen(10)?'Para valorar el esfuerzo usas '+listSpanish(a[10].map(i=>signals[i]))+'.':''
@@ -382,7 +419,7 @@ function portrait(r,end){
 }
 function review(r){
  const note=(t,n)=>card('<b>¿Cómo lo aplicas en la práctica?</b><p>'+t+'</p>'+b('Revisar mi respuesta','edit'+n,'cta')+b('Explicar una excepción','other','cta'))
- if(!db.extra&&r.includes(35)&&has(11,0)&&has(35,4))return note('Marcaste que evitas el fallo y también lo incluiste entre tus métodos. Si lo reservas para un caso específico, puedes contarnos cuándo.',11)
+ if(!db.extra&&r.includes(55)&&has(11,0)&&has(35,4))return note('Marcaste que evitas el fallo y también lo incluiste entre tus métodos. Si lo reservas para un caso específico, puedes contarnos cuándo.',11)
  if(!db.extra&&r.includes(29)&&((has(49,2)&&(has(29,0)||has(29,4)))||(has(49,8)&&[1,2,3].some(i=>has(29,i)))))return note('Tus respuestas sobre el descanso y los cambios sin consulta pueden corresponder a situaciones distintas. Puedes precisar cuándo aplica cada una.',29)
  return ''
 }
@@ -400,7 +437,7 @@ function report(r,p){
 }
 function show(p,stay=false){
 let r=route(),isQ=typeof p==='number'
-if(isQ&&!r.includes(p)){edit='';return show(r.find(j=>j>p)||'summary')}
+if(isQ&&!r.includes(p)){edit='';return show(p>=53||p===35?r.includes(53)?53:'summary':r.find(j=>j>p&&j<=52)||'summary')}
 if(has(5,2)&&!db.started&&((isQ&&p>5)||['summary','done'].includes(p)))return show('intro')
 let g=isQ?group(p):10
 db.p=p;db.edit=edit;save()
@@ -416,7 +453,7 @@ if(!stay){scrollTo(0,0);const title=$('h1');if(title){title.tabIndex=-1;title.fo
 }
 function advance(n){
 if(edit){let t=edit;edit='';return show(t)}
-let r=route();show(r.find(x=>x>n)||'summary')
+let r=route();show(r[r.indexOf(n)+1]||'summary')
 }
 document.addEventListener('input',e=>{
 if(e.target.dataset.key){
@@ -438,7 +475,7 @@ let z=a[n]||[],last=Q[n].o.length-1
 if(z.includes(i))z=z.filter(j=>j!==i)
 else {if([16,22,27,49,50].includes(n))z=i===last?[]:z.filter(j=>j!==last);z.push(i)}
 a[n]=z}
-
+if(n>=53)syncMethods()
 
 if(n===5){db.started=false;edit='';show(i===2?'intro':i===1?10:'summary')}else if(n===1&&!edit)advance(n);else {
  const opened=$('.guide')?.open
@@ -454,8 +491,8 @@ else if(x==='prev'){let dest=edit||r[r.indexOf(n)-1]||1;edit='';show(dest)}
 else if(x==='index'||x==='reset'){if(x==='reset')db.resetFrom=n;else db.ret=n;edit='';show(x)}
 else if(x==='resume'){show((n==='reset'?db.resetFrom:db.ret)||1)}
 else if(x==='pending')show(r.find(j=>!answer(j))||'summary')
-else if(x.startsWith('go')){edit='';show(i)}
-else if(x.startsWith('edit')){edit=i===5?'':'summary';show(i)}
+else if(x.startsWith('go')){edit='';show(i===35?53:i)}
+else if(x.startsWith('edit')){edit=i===5?'':'summary';show(i===35?53:i)}
 else if(x==='minus'||x==='plus'||x.startsWith('num')){v.clients=Math.min(9999,Math.max(0,x.startsWith('num')?i:Number(v.clients||0)+(x==='plus'?1:-1)));show(2,true)}
 else if(x==='erase'){a={};v={};db={a,v};edit='';show(1)}
 else if(x==='attach'){db.extra=$('textarea').value.trim();show('summary')}
