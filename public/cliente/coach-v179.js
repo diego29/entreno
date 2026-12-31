@@ -12,8 +12,8 @@ function cliState(c){const today=iso(TODAY),r=effRoutineC(c),tk=dayKeyOf(TODAY),
   return{st,cls,sub,days,rank,ask,today:!!(r[tk]?.exercises||[]).length}}
 function viewClientsC(){const list=Object.values(CL).map(c=>({c,x:cliState(c)})).sort((a,b)=>a.x.rank-b.x.rank||(a.c.name||"").localeCompare(b.c.name||""));
   const hoy=list.filter(o=>o.x.today&&!o.c.self).length,plan=list.reduce((a,o)=>a+o.x.days.length,0),done=list.reduce((a,o)=>a+o.x.days.filter(d=>d.done).length,0);
-  const tile=({c,x})=>`<button class="ctile${c.self?" me":""}" ${c.self?'data-tab="hoy"':`data-cli="${esc(c.id)}"`}>
-    <span class="ct-top"><b>${c.self?"Tú":esc((c.name||"Cliente").split(" ")[0])}</b><em class="${c.self?"acc":x.cls}">${c.self?"Mi entreno":x.st}</em></span>
+  const tile=({c,x})=>`<button class="ctile${c.self?" me":""}" data-cli="${esc(c.id)}">
+    <span class="ct-top"><b>${c.self?"Tú":esc((c.name||"Cliente").split(" ")[0])}</b><em class="${c.self?"acc":x.cls}">${c.self?"Mi rutina":x.st}</em></span>
     <span class="ct-sub">${esc(x.sub)}</span>${x.ask?`<span class="ct-ask">↑ ${x.ask} por aprobar</span>`:""}
     <span class="ct-bars">${x.days.map(d=>`<i class="${d.done?"d":d.past?"p":""}"></i>`).join("")||"<i></i>"}</span></button>`;
   return `<div class="ctop"><h1>Clientes</h1><span>${hoy} entrenan hoy · ${done}/${plan}</span></div>

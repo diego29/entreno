@@ -26,6 +26,22 @@ export function reconcileLive(base, local, remote) {
   return {data,conflicts};
 }
 // end-p0
+// Merge only the days edited in this form. Firestore may retry this function.
+export function mergeRoutine(before, edited, current) {
+  const same=(a,b)=>a===b||!!(a&&b&&typeof a==="object"&&typeof b==="object"&&
+    Array.isArray(a)===Array.isArray(b)&&Object.keys(a).length===Object.keys(b).length&&
+    Object.keys(a).every(k=>Object.hasOwn(b,k)&&same(a[k],b[k])));
+  const result={...current};
+  for(const day of new Set([...Object.keys(before),...Object.keys(edited)])){
+    if(same(before[day],edited[day])||same(current[day],edited[day]))continue;
+    if(!same(before[day],current[day]))throw Error("routine-conflict");
+    if(Object.hasOwn(edited,day))result[day]=edited[day];
+    else delete result[day];
+  }
+  return result;
+}
+// end-routine
+
 // Conexión con Firebase para las dos apps. Expone window.FBready (una promesa) con:
 //   configured, auth (user, onUser, google, anon, out), db (collection, query, doc, batch), assets (o null)
 import * as CFG from "./firebase-config.js";
@@ -194,6 +210,20 @@ async function start() {
   window.addEventListener('online',retryLive);
   document.addEventListener('visibilitychange',retryLive);
   const wrapRef = r => ({
+    saveRoutine: (before, patch) => {
+      const uid=auth.currentUser?.uid;
+      if(!uid||auth.currentUser.isAnonymous||r.parent.path!=="clients")throw Error("coach-only");
+      const data=clean(patch), base=clean(before);
+      return F.runTransaction(fs,async tx=>{
+        const trainer=await tx.get(F.doc(fs,"meta/trainer"));
+        if(trainer.data()?.uid!==uid||auth.currentUser?.uid!==uid)throw Error("coach-only");
+        const snap=await tx.get(r), client=snap.data();
+        if(!snap.exists()||client.solo||(client.self&&client.self!==uid))throw Error("coach-only");
+        const routine=mergeRoutine(base,data.routine,client.routine||{});
+        tx.update(r,{...data,routine});
+      });
+    },
+
     liveP0: (d,b,role) => /RepsApp\/1\.6\.0-p0/.test(navigator.userAgent) ? liveWrite(r,d,b,role) : write(F.setDoc(r,clean(d))),
     getServer: slow => readServer(r, slow),
     cached: async () => {

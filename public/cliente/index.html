@@ -7,7 +7,7 @@
 <style>/* v93: sin el recuadro de Android al tocar (aquí mismo para que llegue aunque el CSS compartido esté guardado en caché) */*,*::before,*::after{-webkit-tap-highlight-color:rgba(0,0,0,0)!important}button:focus:not(:focus-visible),[role=button]:focus:not(:focus-visible),a:focus:not(:focus-visible){outline:none!important}</style>
 <script>["gesturestart","gesturechange"].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault()},{passive:false})});</script>
 <meta name="theme-color" content="#111318">
-<script type="module" src="../shared/fb.js?v=194" onerror="window.__fbApi={configured:false,error:true};window.__fbResolve?.(window.__fbApi)"></script>
+<script type="module" src="../shared/fb.js?v=195" onerror="window.__fbApi={configured:false,error:true};window.__fbResolve?.(window.__fbApi)"></script>
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="modulepreload" href="../shared/firebase-config.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js">
@@ -2465,13 +2465,13 @@ async function resolveCoach(){const u=FB?.auth?.user;if(!u||u.isAnonymous||COACH
   const ref=FB.db.doc("meta/trainer");
   const cached=await ref.cached?.();
   if(cached?.uid===u.uid){
-    await feature('coach-v179.js');
+    await feature('coach-v179.js?v=195');
     const revoke=()=>{if(FB.auth.user?.uid===u.uid)location.reload()};
     ref.watchServer(t=>{if(t?.uid!==u.uid)revoke()},e=>{if(e.code==="permission_denied")revoke()});
   }else{
     let t;try{t=await ref.getServer()}catch(e){if(e?.code==="permission_denied")return;throw e}
     if(!t||t.uid!==u.uid)return;
-    await feature('coach-v179.js');
+    await feature('coach-v179.js?v=195');
   }
   if(FB.auth.user?.uid!==u.uid)throw Error("session changed");
   COACH=true;document.documentElement.classList.add("coach");
@@ -2489,7 +2489,7 @@ function coachData(){if(coachSubs)return;coachSubs=true;const db=FB.db;
 function coachRedraw(){if((S.tab==="clientes"||(S.tab==="hoy"&&coachDash()))&&!CF&&!pOpen())render()}
 /* el panel: se carga una vez y se queda vivo */
 function coachFrame(){let f=$("#coachf");if(f)return f;f=document.createElement("iframe");f.id="coachf";f.hidden=true;f.title="Panel del entrenador";
-  f.src="../entrenador/?embed=1&v=191";document.body.appendChild(f);return f}
+  f.src="../entrenador/?embed=1&v=195";document.body.appendChild(f);return f}
 function coachGo(o){const f=coachFrame();CF=o.cf||o.tab;render();
   const go=()=>{const w=f.contentWindow;if(w&&w.__embedGo){try{w.__embedGo(o)}catch(e){}return}setTimeout(go,120)};go()}
 window.__coachResume=()=>{if(!pOpen())coachGo({tab:"vivo",resume:true,cf:"vivo"})};   // v149: el panel tenía una rutina abierta al cerrar la app
