@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <script>(function(){var e=new URLSearchParams(location.search).get("ej");if(e&&e!=="elevacion-frontal-polea")location.replace("visor-ejercicios.html"+location.search)})()</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<style>html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}</style>
+<style>html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}html.compact,html.compact body,.compact .page,.compact .stage{background:transparent}</style>
 <script>["gesturestart","gesturechange"].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault()},{passive:false})});</script>
 <title>Técnica 3D · Reps</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -35,7 +35,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .compact .stage{border-radius:0;min-height:0;background:var(--mat)}
 .compact .full{display:none!important}
 .compact .over{right:6px;top:6px}
-</style></head><body>
+html.compact,html.compact body,.compact .page,.compact .stage{background:transparent}</style></head><body>
 <div class="page">
   <h1 class="full" id="title">Técnica 3D</h1>
   <div class="stage" id="stage">
@@ -98,7 +98,7 @@ key.shadow.mapSize.set(1024,1024);Object.assign(key.shadow.camera,{left:-2,right
 scene.add(key);
 const rim=new THREE.DirectionalLight(0xffffff,0.7);rim.position.set(2.5,2.5,-3);scene.add(rim);
 const ground=new THREE.Mesh(new THREE.CircleGeometry(1.7,64),new THREE.MeshStandardMaterial({color:0x2B3039,roughness:1}));
-ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;if(!COMPACT)scene.add(ground);
 
 const metal=new THREE.MeshStandardMaterial({color:0xb7bbc1,roughness:.35,metalness:.6});
 const plateM=new THREE.MeshStandardMaterial({color:0x2a2b2d,roughness:.5,metalness:.3});

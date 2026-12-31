@@ -2,11 +2,13 @@
 <html lang="es"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<style>html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}</style>
+<style>html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}html.compact,html.compact body,.compact .page,.compact .stage{background:transparent}
+html.compact:not(.ready) .stage{background:transparent var(--poster,none) center/contain no-repeat}
+</style>
 <script>["gesturestart","gesturechange"].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault()},{passive:false})});</script>
 <title>Técnica 3D · Reps</title>
 <script>/* antes de pintar: modo compacto y póster de fondo mientras carga el 3D (sin pantalla de "Cargando") */
-(function(){var q=new URLSearchParams(location.search),e=q.get("ej")||"",d=document.documentElement;if(q.get("compact")==="1")d.classList.add("compact");if(/^[a-z0-9-]+$/.test(e))d.style.setProperty("--poster",'url("posters/'+e+'.svg")');
+(function(){var q=new URLSearchParams(location.search),e=q.get("ej")||"",d=document.documentElement;if(q.get("compact")==="1")d.classList.add("compact");if(/^[a-z0-9-]+$/.test(e))d.style.setProperty("--poster",'url("png/'+e+'.png")');
 /* el personaje empieza a bajar desde ya, en paralelo con el motor 3D (antes esperaba a que terminara de cargar three.js) */
 var m=q.get("modelo")==="mujer"?"mujer":"hombre";if(location.protocol!=='about:')for(let i=0;i<4;i++){
  const link=document.createElement('link');link.rel='preload';link.as='fetch';link.crossOrigin='anonymous';
@@ -51,6 +53,8 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outlin
 .ready .stage{background-image:none}
 .compact .status{display:none}
 .perf-tag{position:absolute;left:6px;top:6px;z-index:2;padding:3px 6px;border-radius:5px;background:#15181ecc;color:#d4d9e0;font:10px system-ui,sans-serif;pointer-events:none;white-space:nowrap}
+html.compact,html.compact body,.compact .page,.compact .stage{background:transparent}
+html.compact:not(.ready) .stage{background:transparent var(--poster,none) center/contain no-repeat}
 </style></head><body>
 <div class="page">
   <h1 class="full" id="title">Técnica 3D</h1>
@@ -110,7 +114,7 @@ function radTex(stops){const c=document.createElement('canvas');c.width=c.height
   stops.forEach(([o,col])=>gr.addColorStop(o,col));x.fillStyle=gr;x.fillRect(0,0,256,256);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return t}
 const floor=new THREE.Mesh(new THREE.CircleGeometry(3.4,64),new THREE.MeshStandardMaterial({color:0xffffff,roughness:.95,transparent:true,depthWrite:false,
   map:radTex([[0,'rgba(92,98,108,1)'],[.35,'rgba(76,82,92,1)'],[.65,'rgba(48,53,62,.7)'],[1,'rgba(30,34,41,0)']])}));
-floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;floor.renderOrder=-2;scene.add(floor);
+floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;floor.renderOrder=-2;if(!document.documentElement.classList.contains("compact"))scene.add(floor);
 const blob=new THREE.Mesh(new THREE.PlaneGeometry(1.5,1.5),new THREE.MeshBasicMaterial({map:radTex([[0,'rgba(0,0,0,.42)'],[.5,'rgba(0,0,0,.16)'],[1,'rgba(0,0,0,0)']]),transparent:true,depthWrite:false}));
 blob.rotation.x=-Math.PI/2;blob.position.y=.003;blob.renderOrder=-1;scene.add(blob);
 
@@ -2391,7 +2395,7 @@ function setDiscos(list){DISCOS=list;barDiscos();smDiscos();if(!LPQ.sled)return;
 /* v128: la biblioteca cambia de variante (máquina, mancuerna, agarre…) sin recargar el personaje */
 function switchExercise(id,options){
   if(!Object.hasOwn(EX,id))return false;
-  if(!C){exId=id;ex=EX[id];equipmentLeaks.clear();refreshEquipmentIsolation();pendingExerciseOptions=options||null;document.documentElement.style.setProperty('--poster','url("posters/'+id+'.svg")');document.getElementById('title').textContent=ex.nombre;document.title=ex.nombre+' · Reps';prepareEquipment(ex);return true}
+  if(!C){exId=id;ex=EX[id];equipmentLeaks.clear();refreshEquipmentIsolation();pendingExerciseOptions=options||null;document.documentElement.style.setProperty('--poster','url("png/'+id+'.png")');document.getElementById('title').textContent=ex.nombre;document.title=ex.nombre+' · Reps';prepareEquipment(ex);return true}
   if(!sceneReady)return false;
   const changed=id!==exId;
   try{
@@ -2400,7 +2404,7 @@ function switchExercise(id,options){
       // Desmontar la estación anterior antes de validar el equipo de destino.
       for(const group of activeEquipmentRoots)group.visible=false;
       exId=id;ex=EX[id];equipmentLeaks.clear();refreshEquipmentIsolation();
-      document.documentElement.style.setProperty('--poster','url("posters/'+id+'.svg")');
+      document.documentElement.style.setProperty('--poster','url("png/'+id+'.png")');
       document.getElementById('title').textContent=ex.nombre;document.title=ex.nombre+' · Reps';
       t=0;last=null;CSAt=0;csPlane.visible=false;exerciseStarted=performance.now();firstFrameMs=0;perfStart=0;perfFrames=0;
       stopDrag();placeBody();placeEquipStatic();setMuscles(ex.musc||{pec:1});setCam();

@@ -12,8 +12,8 @@ export function reconcileLive(base, local, remote) {
   for (const key of new Set([...Object.keys(before),...Object.keys(mine),...Object.keys(results)])) {
     const a=before[key], b=mine[key], c=results[key];
     if (equal(b,c)) continue;
-    if (equal(a,b) && remote.updatedBy!==local.updatedBy) continue;
-    if(remote.updatedBy===local.updatedBy){ if(b)results[key]=b;else delete results[key];continue; }
+    if (equal(a,b)) continue;
+    if(remote.updatedBy===local.updatedBy&&remote.rev<=local.rev){ if(b)results[key]=b;else delete results[key];continue; }
     if (!equal(a,c)) { conflicts.push({key,b,c}); continue; }
     if (b) results[key]=b; else delete results[key];
   }
@@ -148,12 +148,30 @@ async function start() {
   }
   window.addEventListener('offline',()=>liveNotice('Sin conexión · cambios pendientes'));
   window.addEventListener('online',()=>liveNotice('Red disponible · reconectando'));
+  function pendingLive(id){
+    try{
+      const uid=auth.currentUser?.uid;
+      if(uid)return JSON.parse(localStorage.getItem(liveKey(uid,id))||'null');
+    }catch{}
+  }
   function liveWrite(r,d,base,role){
     const user=auth.currentUser?.uid;
-    if(!user||!base?.startedAt||base.startedAt!==d.startedAt||!base.results||!d.results)
+    if(!user||!d?.startedAt||!d.results)return Promise.reject(Error('invalid-live-session'));
+    const pending=pendingLive(r.id);
+    if(pending?.d?.startedAt&&pending.d.startedAt!==d.startedAt){
+      liveNotice('Hay otra sesión pendiente de sincronización');
+      return Promise.reject(Error('session-changed'));
+    }
+    if(pending?.d?.startedAt===d.startedAt&&pending.role===role){
+      // Keep the original common ancestor across consecutive offline edits.
+      base=pending.base;
+    }else if(!base?.startedAt||!base.results||base.startedAt!==d.startedAt){
+      // Initial creation stays in the persistent Firestore queue.
       return write(F.setDoc(r,clean(d)));
+    }
     const id=liveKey(user,r.id),item=clean({base,d,role}),raw=JSON.stringify(item);
-    try{localStorage.setItem(id,raw)}catch{liveNotice('Sin espacio para la copia local');return write(F.setDoc(r,clean(d)))}
+    try{localStorage.setItem(id,raw)}catch{liveNotice('Sin espacio para la copia local');return Promise.reject(Error('storage-full'))}
+    if(!navigator.onLine){liveNotice('Guardado en el celular · envío pendiente');return Promise.resolve('pending')}
     const send=async()=>{
       if(auth.currentUser?.uid!==user||localStorage.getItem(id)!==raw)return;
       let choice=null;
@@ -177,9 +195,15 @@ async function start() {
             m.data.updatedBy='p0-merge';
           tx.set(r,clean(m.data));return 'saved';
         });
-        if(outcome==='skip')return;
+        if(outcome==='skip'||localStorage.getItem(id)!==raw)return;
         if(outcome==='blocked'){localStorage.setItem(id+':backup',raw);if(localStorage.getItem(id)===raw)localStorage.removeItem(id);liveNotice('Sesión diferente · copia local pendiente de revisión');throw Error('session-changed')}
-        if(outcome==='saved'){if(localStorage.getItem(id)===raw)localStorage.removeItem(id);return}
+        if(outcome==='saved'){
+          if(localStorage.getItem(id)===raw){
+            localStorage.removeItem(id);
+            if(Date.now()-d.updatedAt>4000)liveNotice('Entrenamiento sincronizado');
+          }
+          return
+        }
         const desc=v=>v?v.reps+' reps · '+(v.w||0)+' '+(v.unit||'kg')+' '+(v.feel||''):'sin registro';
         const lines=outcome.conflicts.map(({key,b,c})=>{const [e,s]=key.split('-').map(Number);return 'Ejercicio '+(e+1)+' · serie '+(s+1)+'\nAquí '+desc(b)+'\nCompartida '+desc(c)}).join('\n');
         if(document.hidden)throw Error('review-on-resume');
@@ -194,21 +218,26 @@ async function start() {
     p.then(()=>{},()=>liveNotice('Cambios pendientes · revisa tu conexión o la sesión')).finally(()=>{if(liveChains.get(id)===p)liveChains.delete(id)});
     return p;
   }
+  const deferred=new Set();
   function retryLive(){
-    const user=auth.currentUser?.uid;if(!/RepsApp\/1\.6\.0-p0/.test(navigator.userAgent)||!user||document.hidden||!navigator.onLine)return;
+    const user=auth.currentUser?.uid;if(!user||document.hidden||!navigator.onLine)return;
     const prefix='reps:p0:'+user+':';
     for(const key of Object.keys(localStorage)){
-      if(!key.startsWith(prefix)||key.endsWith(':backup')||liveChains.has(key))continue;
+      if(!key.startsWith(prefix)||key.endsWith(':backup')||liveChains.has(key)||deferred.has(key))continue;
       try{
         const {base,d,role}=JSON.parse(localStorage.getItem(key));
-        if(!d?.clientId||key!==prefix+d.clientId||Date.now()-d.updatedAt>86400000)continue;
-        liveWrite(F.doc(fs,'live',d.clientId),d,base,role).catch(()=>{});
+        if(!d?.clientId||key!==prefix+d.clientId)continue;
+        liveWrite(F.doc(fs,'live',d.clientId),d,base,role).catch(e=>{
+          if(['review-later','review-on-resume'].includes(e.message))deferred.add(key);
+        });
       }catch{}
     }
   }
   A.onAuthStateChanged(auth,()=>setTimeout(retryLive,1200));
   window.addEventListener('online',retryLive);
-  document.addEventListener('visibilitychange',retryLive);
+  window.addEventListener('pageshow',retryLive);
+  setInterval(retryLive,30000);
+  document.addEventListener('visibilitychange',()=>{deferred.clear();retryLive()});
   const wrapRef = r => ({
     saveRoutine: (before, patch) => {
       const uid=auth.currentUser?.uid;
@@ -224,7 +253,11 @@ async function start() {
       });
     },
 
-    liveP0: (d,b,role) => /RepsApp\/1\.6\.0-p0/.test(navigator.userAgent) ? liveWrite(r,d,b,role) : write(F.setDoc(r,clean(d))),
+    pendingLive: startedAt => {
+      const pending=pendingLive(r.id);
+      return !!pending&&pending.d.startedAt===startedAt;
+    },
+    liveP0: (d,b,role) => liveWrite(r,d,b,role),
     getServer: slow => readServer(r, slow),
     cached: async () => {
       try {
@@ -246,7 +279,16 @@ async function start() {
     // v58: limpia valores "undefined" (Firestore rechaza todo el guardado si hay uno, p. ej. al asignar una rutina base)
     set: (d, opt) => { try { return write(F.setDoc(r, clean(d)), opt?.confirm); } catch (e) { return Promise.reject(errCode(e)); } },
     update: (d, opt) => { try { return write(F.setDoc(r, clean(d), { mergeFields: Object.keys(d) }), opt?.confirm); } catch (e) { return Promise.reject(errCode(e)); } }, // reemplaza solo esos campos
-    delete: () => write(F.deleteDoc(r)),
+    delete: () => {
+      if(r.parent.path==='live'&&auth.currentUser?.uid){
+        const key=liveKey(auth.currentUser.uid,r.id);
+        try{
+          const raw=localStorage.getItem(key);
+          if(raw){localStorage.setItem(key+':backup',raw);localStorage.removeItem(key)}
+        }catch{liveNotice('No se pudo respaldar la sesión pendiente')}
+      }
+      return write(F.deleteDoc(r))
+    },
     onSnapshot: (cb, err) => F.onSnapshot(r, s => cb(s.exists() ? { id: s.id, ...s.data() } : null), e => err && err(errCode(e)))
   });
   const listen = (q, cb, err) => F.onSnapshot(q, s => cb(wrapSnap(s)), e => err && err(errCode(e)));

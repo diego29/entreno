@@ -1,6 +1,6 @@
 // Cambiar la URL o la versión del grupo al sustituir un modelo.
-const CACHE='entreno-v195',BODY='reps-body-v1',GEAR='reps-gear-v1',LIB='reps-static-v1';
-const SHELL=['./cliente/','./cliente/preguntas-v179.js?v=190fotos','./shared/perfil.js?v=184','./shared/fb.js?v=195',
+const CACHE='entreno-v196',BODY='reps-body-v1',GEAR='reps-gear-v1',LIB='reps-static-v1';
+const SHELL=['./shared/session.css?v=196','./cliente/coach-v179.js?v=196','./cliente/','./cliente/preguntas-v179.js?v=190fotos','./shared/perfil.js?v=184','./shared/fb.js?v=196',
  './shared/kinetic-glass.css?v=193','./shared/firebase-config.js','./shared/liquid.js','./shared/liquid.css?v=93',
  './cliente/manifest.webmanifest','./icons/cliente-192.png'];
 self.addEventListener('install',e=>e.waitUntil((async()=>{
@@ -88,7 +88,7 @@ self.addEventListener('fetch',e=>{
     if(fresh&&hit){
       const live=await Promise.race([
         work.response.catch(()=>null),
-        new Promise(resolve=>setTimeout(()=>resolve(null),3000))
+        new Promise(resolve=>setTimeout(()=>resolve(null),400))
       ]);
       return live?.ok?live.clone():hit
     }

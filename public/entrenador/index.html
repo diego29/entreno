@@ -747,7 +747,7 @@ body.dragmode{user-select:none;-webkit-user-select:none}
 .vol-actions small:not(:empty){margin-bottom:8px}
 .vol-plan{padding:0 2px}
 .vol-plan :focus-visible{outline:2px solid #ff997c}
-</style></head><body>
+</style><link rel="stylesheet" href="../shared/session.css?v=196"></head><body>
 <div class="wrap" id="app"></div>
 <nav hidden class="tabs" aria-label="Secciones"><div>
   <button class="tab on" data-tab="clientes" id="tab-clientes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.5 3.3-5.5 6.5-5.5s5.9 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.5 3.5 5.2"/></svg>Clientes</button>
@@ -887,7 +887,14 @@ async function boot(){
     gate(`<div class="eyebrow">Conectando</div><h1>Un momento…</h1><p class="muted">Revisando tu cuenta en la base de datos.</p>`);
     let t;
     try {
-      t=await FB.db.doc("meta/trainer").getServer(()=>{
+      const trainerRef=FB.db.doc("meta/trainer");
+      // The embedded parent also checks the same account and watches revocation.
+      const cached=EMBED&&await trainerRef.cached?.();
+      if(cached?.uid===u.uid){
+        t=cached;
+        const revoke=()=>{if(epoch===accessEpoch&&FB.auth.user?.uid===u.uid)location.reload()};
+        trainerRef.watchServer(v=>{if(v?.uid!==u.uid)revoke()},e=>{if(e.code==="permission_denied")revoke()});
+      }else t=await trainerRef.getServer(()=>{
         if(epoch===accessEpoch)gate(`<div class="eyebrow">Reconectando</div><h1>Un momento…</h1><p class="muted">Seguimos intentando conectar con el servidor.</p>`);
       });
     } catch(e) {
@@ -1531,20 +1538,31 @@ function imgFor(e){if(e?.noImg)return"";const k=exKey(e?.name),l=k?Object.values
   if(im&&!(li.startsWith("anim:")&&!im.startsWith("media:")&&!im.startsWith("anim:")))return resolveImg(im);return resolveImg(li||im)}
 /* Imágenes subidas: se guardan comprimidas en media/{id} y el ejercicio guarda "media:{id}" */
 const ANIMS={"elevacion-frontal-polea": "Elevación frontal en polea con grillete", "press-pecho-maquina": "Press de pecho en máquina", "press-pecho-mancuernas": "Press de pecho con mancuernas", "press-pecho-barra": "Press de pecho con barra", "pec-fly-maquina": "Pec fly en máquina", "fondos-maquina-hammer": "Fondos en máquina tipo Hammer", "cruce-poleas-abajo": "Cruce de poleas desde abajo", "extension-triceps-maquina": "Extensión de tríceps en máquina", "deltoides-posterior-polea": "Deltoides posterior unilateral en polea con grillete", "elevacion-frontal-mancuernas": "Elevación frontal con mancuernas", "elevacion-frontal-barra-fija": "Elevación frontal con barra fija", "press-hombro-maquina-hammer": "Press de hombro Hammer Strength (Iso-Lateral)", "press-hombro-mancuernas-banco": "Press de hombro con mancuernas en banco", "face-pull-polea": "Face pull en polea", "apertura-posterior-maquina": "Apertura posterior en máquina pec fly", "elevacion-lateral-mancuernas": "Elevación lateral con mancuernas", "elevacion-lateral-polea-grillete": "Elevación lateral con grillete en polea", "elevacion-lateral-maquina": "Elevación lateral en máquina", "extension-triceps-polea-soga": "Extensión de tríceps en polea con soga", "extension-triceps-polea-barra": "Extensión de tríceps en polea con barra", "jalon-pecho-abierto-barra": "Jalón al pecho con agarre abierto", "jalon-pecho-cerrado-triangulo": "Jalón al pecho con agarre cerrado (triángulo)", "remo-t": "Remo T con soporte de pecho", "jalon-nautilus": "Jalón unilateral en máquina Nautilus", "sentadilla-smith": "Sentadilla en Smith", "sentadilla-libre": "Sentadilla libre con barra", "sentadilla-hack": "Sentadilla en máquina hack", "prensa-inclinada": "Prensa inclinada 45°", "prensa-horizontal": "Prensa horizontal (asiento en riel, peso integrado)", "sentadilla-goblet": "Sentadilla goblet con mancuerna", "extension-cuadriceps": "Extensión de cuádriceps en máquina", "aductores-maquina": "Aductores en máquina (hacia adentro)", "abductores-maquina": "Abductores en máquina (hacia afuera)", "pantorrilla-de-pie": "Pantorrilla de pie en máquina", "pantorrilla-sentado": "Pantorrilla sentado (costurera)", "pantorrilla-prensa": "Pantorrilla en prensa horizontal", "curl-femoral-acostado": "Curl femoral acostado", "curl-femoral-sentado": "Curl femoral sentado", "peso-muerto-mancuernas": "Peso muerto rumano con mancuernas", "peso-muerto-barra": "Peso muerto rumano con barra", "hip-thrust": "Hip thrust con barra", "bulgara-mancuernas": "Sentadilla búlgara con mancuernas", "prensa-una-pierna": "Prensa horizontal a una pierna", "curl-biceps-barra-z": "Curl de bíceps con barra Z", "curl-martillo-alterno": "Curl martillo alternado con mancuernas", "curl-martillo": "Curl martillo con mancuernas", "curl-predicador-maquina": "Curl de bíceps predicador en máquina", "curl-martillo-polea-soga": "Curl martillo en polea con soga", "plancha": "Plancha (posición de plancha para abdomen)", "plancha-lateral-derecha": "Plancha lateral derecha", "plancha-lateral-izquierda": "Plancha lateral izquierda", "elevacion-piernas-acostado": "Elevación de piernas estiradas acostado", "elevacion-piernas-maquina": "Elevación de piernas estiradas en máquina (silla de capitán)", "elevacion-piernas-colgado": "Elevación de piernas estiradas colgado de barra alta", "ab-coaster": "Ab Coaster de frente", "elevacion-lateral-mancuernas-sentado": "Elevación lateral con mancuernas sentado", "curl-martillo-scott-invertido": "Curl martillo sentado en banco Scott (al revés)", "apertura-unilateral-pec-fly": "Apertura posterior unilateral en pec fly", "face-pull-sentado": "Face pull sentado en polea", "remo-abierto-polea-sentado": "Remo abierto sentado en polea con agarres D largos", "press-pecho-nautilus": "Press de pecho en máquina Nautilus con agarre abierto", "press-pecho-nautilus-cerrado": "Press de pecho en máquina Nautilus con agarre cerrado", "jalon-pecho-w-ancha": "Jalón al pecho con barra W ancha", "jalon-pecho-w-media": "Jalón al pecho con barra W media", "jalon-pecho-w-cerrada": "Jalón al pecho con barra W cerrada", "jalon-pecho-cerrado-neutro": "Jalón al pecho con agarre cerrado neutro", "jalon-pecho-cerrado-prono": "Jalón al pecho con agarre cerrado prono", "jalon-pecho-doble-d": "Jalón al pecho con agarre doble D", "extension-triceps-polea-neutro": "Extensión de tríceps en polea con agarre neutro", "extension-triceps-polea-prono": "Extensión de tríceps en polea con agarre prono", "extension-triceps-polea-doble-d": "Extensión de tríceps en polea con doble D", "remo-polea-w-ancha": "Remo sentado en polea con barra W ancha", "remo-polea-w-media": "Remo sentado en polea con barra W media", "remo-polea-w-cerrada": "Remo sentado en polea con barra W cerrada", "remo-polea-cerrado-neutro": "Remo sentado en polea con agarre cerrado neutro", "remo-polea-cerrado-prono": "Remo sentado en polea con agarre cerrado prono", "remo-polea-doble-d": "Remo sentado en polea con agarre doble D", "remo-polea-soga": "Remo sentado en polea con soga", "remo-polea-barra": "Remo sentado en polea con barra larga", "remo-t-cerrado": "Remo T con apoyo de pecho, agarre cerrado", "jalon-nautilus-dos": "Jalón en máquina Nautilus a dos manos", "curl-predicador-tko": "Curl de bíceps predicador en máquina TKO", "curl-biceps-nautilus": "Curl de bíceps en máquina Nautilus Nitro", "extension-triceps-hammer": "Extensión de tríceps en máquina Hammer Strength", "extension-triceps-tko": "Extensión de tríceps en máquina TKO", "extension-triceps-nautilus": "Extensión de tríceps en máquina Nautilus Nitro", "press-pecho-piso-mancuernas": "Press de pecho en el piso con mancuernas", "press-cerrado-piso-mancuernas": "Press cerrado en el piso con mancuernas (agarre neutro)", "aperturas-piso-mancuernas": "Aperturas en el piso con mancuernas", "pullover-piso-mancuernas": "Pullover en el piso con mancuernas", "press-frances-piso-mancuernas": "Press francés en el piso con mancuernas", "press-hombro-mancuernas-de-pie": "Press de hombro de pie con mancuernas", "curl-biceps-mancuernas": "Curl de bíceps alternado con mancuernas", "pajaros-mancuernas": "Pájaros (apertura posterior inclinado) con mancuernas", "crunch-mancuerna": "Crunch con mancuerna en el pecho", "curl-femoral-mancuerna": "Curl femoral boca abajo con mancuerna", "pantorrilla-escalon-mancuernas": "Pantorrilla de pie en escalón con mancuernas", "marcha-maleta-mancuerna": "Marcha con mancuerna de un lado (tipo maleta)", "abduccion-lado-mancuerna": "Abducción de cadera acostado de lado con mancuerna", "hip-thrust-sillon-mancuerna": "Hip thrust en el sillón con mancuerna", "press-inclinado-sillon-mancuernas": "Press inclinado en el sillón con mancuernas", "remo-mancuerna-cama": "Remo a una mano con mancuerna apoyado en la cama", "sissy-squat-silla-mancuerna": "Sissy squat agarrado de una silla con mancuerna al pecho", "plancha-mochila": "Plancha con mochila en la espalda", "lagartijas-mochila": "Lagartijas con mochila en la espalda", "sentadilla-mochila": "Sentadilla con mochila abrazada al pecho", "elevacion-lateral-garrafones": "Elevación lateral con garrafones de agua", "curl-mochila": "Curl de bíceps con la mochila tomada de los tirantes", "elevacion-frontal-mochila": "Elevación frontal con la mochila tomada de los tirantes", "peso-muerto-una-pierna-mochila": "Peso muerto rumano a una pierna con mochila", "bulgara-sillon-mochila": "Sentadilla búlgara con mochila y el pie atrás en el sillón", "extension-rodilla-mesa-mochila": "Extensión de rodilla sentado en la mesa con la mochila en el tobillo", "curl-femoral-toalla": "Curl femoral deslizando los talones sobre una toalla", "hip-thrust-sillon-mochila": "Hip thrust en el sillón con la mochila sobre la cadera", "caminata-lateral-mochila": "Caminata lateral en media sentadilla con mochila", "pantorrilla-escalon-mochila": "Pantorrilla a una pierna en escalón con mochila", "lagartijas-pies-sillon": "Lagartijas con los pies arriba en el sillón", "aperturas-toallas": "Aperturas deslizando las manos sobre toallas (en rodillas)", "fondos-silla": "Fondos de tríceps en una silla", "lagartija-pike": "Lagartija pike (cadera arriba)", "elevacion-t-boca-abajo": "Elevación en T boca abajo", "jalon-toalla-boca-abajo": "Jalón boca abajo con toalla", "remo-invertido-mesa": "Remo invertido bajo una mesa", "extension-triceps-mesa": "Extensión de tríceps con peso corporal en la orilla de la mesa", "crunch-inverso": "Crunch inverso", "lagartija-pared": "Lagartija en la pared", "lagartija-sillon-manos": "Lagartija con las manos en el sillón", "lagartija-rodillas": "Lagartija con las rodillas apoyadas", "lagartijas": "Lagartijas", "sentadilla-mochila-espalda": "Sentadilla con mochila en la espalda", "bulgara-sillon": "Sentadilla búlgara con el pie atrás en el sillón", "peso-muerto-pie-atras-mancuernas": "Peso muerto con el pie de apoyo atrás y mancuernas", "peso-muerto-pie-atras-mochila": "Peso muerto con el pie de apoyo atrás y mochila", "curl-liga-larga": "Curl de bíceps con liga larga", "elevacion-lateral-liga": "Elevación lateral con liga larga a una mano", "press-hombro-liga": "Press de hombro con liga larga a una mano", "pull-apart-liga": "Separación de liga larga al frente (pull-apart)", "remo-liga-sentado": "Remo sentado con liga larga", "caminata-lateral-liga": "Caminata lateral con liga corta", "patada-gluteo-liga": "Patada de glúteo en cuadrupedia con liga corta", "puente-liga": "Puente de glúteo con liga corta", "almeja-liga": "Almeja acostado de lado con liga corta", "patada-polea-grillete": "Patada de glúteo en polea con grillete", "patada-maquina": "Patada de glúteo en máquina"};
-function resolveImg(src){if(!src)return"";if(String(src).startsWith("media:"))return S.media?.[src.slice(6)]?.data||"";if(String(src).startsWith("anim:"))return ANIMS[src.slice(5)]?"../anim/fotos/"+src.slice(5)+".jpg":"";return String(src).replace(/(^|\/)gifs\/([a-z0-9-]+)\.gif$/,"$1gifs/$2.webp")}   // GIFs servidos como WebP animado (≈85% menos peso)
+function poseURL(id){return id==="elevacion-frontal-polea"?"../anim/posters/"+id+".svg":"../anim/png/"+id+".png"}
+function resolveImg(src){if(!src)return"";if(String(src).startsWith("media:"))return S.media?.[src.slice(6)]?.data||"";if(String(src).startsWith("anim:"))return ANIMS[src.slice(5)]?poseURL(src.slice(5)):"";return String(src).replace(/(^|\/)gifs\/([a-z0-9-]+)\.gif$/,"$1gifs/$2.webp")}   // GIFs servidos como WebP animado (≈85% menos peso)
 /* v113: Tempo también muestra la animación 3D (antes solo la imagen). Mismo visor que Reps, con el personaje del cliente,
    los discos de la serie y el visor conservado entre redibujos (paint) para no volver a cargar el motor 3D. */
-function animOfE(e){const m=/anim\/fotos\/([a-z0-9-]+)\.jpg$/.exec(imgFor(e)||"");return m?m[1]:""}
-const animSrc=id=>(id==="elevacion-frontal-polea"?"../anim/visor.html":"../anim/visor-ejercicios.html")+"?v=189&ej="+encodeURIComponent(id);
-function animFrame(id,name,cid,disc){const mo=S.clients?.[cid]?.anim==="mujer"?"mujer":"hombre";
-  return `<iframe class="anim3d" style="background:#15181E url(../anim/fotos/${id}.jpg) center/contain no-repeat" src="${animSrc(id)}&modelo=${mo}&compact=1"${disc!=null?` data-discos="${esc(disc)}" onload="sendDiscos(this)"`:""} title="Técnica 3D: ${esc(name||"")}"></iframe>`}
+function animOfE(e){const m=/anim\/(?:png|fotos|posters)\/([a-z0-9-]+)\.(?:png|jpg|svg)$/.exec(imgFor(e)||"");return m?m[1]:""}
+const animSrc=id=>(id==="elevacion-frontal-polea"?"../anim/visor.html":"../anim/visor-ejercicios.html")+"?v=196&ej="+encodeURIComponent(id);
+function animFrame(id,name,cid,disc){if(!navigator.onLine)return `<img src="${esc(poseURL(id))}" alt="${esc(name)}">`;const mo=S.clients?.[cid]?.anim==="mujer"?"mujer":"hombre";
+  return `<iframe class="anim3d" style="background:transparent" src="${animSrc(id)}&modelo=${mo}&compact=1"${disc!=null?` data-discos="${esc(disc)}" onload="sendDiscos(this)"`:""} title="Técnica 3D: ${esc(name||"")}"></iframe>`}
 function sendDiscos(f){try{if(f&&f.contentWindow&&f.dataset.discos!=null)f.contentWindow.postMessage({t:"discos",d:f.dataset.discos},"*")}catch(e){}}
 function playerMedia(e,cid,disc){const id=animOfE(e);if(id)return animFrame(id,e.name,cid,disc);const u=imgFor(e);return `<img src="${esc(u)}" alt="${esc(e.name)}" decoding="async">`}
 function hold3d(e,cid){const id=animOfE(e);return id?`<div class="pmedia" hidden>${animFrame(id,e.name,cid)}</div>`:""}   // en descanso: el del ejercicio que sigue, oculto y ya cargado
 function paint(el,html){const old=el.querySelector("iframe.anim3d");if(!old){el.innerHTML=html;return}
   const t=document.createElement("div");t.innerHTML=html;const nu=t.querySelector("iframe.anim3d");
   const up=(n,r)=>{const a=[];for(;n&&n!==r;n=n.parentNode)a.unshift(n);return n===r?a:null},pn=nu&&up(nu,t),po=up(old,el);
-  if(!pn||!po||nu.getAttribute("src")!==old.getAttribute("src")||pn.length!==po.length||pn.some((x,i)=>x.tagName!==po[i].tagName)){el.innerHTML=html;return}
+  if(!pn||!po||pn.length!==po.length||pn.some((x,i)=>x.tagName!==po[i].tagName)){el.innerHTML=html;return}
+  const target=nu.getAttribute("src");
+  if(target!==(old.dataset.currentSrc||old.getAttribute("src"))){
+    const prev=new URL(old.dataset.currentSrc||old.src,document.baseURI),next=new URL(target,document.baseURI);
+    let kept=false;
+    if(!old.id&&!nu.id&&prev.pathname.endsWith('/anim/visor-ejercicios.html')&&prev.pathname===next.pathname&&prev.origin===next.origin&&prev.searchParams.get('modelo')===next.searchParams.get('modelo')){
+      try{kept=old.contentWindow.repsExercise?.(next.searchParams.get('ej'),{liga:next.searchParams.get('liga'),discos:nu.dataset.discos})}catch(e){console.warn(e)}
+    }
+    if(!kept){el.innerHTML=html;return}
+  }
+  nu.dataset.currentSrc=target;
   let O=el,N=t;
   for(let i=0;i<pn.length;i++){const ko=po[i],kn=pn[i],kids=[...N.childNodes],k=kids.indexOf(kn);
     [...O.childNodes].forEach(c=>{if(c!==ko)c.remove()});kids.slice(0,k).forEach(c=>O.insertBefore(c,ko));kids.slice(k+1).forEach(c=>O.appendChild(c));
@@ -1553,9 +1571,9 @@ function paint(el,html){const old=el.querySelector("iframe.anim3d");if(!old){el.
 /* v114: en la hoja de la biblioteca la animación se ve en vivo (no el póster), con cambio de personaje */
 let LIVE_MOD="hombre";
 function liveInner(src,empty){const an=String(src||"").startsWith("anim:")?src.slice(5):animOfE({img:src});if(!an)return mediaInner(src,empty);
-  return `<iframe class="anim3d" style="background:#15181E url(../anim/posters/${esc(an)}.svg) center/contain no-repeat" src="${animSrc(an)}&modelo=${LIVE_MOD}&compact=1" title="Técnica 3D"></iframe>
+  return `<iframe class="anim3d" style="background:transparent" src="${animSrc(an)}&modelo=${LIVE_MOD}&compact=1" title="Técnica 3D"></iframe>
     <div class="live3d-mod" role="group" aria-label="Personaje">${["hombre","mujer"].map(m=>`<button type="button" data-livemod="${m}" class="${m===LIVE_MOD?"on":""}">${m==="hombre"?"Hombre":"Mujer"}</button>`).join("")}</div>`}
-function mediaBox(pfx,src,empty){const live=pfx==="l"&&/^anim:|anim\/fotos\//.test(String(src||"")+resolveImg(src));return [live?"mediabox live":"mediabox",live?liveInner(src,empty):mediaInner(src,empty)]}
+function mediaBox(pfx,src,empty){const live=pfx==="l"&&/^anim:|anim\/(?:png|posters|fotos)\//.test(String(src||"")+resolveImg(src));return [live?"mediabox live":"mediabox",live?liveInner(src,empty):mediaInner(src,empty)]}
 function mediaInner(src,empty){const u=resolveImg(src);if(String(src||"").startsWith("anim:")&&u)return `<img class="poster3d" src="${esc(u)}" alt="" decoding="async">`;return u?`<img src="${esc(u)}" alt="">`:`<div class="noimg">${ICON.img}<span>${empty}</span></div>`}
 function readFileURL(f){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f)})}
 async function compressImage(f){
@@ -2592,8 +2610,9 @@ function nextK(p,from){let k=from;while(k<p.plan.length&&p.skipped[p.plan[k].ei]
 function nextNavK(p,from){let k=from;while(k<p.plan.length&&p.skipped[p.plan[k].ei])k++;return k<p.plan.length?k:-1}
 function prevK(p,from){let k=from;while(k>=0&&p.skipped[p.plan[k].ei])k--;return k}
 
-function persistLocal(){try{Object.keys(W).length?localStorage.setItem(P_KEY,JSON.stringify(W)):localStorage.removeItem(P_KEY)}catch(e){}}
-let pushT=null;function persist(){persistLocal();clearTimeout(pushT);pushT=setTimeout(pushLive,250)}
+function persistLocal(){try{Object.keys(W).length?localStorage.setItem(P_KEY,JSON.stringify(W)):localStorage.removeItem(P_KEY)}catch(e){toast("Sin espacio para guardar en el celular")}}
+let pushT=null;function persist(){persistLocal();clearTimeout(pushT);pushT=setTimeout(pushLive,100)}
+addEventListener("pagehide",()=>{if(accessReady&&Object.keys(W).length){persistLocal();clearTimeout(pushT);pushLive()}})
 /* ---------- Sesión en vivo compartida con el cliente: documento live/{clientId} ---------- */
 const DEVICE="e-"+Math.random().toString(36).slice(2,10);
 const lastPushed={};let LIVE={},liveFirst=true;const dismissedOffers={};
@@ -2631,17 +2650,17 @@ function paintPresence(){document.querySelectorAll("[data-pres]").forEach(el=>{c
 setInterval(()=>beat(),HB_MS);setInterval(paintPresence,5000);
 document.addEventListener("visibilitychange",()=>beat(true));addEventListener("online",()=>beat(true));addEventListener("offline",paintPresence);
 function pushLive(){if(!S.db)return;Object.values(W).forEach(p=>{if(!p.sessionSaved&&savedElsewhere(p))return setTimeout(dropFinished,0);const data=toLive(p);const sg=liveSig(data);if(lastPushed[p.clientId]===sg)return;lastPushed[p.clientId]=sg;
-  p.rev=Math.max(p.rev||0,LIVE[p.clientId]?.rev||0)+1;p.synced=true;const vis=document.visibilityState==="visible";S.db.doc("live/"+p.clientId).liveP0({...data,rev:p.rev,updatedBy:DEVICE,updatedAt:Date.now(),hbT:vis?Date.now():0,hbC:LIVE[p.clientId]?.hbC||0},LIVE[p.clientId],"coach").then(()=>{if(vis)hbOkAt=Date.now()}).catch(()=>{if(lastPushed[p.clientId]===sg)delete lastPushed[p.clientId]})})}
+  p.rev=Math.max(p.rev||0,LIVE[p.clientId]?.rev||0)+1;p.synced=true;const vis=document.visibilityState==="visible";S.db.doc("live/"+p.clientId).liveP0({...data,rev:p.rev,updatedBy:DEVICE,updatedAt:Date.now(),hbT:vis?Date.now():0,hbC:LIVE[p.clientId]?.hbC||0},LIVE[p.clientId],"coach").then(status=>{if(vis&&status!=="pending")hbOkAt=Date.now()}).catch(()=>{if(lastPushed[p.clientId]===sg)delete lastPushed[p.clientId]})})}
 function onLiveSnap(snap){
   const now={};let changed=false;snap.docs.forEach(d=>{const x=d.data();if(!x||!x.exercises||!x.startedAt){if(S.db&&!x?.exercises)S.db.doc("live/"+d.id).delete().catch(()=>{});return}
     if(Object.values(S.sessions).some(s=>s.clientId===(x.clientId||d.id)&&s.startedAt===x.startedAt))return;now[x.clientId||d.id]=x});
   Object.values(now).forEach(d=>{const cid=d.clientId;const p=W[cid];
-    if(p){if((d.rev||0)>=(p.rev||0)&&d.updatedBy!==DEVICE&&liveSig(d)!==lastPushed[cid]){
+    if(p){if(d.updatedBy!==DEVICE&&d.updatedBy!=="p0-merge"&&S.db.doc("live/"+cid).pendingLive?.(p.startedAt))return;if((d.rev||0)>=(p.rev||0)&&d.updatedBy!==DEVICE&&liveSig(d)!==lastPushed[cid]){
       if(bursting&&CUR===cid){setTimeout(()=>{if(LIVE[cid]===d&&W[cid]&&(d.rev||0)>=(W[cid].rev||0))onLiveSnap({docs:Object.values(LIVE).map(x=>({id:x.clientId,data:()=>x}))})},1200);return}
       const before=doneSets(p);W[cid]=fromLive(d,p);lastPushed[cid]=liveSig(toLive(W[cid]));persistLocal();changed=true;
       if(OPEN&&CUR===cid)keepFocus(drawPlayer);else if(doneSets(W[cid])>before)toast(`${W[cid].clientName} registró una serie`)}}
     else if(!LIVE[cid]&&!liveFirst&&d.updatedBy!==DEVICE){toast(`Aviso: ${S.clients[cid]?.name||"Un cliente"} inició ${d.title||"su rutina"}. Toca Sincronizar.`);try{navigator.vibrate?.([300,120,300])}catch(e){}}});
-  Object.keys(W).forEach(cid=>{if(!now[cid]&&W[cid].synced&&(LIVE[cid]||liveFirst)){const n=W[cid].clientName;delete W[cid];delete lastPushed[cid];persistLocal();
+  Object.keys(W).forEach(cid=>{if(!now[cid]&&W[cid].synced&&!S.db.doc("live/"+cid).pendingLive?.(W[cid].startedAt)&&(LIVE[cid]||liveFirst)){const n=W[cid].clientName;delete W[cid];delete lastPushed[cid];persistLocal();
     changed=true;if(!liveFirst)toast(`El entrenamiento de ${n} se cerró o se guardó desde su teléfono`);
     if(CUR===cid){const rest=sessions();if(rest.length&&OPEN){CUR=rest[0].clientId;drawPlayer()}else{CUR=null;if(OPEN)hidePlayer()}}}});
   const first=liveFirst;try{watchNotes(now,first)}catch(e){}LIVE=now;liveFirst=false;if(first)pushLive();paintPresence();if(JOIN)setTimeout(handleJoin,0);if(!OPEN)render();else if(changed&&!bursting&&W[CUR])keepFocus(drawPlayer);
@@ -3066,7 +3085,7 @@ function nextCardHTML(p,s,trans,big){const e=p.exercises[s.ei],u=exUnit(e),cp=cu
   if((trans||big)&&e.load){const bar=NO_BAR(e.load)?0:(p.bars?.[s.ei]??(num(e.bar)||45));const pl=p.plates?.[s.ei]?.length?p.plates[s.ei]:greedyPlates(w,bar,multOf(e));
     g=barSVG({exercises:p.exercises,plates:{[s.ei]:pl},bars:{[s.ei]:bar}},s.ei).replace(/ data-rmplate="\d+"/g,"").replace(/cursor:pointer/g,"")}
   else if((trans||big)&&e.equip)g=eqSVG(e,w,u);
-  if(big)return `<div class="card nextcard big"><div><div class="eyebrow">${trans?"Sigue otro ejercicio":"Sigue"}</div><div style="font-weight:800;font-size:20px;line-height:1.2">${esc(e.name)}</div></div>
+  if(big)return `<div class="card nextcard big"><div class="next-head">${imgFor(e)?`<img src="${esc(imgFor(e))}" alt="">`:""}<div><div class="eyebrow">${trans?"Sigue otro ejercicio":"Sigue"}</div><div style="font-weight:800;font-size:20px;line-height:1.2">${esc(e.name)}</div></div></div>
     ${g?`<div class="nc-g">${g}</div>`:`<div class="nc-bigw"><b>${w?fmtN(w):"—"}</b><small>${u}${e.equip==="db"?" c/u":""}${cap?" · "+esc(cap):""}</small></div>`}
     <div class="nc-stats${g?"":" two"}">${g?`<div><b>${w?fmtN(w):"—"}</b><small>${u}${e.equip==="db"?" c/u":""}${cap?" · "+esc(cap):""}</small></div>`:""}<div><b>${esc(cp.range||e.reps||"–")}</b><small>reps meta</small></div><div><b>${s.si+1}/${setsOf(e)}</b><small>serie</small></div></div>
     ${cp.why&&!cp.first?`<div class="nc-why">${esc(cp.why)}</div>`:""}${e.notes?`<div class="nc-note">${esc(e.notes)}</div>`:""}</div>`;
@@ -3137,7 +3156,7 @@ function mobPaintC(p){const M=p.mob;if(!M||!$("#mob-clk"))return;const i=mobIdxC
   $("#mob-bar").style.width=(100*M.el/M.tot).toFixed(1)+"%";
   const q=$("#mob-q");if(q&&+q.dataset.i!==i){const go=()=>{if(!$("#mob-q"))return;q.dataset.i=i;q.innerHTML=mobQC(M,i)};if(+q.dataset.i<i){const f=q.querySelector("button.cur .fill");if(f)f.style.transform="scaleX(1)";mobOutC(go)}else go()}}
 function drawMobC(el,p){const M=p.mob;mobSync(M);const i=mobIdxC(M),m=M.L[i],on=M.run||M.el>0,mo=S.clients[p.clientId]?.anim==="mujer"?"mujer":"hombre";
-  const src="../anim/visor-ejercicios.html?v=189&ej="+M.L[0].id+"&modelo="+mo+"&compact=1&vars="+M.L.slice(1).map(x=>x.id).join(",");
+  const src="../anim/visor-ejercicios.html?v=196&ej="+M.L[0].id+"&modelo="+mo+"&compact=1&vars="+M.L.slice(1).map(x=>x.id).join(",");
   paint(el,`<div class="in">${headHTML(p,"Calentamiento")}<div style="margin-top:6px"><div class="p-set">Movilidad · ${MOB.DAY[M.day]} · ${mmssC(M.tot)}</div><div class="p-name">Prepara las articulaciones</div></div>
     ${M.why?`<div class="mobwhy">${esc(M.why)}</div>`:""}
     <div class="mobv"><iframe class="anim3d" id="mob-f" data-cur="${M.L[0].id}" src="${src}" title="Calentamiento en 3D"></iframe>
@@ -3147,7 +3166,8 @@ function drawMobC(el,p){const M=p.mob;mobSync(M);const i=mobIdxC(M),m=M.L[i],on=
     ${M.done?`<div class="mobfin">✓ Calentamiento listo</div>`:`<div class="mobl mobq" id="mob-q" data-i="${i}">${mobQC(M,i)}</div>`}
     <div class="spacer"></div>${M.done?`<button class="btn primary block" id="mob-go">Empezar con ${esc(p.exercises[p.plan[0].ei]?.name||"la rutina")}</button>`:`<button class="btn ghost" id="mob-skip" style="align-self:center">${M.why?(isSelf(p)?"Ya calenté por mi cuenta":"Ya calentó por su cuenta"):"Saltar calentamiento"}</button>`}</div>`);
   mobPaintC(p);if(M.run&&!mobTC)mobTC=setInterval(mobTickC,250)}
-function drawPlayer(){drawPlayer0();document.querySelectorAll("#player iframe.anim3d[data-discos]").forEach(sendDiscos);const p=W[CUR];if(p)phaseFx(CUR+"|"+p.phase+"|"+(p.phase==="set"||p.phase==="rest"?p.plan[p.k]?.ei:""))}
+let holdFrame=false;
+function drawPlayer(){if(holdFrame)return;drawPlayer0();document.querySelectorAll("#player iframe.anim3d[data-discos]").forEach(sendDiscos);const p=W[CUR];if(p)phaseFx(CUR+"|"+p.phase+"|"+(p.phase==="set"||p.phase==="rest"?p.plan[p.k]?.ei:""))}
 function drawPlayer0(){
   const p=W[CUR];if(!p)return;const el=$("#player");
   if(peekOn(p)){paint(el,peekHTML(p));return}
@@ -3198,7 +3218,7 @@ function drawPlayer0(){
   if(inGroup){const pos=grp.indexOf(s.ei);const nxt=grp[pos+1];
     partner=`<div class="ssbar"><b>${groupLabel(grp.length)} · ronda ${s.si+1}</b> ${grp.map((i,j)=>`<span class="${i===s.ei?"on":""}">${String.fromCharCode(97+j)}. ${esc(p.exercises[i].name)}</span>`).join("")}
       <small>${nxt!=null?`Después: ${esc(p.exercises[nxt].name)}, sin descanso`:`Después: descanso de ${esc(e.rest||"0")} s`}</small></div>`}
-  paint(el,`<div class="in">${headHTML(p,`${doneSets(p)}/${totalSets(p)} series`)}
+  paint(el,`<div class="in session${ld?" loaded":""}">${headHTML(p,`${doneSets(p)}/${totalSets(p)} series`)}
     ${partner}
     ${own||wasSkipped?`<div class="editbar"><span>${own?"✓ Serie ya registrada · puedes corregirla":"Serie saltada · puedes registrarla"}</span><button class="btn" id="go-cur">Ir a la actual →</button></div>`:""}
     <div class="exhero"><div class="p-set">Serie ${s.si+1} de ${setsOf(e)}</div><div class="p-name">${esc(e.name)}</div>
@@ -3219,15 +3239,15 @@ ${ld?totalBoxHTML(p,s.ei):xpOn?xpBoxHTML(e,p.xp[s.ei]):`      <div class="steppe
     ${!ld&&e.equip?eqBoxHTML(e,num(w),u):""}
     ${xpOn?xpPanelHTML(e,p.xp[s.ei]):MX>0&&num(w)>=MX?xpBtnHTML(e):""}
     ${ld?loaderHTML(p,s.ei):""}
-    ${p.results[s.ei].some(Boolean)?`<div><div class="eyebrow" style="margin-bottom:6px">Series hechas</div><div class="chips">${p.results[s.ei].map((r,i)=>r?setChip(r,i):"").join("")}</div></div>`:""}
+    ${p.results[s.ei].some(Boolean)?`<details class="analysis"><summary>Análisis · ${p.results[s.ei].filter(Boolean).length} series · ${p.results[s.ei].reduce((n,r)=>n+(Number(r?.reps)||0),0)} reps</summary><div class="chips">${p.results[s.ei].map((r,i)=>r?setChip(r,i):"").join("")}</div></details>`:""}
     <div class="spacer"></div>
     <div class="eyebrow" style="text-align:center">¿Cómo se sintió? Toca para registrar la serie</div>
     <div class="feel">${Object.entries(FEEL).map(([k,f])=>`<button data-feel="${k}" style="--fc:${f.c}"><i></i>${f.t}<small>${FEELTXT[k]}</small></button>`).join("")}</div>
-    <div class="row" style="justify-content:space-between">
+    <div class="row session-nav" style="justify-content:space-between">
       <button class="btn ghost" id="ex-prev" ${prevK(p,p.k-1)<0?"disabled":""}>← Anterior</button>
       <button class="btn ghost" id="ex-skip" style="color:var(--muted)">Saltar ejercicio</button>
-      <button class="btn ghost" id="ex-next" ${peekStep(p,p.k,1)<0?"disabled":""}>Ver siguiente 👁</button></div>
-    <button class="btn block" id="ex-all">▦ Registrar o corregir toda la rutina</button></div>`);
+      <button class="btn ghost" id="ex-next" ${peekStep(p,p.k,1)<0?"disabled":""}>Siguiente →</button></div>
+    <button class="btn block" id="ex-all">Registrar o corregir la rutina</button></div>`);
 }
 function advance(p,o={}){
   const cur=step(p),e=p.exercises[cur.ei];p.draft=null;
@@ -3254,8 +3274,8 @@ function cardioTargetHTML(t){if(!t||(!t.machine&&!t.min))return"";
   return `<div class="cardio-target"><div class="ct-icon">${ICON["m_"+t.machine]||ICON.m_Caminadora}</div><div class="grow"><div class="eyebrow">Cardio indicado</div>
     <div class="ct-big">${esc(t.min||"–")}<small>min</small></div><div class="ct-mach">${esc(t.machine||"El aparato que prefieras")}${t.notes?` · ${esc(t.notes)}`:""}</div></div></div>`}
 function energyDot(k){return k&&ENERGY[k]?`<i class="fd" style="background:${ENERGY[k].c};margin:0 4px 0 0"></i>${ENERGY[k].t}`:"—"}
-function burst(btn,feel,fn){const p=W[CUR],s=step(p);burstWith(btn,FEEL[feel].c,FEEL[feel].t,`Serie ${s.si+1} de ${esc(p.exercises[s.ei].name)}`,fn)}
-function burstWith(btn,color,title,sub,fn){
+function burst(btn,feel,fn){const p=W[CUR],s=step(p);burstWith(btn,FEEL[feel].c,FEEL[feel].t,`Serie ${s.si+1} de ${esc(p.exercises[s.ei].name)}`,fn,true)}
+function burstWith(btn,color,title,sub,fn,immediate=false){
   const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
   const r=btn.getBoundingClientRect();const cx=r.left+r.width/2,cy=r.top+r.height/2;
   const R=Math.ceil(Math.hypot(Math.max(cx,innerWidth-cx),Math.max(cy,innerHeight-cy)))+4;
@@ -3266,9 +3286,16 @@ function burstWith(btn,color,title,sub,fn){
     <b>${f.t}</b><span>${sub}</span></div>`;
   document.body.appendChild(ov);bursting=true;
   requestAnimationFrame(()=>requestAnimationFrame(()=>ov.classList.add("in")));
-  setTimeout(()=>{fn();ov.classList.add("out");setTimeout(()=>{ov.remove();bursting=false},reduce?150:420)},reduce?350:900);
+  const end=()=>{ov.classList.add("out");setTimeout(()=>{ov.remove();bursting=false},reduce?120:280)};
+  if(immediate){
+    holdFrame=true;
+    try{fn()}finally{
+      setTimeout(()=>{holdFrame=false;if(OPEN&&W[CUR])drawPlayer()},reduce?0:400);
+      setTimeout(end,reduce?250:790);
+    }
+  }else setTimeout(()=>{try{fn()}finally{end()}},reduce?250:720);
 }
-function logSet(p,feel,btn){
+function logSet(p,feel,btn){if(bursting)return;
   if(bursting)return;
   const reps=$("#in-reps").value.trim();if(!reps){flagIn($("#in-reps"));toast("Anota las reps hechas");return}
   const s=step(p),u=exUnit(p.exercises[s.ei]);const wv=$("#in-w").value.trim();const wn=wv?num(wv):null;
@@ -3635,6 +3662,6 @@ document.addEventListener("change",e=>{if(e.target.id==="e-load"){syncLoadUI(e.t
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#scrim"))closeSheet()});
 boot();
 </script>
-<script type="module" src="../shared/fb.js?v=195" onerror="window.__fbApi={configured:false,error:true};window.__fbResolve?.(window.__fbApi)"></script>
+<script type="module" src="../shared/fb.js?v=196" onerror="window.__fbApi={configured:false,error:true};window.__fbResolve?.(window.__fbApi)"></script>
 <script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("../sw.js").catch(()=>{}));</script>
 </body></html>
