@@ -19,3 +19,28 @@
   watch();
   addEventListener("resize", place); document.fonts?.ready?.then(place); place();
 })();
+
+// El visor cede espacio primero. Si no basta, ajustar el registro completo.
+(() => {
+  const player = document.getElementById('player');
+  if (!player) return;
+  let frame;
+  function fit() {
+    const panel = player.querySelector(':scope > .session');
+    if (!panel || !panel.clientHeight) return;
+    panel.style.removeProperty('zoom');
+    for (let i = 0; i < 3; i++) {
+      const ratio = Math.min(panel.clientHeight / panel.scrollHeight, panel.clientWidth / panel.scrollWidth);
+      if (ratio >= 1) break;
+      panel.style.zoom = (Number(panel.style.zoom) || 1) * ratio * .99;
+    }
+  }
+  function schedule() {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(fit);
+  }
+  new MutationObserver(schedule).observe(player, {childList:true, subtree:true, attributes:true, attributeFilter:['open','hidden']});
+  new ResizeObserver(schedule).observe(player);
+  document.fonts.ready.then(schedule);
+  schedule();
+})();

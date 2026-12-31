@@ -55,3 +55,44 @@ img[src*="/anim/png/"]{object-fit:contain!important;background:transparent!impor
  .burst:not(.calm) .burst-l{transition:transform .28s .15s,opacity .25s .15s}
  .burst.out{transition:opacity .25s ease}
 }
+
+/* Registro fijo. La animación ocupa el espacio libre entre la meta y los controles. */
+#player:has(>.session){
+  overflow:clip;overscroll-behavior:none;min-height:0;
+  padding-block:calc(6px + env(safe-area-inset-top,0px)) calc(6px + env(safe-area-inset-bottom,0px))
+}
+#player .in.session{height:100%;min-height:0;gap:clamp(4px,.8dvh,9px)!important}
+#player .session>*{flex:none}
+#player .session>.spacer{flex:1}
+#player .session:has(.pmedia:not([hidden]))>.spacer{display:none}
+#player .in.session .pmedia:not([hidden]){height:0!important;flex:1 1 0;min-height:clamp(76px,12dvh,132px);grid-template-columns:minmax(0,1fr)}
+#player .session>.row:first-child{gap:5px;flex-wrap:nowrap;display:flex}
+#player .session>.row:first-child .grow{min-width:0;flex:1;order:0}
+#player .session>.row:first-child :is(.eyebrow,.synclbl){white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px}
+#player .session .ssbar{padding:4px 9px!important;line-height:1.2;font-size:12px!important}
+#player .session .ssbar b{font-size:13px}
+#player .session .loader .plates{flex-wrap:nowrap;gap:clamp(3px,1.4vw,8px)}
+#player .session .pbtn{width:min(var(--ps),13vw,6dvh);height:auto;aspect-ratio:1;min-width:0;font-size:15px;padding:0}
+#player .session .loader .barsvg{height:7dvh;width:100%}
+#player .session :is(.session-nav,.pdock>.row){gap:2px;flex-wrap:nowrap}
+#player .session .loader:not(.xp):has(.row+.muted)>.muted,#player .session .loader:not(.xp)>.row>.eyebrow{display:none}
+#player .session .loader:not(.xp):has(>.row~.row){display:grid;grid-template-columns:1fr 1fr}
+#player .session .loader :is(.barsvg,.plates){grid-column:1/-1}
+#player .session .switch .chip{padding:3px 6px;flex-direction:row;align-items:center;gap:5px;max-width:none}
+#player .session .analysis{padding:5px 10px}
+#player .session:has(.livenotes,.analysis[open])>.pmedia{display:none}
+@media(max-height:740px){
+ #player .in.session{gap:4px!important}
+ #player .session .loader{padding:3px 6px}
+ #player .session .loader .barsvg{height:6dvh}
+ #player .session .feel button{height:44px}
+ #player .session .exhero{gap:3px!important}
+ #player .session .stepper{padding:4px}
+}
+/* Conservar el progreso interactivo superior y las indicaciones de descanso. */
+#player .session .exhero :is(.sdots,.sdhint),
+#player .session>.ssbar>span:not(.muted),
+#player .session>.why,
+#player .session>.note,
+#player .session>.card:not(.loader):has(+.big-in),
+#player .session>.eyebrow:has(+.feel){display:none!important}
